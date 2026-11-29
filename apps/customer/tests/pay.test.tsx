@@ -27,7 +27,8 @@ describe('Customer Screen 4: Pay & UPI Deep Link Redirection', () => {
 
   const mockTipIntentResponse = {
     intentId: 'intent-uuid-123',
-    upiLink: 'upi://pay?pa=ramesh%40okaxis&pn=Ramesh+Kumar&am=100&cu=INR&tn=Tip+for+Ramesh+Kumar',
+    upiLink:
+      'upi://pay?pa=ramesh@okaxis&pn=Ramesh%20Kumar&am=100&cu=INR&tn=Tip%20for%20Ramesh%20Kumar',
     payeeName: 'Ramesh Kumar',
     amountInr: 100,
     restaurantName: 'The Bombay Canteen',
@@ -64,11 +65,22 @@ describe('Customer Screen 4: Pay & UPI Deep Link Redirection', () => {
     expect(parsed.intentId).toBe('intent-uuid-123');
     expect(parsed.amountInr).toBe(100);
 
-    // Check Fallback UI
+    // Check Native Fallback UI (without per-app buttons or fallback description paragraph)
     expect(screen.getByText('Opening your UPI app...')).toBeInTheDocument();
+    expect(screen.queryByText('Choose Your UPI App')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Google Pay/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /PhonePe/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Paytm/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /BHIM/i })).not.toBeInTheDocument();
     expect(screen.getByText("UPI App Didn't Open?")).toBeInTheDocument();
+    expect(screen.queryByText(/Scan or save this QR code inside BHIM/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByAltText('UPI payment QR code for Ramesh Kumar')).toBeInTheDocument();
+      expect(screen.getByText('Save QR to Pay')).toBeInTheDocument();
+    });
     expect(screen.getByText('ramesh@okaxis')).toBeInTheDocument();
     expect(screen.getByText('Copy ID')).toBeInTheDocument();
+    expect(screen.getByText('Try Opening UPI App Again')).toBeInTheDocument();
     expect(screen.getByText('I have completed payment')).toBeInTheDocument();
 
     // rwrd brand logo in top bar

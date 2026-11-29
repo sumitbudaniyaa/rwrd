@@ -1,5 +1,26 @@
 import { adminEnv } from '../config/env.js';
-import type { ProblemDetails } from '@tiptable/shared';
+import type { ProblemDetails, AdminLayout as AdminLayoutStyle } from '@tiptable/shared';
+
+function buildAnalyticsQueryString(params?: {
+  startDate?: string;
+  endDate?: string;
+  tz?: string;
+}): string {
+  const searchParams = new URLSearchParams();
+  if (params?.startDate) searchParams.set('startDate', params.startDate);
+  if (params?.endDate) searchParams.set('endDate', params.endDate);
+  let resolvedTz = params?.tz;
+  if (!resolvedTz && typeof Intl !== 'undefined') {
+    try {
+      resolvedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+    } catch {
+      resolvedTz = undefined;
+    }
+  }
+  if (resolvedTz) searchParams.set('tz', resolvedTz);
+  const qs = searchParams.toString();
+  return qs ? `?${qs}` : '';
+}
 
 export class ApiError extends Error {
   constructor(
@@ -20,6 +41,9 @@ export interface AdminUser {
   totpEnabled?: boolean;
   hasActivePlan?: boolean;
   subscriptionStatus?: string;
+  inGracePeriod?: boolean;
+  currentPeriodEnd?: string | null;
+  gracePeriodEndsAt?: string | null;
 }
 
 export interface BillingPlanItem {
@@ -91,6 +115,7 @@ export interface AdminRestaurant {
   googleReviewUrl?: string | null;
   tippingEnabled?: boolean;
   reviewsEnabled?: boolean;
+  adminLayout?: AdminLayoutStyle;
   hasActiveStaff?: boolean;
 }
 
@@ -191,6 +216,7 @@ export interface RestaurantSettings {
   maxTipInr: number;
   tippingEnabled?: boolean;
   reviewsEnabled?: boolean;
+  adminLayout?: AdminLayoutStyle;
   hasActiveStaff?: boolean;
   isActive: boolean;
   createdAt: string;
@@ -206,6 +232,7 @@ export interface UpdateRestaurantSettingsInput {
   maxTipInr?: number;
   tippingEnabled?: boolean;
   reviewsEnabled?: boolean;
+  adminLayout?: AdminLayoutStyle;
 }
 
 export interface GooglePlaceResult {
@@ -600,29 +627,22 @@ export const api = {
 
   getAnalytics(
     restaurantId: string,
-    params?: { startDate?: string; endDate?: string },
+    params?: { startDate?: string; endDate?: string; tz?: string },
   ): Promise<AnalyticsResponse> {
-    const searchParams = new URLSearchParams();
-    if (params?.startDate) searchParams.set('startDate', params.startDate);
-    if (params?.endDate) searchParams.set('endDate', params.endDate);
-    const qs = searchParams.toString();
-    return request<AnalyticsResponse>(
-      `/admin/restaurants/${restaurantId}/analytics${qs ? `?${qs}` : ''}`,
-      { method: 'GET' },
-    );
+    const qs = buildAnalyticsQueryString(params);
+    return request<AnalyticsResponse>(`/admin/restaurants/${restaurantId}/analytics${qs}`, {
+      method: 'GET',
+    });
   },
 
   async downloadAnalyticsCsv(
     restaurantId: string,
-    params?: { startDate?: string; endDate?: string },
+    params?: { startDate?: string; endDate?: string; tz?: string },
   ): Promise<void> {
-    const searchParams = new URLSearchParams();
-    if (params?.startDate) searchParams.set('startDate', params.startDate);
-    if (params?.endDate) searchParams.set('endDate', params.endDate);
-    const qs = searchParams.toString();
+    const qs = buildAnalyticsQueryString(params);
     const token = getAccessToken();
     const res = await fetch(
-      `${adminEnv.VITE_API_BASE_URL}/api/v1/admin/restaurants/${restaurantId}/analytics/export${qs ? `?${qs}` : ''}`,
+      `${adminEnv.VITE_API_BASE_URL}/api/v1/admin/restaurants/${restaurantId}/analytics/export${qs}`,
       {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

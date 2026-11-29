@@ -15,20 +15,27 @@ describe('UPI Helpers & Schemas', () => {
     expect(() => VpaSchema.parse('ramesh @okaxis')).toThrow();
   });
 
-  it('builds standard UPI deep link', () => {
+  it('builds NPCI-compliant UPI deep link with literal @, %20 spaces, integer am for whole rupees, and 50-char sanitized note', () => {
     const link = buildUpiDeepLink({
       vpa: 'ramesh@okaxis',
-      payeeName: 'Ramesh Kumar',
+      payeeName: 'Ramesh & Kumar',
       amountInr: 100,
-      transactionNote: 'Tip for Ramesh',
+      transactionNote: 'Tip for Ramesh & Kumar at The Grand Heritage Palace & Bistro Restaurant',
     });
 
-    expect(link).toContain('upi://pay?');
-    expect(link).toContain('pa=ramesh%40okaxis');
-    expect(link).toContain('pn=Ramesh+Kumar');
+    expect(link.startsWith('upi://pay?')).toBe(true);
+    expect(link).toContain('pa=ramesh@okaxis');
+    expect(link).not.toContain('%40');
+    expect(link).not.toContain('+');
+    expect(link).toContain('pn=Ramesh%20Kumar');
     expect(link).toContain('am=100');
+    expect(link).not.toContain('am=100.00');
     expect(link).toContain('cu=INR');
-    expect(link).toContain('tn=Tip+for+Ramesh');
+
+    const parsed = new URL(link);
+    const note = parsed.searchParams.get('tn') || '';
+    expect(note.length).toBeLessThanOrEqual(50);
+    expect(note).not.toContain('&');
   });
 
   it('throws error for non-positive amount in UPI deep link', () => {

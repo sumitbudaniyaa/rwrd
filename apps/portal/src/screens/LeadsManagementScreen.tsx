@@ -129,7 +129,7 @@ export const LeadsManagementScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => refetch()}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-700 rounded-lg hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors shadow-2xs"
+              className="cursor-pointer inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-700 rounded-lg hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors shadow-2xs"
             >
               <HugeiconsIcon
                 icon={RefreshIcon}
@@ -235,7 +235,7 @@ export const LeadsManagementScreen: React.FC = () => {
                   key={tab.value}
                   type="button"
                   onClick={() => setStatusFilter(tab.value)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                  className={`cursor-pointer px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
                     statusFilter === tab.value
                       ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-2xs'
                       : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-700/50'
@@ -295,7 +295,7 @@ export const LeadsManagementScreen: React.FC = () => {
                         <div className="flex items-center gap-3 mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
                           <a
                             href={`tel:${lead.phone}`}
-                            className="inline-flex items-center gap-1 hover:text-stone-900 dark:hover:text-stone-100"
+                            className="cursor-pointer inline-flex items-center gap-1 hover:text-stone-900 dark:hover:text-stone-100"
                             title="Call contact"
                           >
                             <HugeiconsIcon
@@ -307,7 +307,7 @@ export const LeadsManagementScreen: React.FC = () => {
                           </a>
                           <a
                             href={`mailto:${lead.email}`}
-                            className="inline-flex items-center gap-1 hover:text-stone-900 dark:hover:text-stone-100"
+                            className="cursor-pointer inline-flex items-center gap-1 hover:text-stone-900 dark:hover:text-stone-100"
                             title="Send email"
                           >
                             <HugeiconsIcon
@@ -341,7 +341,7 @@ export const LeadsManagementScreen: React.FC = () => {
                                   data: { status: e.target.value as LeadStatus },
                                 })
                               }
-                              className="h-7 px-2 text-[11px] bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-stone-800 dark:text-stone-200 hover:border-stone-300 dark:hover:border-stone-600 focus:outline-none focus:border-stone-900 dark:focus:border-stone-400"
+                              className="cursor-pointer h-7 px-2 text-[11px] bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-stone-800 dark:text-stone-200 hover:border-stone-300 dark:hover:border-stone-600 focus:outline-none focus:border-stone-900 dark:focus:border-stone-400"
                             >
                               <option value="new">New</option>
                               <option value="contacted">Contacted</option>
@@ -353,7 +353,7 @@ export const LeadsManagementScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenLead(lead)}
-                            className="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                            className="cursor-pointer p-1 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                             title="View details"
                           >
                             <HugeiconsIcon
@@ -395,7 +395,7 @@ export const LeadsManagementScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedLead(null)}
-                    className="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                    className="cursor-pointer p-1 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                   >
                     <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
                   </button>
@@ -425,7 +425,7 @@ export const LeadsManagementScreen: React.FC = () => {
                     </span>
                     <a
                       href={`tel:${selectedLead.phone}`}
-                      className="font-mono text-stone-900 dark:text-stone-100 hover:underline"
+                      className="cursor-pointer font-mono text-stone-900 dark:text-stone-100 hover:underline"
                     >
                       {selectedLead.phone}
                     </a>
@@ -436,7 +436,7 @@ export const LeadsManagementScreen: React.FC = () => {
                     </span>
                     <a
                       href={`mailto:${selectedLead.email}`}
-                      className="font-mono text-stone-900 dark:text-stone-100 hover:underline"
+                      className="cursor-pointer font-mono text-stone-900 dark:text-stone-100 hover:underline"
                     >
                       {selectedLead.email}
                     </a>
@@ -465,7 +465,7 @@ export const LeadsManagementScreen: React.FC = () => {
                               data: payload,
                             });
                           }}
-                          className={`px-2.5 py-1 text-[11px] font-medium rounded-lg capitalize border transition-colors ${
+                          className={`cursor-pointer disabled:cursor-not-allowed px-2.5 py-1 text-[11px] font-medium rounded-lg capitalize border transition-colors ${
                             selectedLead.status === st
                               ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900 border-stone-900 dark:border-white shadow-2xs'
                               : 'bg-white text-stone-600 dark:bg-stone-800 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-700/80'
@@ -500,7 +500,7 @@ export const LeadsManagementScreen: React.FC = () => {
                     onClick={() => {
                       navigate('/restaurants');
                     }}
-                    className="inline-flex items-center gap-1 text-xs text-stone-900 dark:text-stone-100 hover:text-black dark:hover:text-white font-semibold underline underline-offset-2"
+                    className="cursor-pointer inline-flex items-center gap-1 text-xs text-stone-900 dark:text-stone-100 hover:text-black dark:hover:text-white font-semibold underline underline-offset-2"
                   >
                     Onboard as Restaurant &rarr;
                   </button>

@@ -31,6 +31,7 @@ describe('Public Customer API Endpoints', () => {
     maxTipInr: 5000,
     tippingEnabled: true,
     reviewsEnabled: true,
+    adminLayout: 'pill',
     isActive: true,
     isSuspended: false,
     suspensionReason: null,
@@ -241,7 +242,7 @@ describe('Public Customer API Endpoints', () => {
       expect(res.body).toEqual({
         intentId: mockIntentId,
         upiLink:
-          'upi://pay?pa=aarav%40okaxis&pn=Aarav+Sharma&am=100&cu=INR&tn=Tip+for+Aarav+Sharma+at+The+Bombay+Canteen',
+          'upi://pay?pa=aarav@okaxis&pn=Aarav%20Sharma&am=100&cu=INR&tn=Tip%20for%20Aarav%20Sharma%20at%20The%20Bombay%20Canteen',
         payeeName: 'Aarav Sharma',
         amountInr: 100,
         restaurantName: 'The Bombay Canteen',

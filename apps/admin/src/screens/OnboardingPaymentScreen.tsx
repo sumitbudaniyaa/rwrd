@@ -13,6 +13,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { FadeIn, SlideUp, useToast } from '@tiptable/ui';
 import { StatefulButton, type ButtonState } from '../components/motion/button.js';
+import { ThemeToggle } from '../components/motion/theme-toggle.js';
 import { useAuth } from '../context/AuthContext.js';
 import { api, setAccessToken, type BillingPlanItem, ApiError } from '../services/api.js';
 import logoImage from '../assets/logo.png';
@@ -111,28 +112,32 @@ export const OnboardingPaymentScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] text-stone-900 font-sans flex flex-col justify-between selection:bg-[#FFE862]/40">
+    <div className="min-h-screen bg-[#FAFAF9] dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans flex flex-col justify-between selection:bg-[#FFE862]/40 transition-colors duration-200">
       {/* Top Bar */}
-      <header className="w-full border-b border-stone-200/80 bg-white/80 backdrop-blur-md px-6 py-3.5 flex items-center justify-between sticky top-0 z-40">
+      <header className="w-full border-b border-stone-200/80 dark:border-stone-800 bg-white/80 dark:bg-stone-900/90 backdrop-blur-md px-6 py-3.5 flex items-center justify-between sticky top-0 z-40 transition-colors duration-200">
         <div className="flex items-center gap-3">
           <img src={logoImage} alt="rwrd logo" className="h-7 w-auto object-contain" />
-          <div className="h-4 w-px bg-stone-200" />
-          <span className="text-xs font-medium text-stone-500 tracking-tight">
+          <div className="h-4 w-px bg-stone-200 dark:bg-stone-800" />
+          <span className="text-xs font-medium text-stone-500 dark:text-stone-400 tracking-tight">
             Establishment Onboarding
           </span>
         </div>
 
         <div className="flex items-center gap-3">
           {restaurant?.name && (
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1 bg-stone-100 rounded-full border border-stone-200/60 text-xs font-medium text-stone-700">
-              <HugeiconsIcon icon={Store01Icon} className="w-3.5 h-3.5 text-stone-500" />
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1 bg-stone-100 dark:bg-stone-800 rounded-full border border-stone-200/60 dark:border-stone-700 text-xs font-medium text-stone-700 dark:text-stone-200">
+              <HugeiconsIcon
+                icon={Store01Icon}
+                className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400"
+              />
               <span>{restaurant.name}</span>
             </div>
           )}
+          <ThemeToggle variant="circle-blur" start="top-right" />
           <button
             type="button"
             onClick={() => logout()}
-            className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-stone-500 hover:text-stone-900 transition-colors"
+            className="cursor-pointer flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
           >
             <HugeiconsIcon icon={Logout01Icon} className="w-3.5 h-3.5" />
             <span>Sign Out</span>
@@ -144,7 +149,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
       <main className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-10 pb-28 flex-1 flex flex-col items-center">
         <FadeIn>
           <div className="text-center max-w-xl mx-auto">
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-stone-900">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
               activate your establishment
             </h1>
           </div>
@@ -152,12 +157,12 @@ export const OnboardingPaymentScreen: React.FC = () => {
 
         {/* Plan Load Error Retry State */}
         {!isLoadingPlans && plansLoadError && (
-          <div className="mt-8 w-full max-w-md rounded-2xl border border-rose-200 bg-rose-50/70 p-5 text-center space-y-3">
-            <p className="text-xs font-medium text-rose-800">{plansLoadError}</p>
+          <div className="mt-8 w-full max-w-md rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/40 p-5 text-center space-y-3">
+            <p className="text-xs font-medium text-rose-800 dark:text-rose-300">{plansLoadError}</p>
             <button
               type="button"
               onClick={() => void loadPlans()}
-              className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-[#FFE862] hover:bg-black dark:hover:bg-[#F5DE53] text-white dark:text-stone-950 text-xs font-semibold transition-colors cursor-pointer"
             >
               Retry Loading Plans
             </button>
@@ -171,7 +176,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
               <div
                 role="tablist"
                 aria-label="Subscription billing duration"
-                className="inline-flex items-center p-1.5 bg-stone-100/90 rounded-2xl border border-stone-200/80 shadow-2xs max-w-full overflow-x-auto"
+                className="inline-flex items-center p-1.5 bg-stone-100/90 dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xs max-w-full overflow-x-auto"
               >
                 {activePlanList.map((plan) => {
                   const isSelected = selectedPlanId === plan.id;
@@ -186,13 +191,15 @@ export const OnboardingPaymentScreen: React.FC = () => {
                       aria-selected={isSelected}
                       onClick={() => setSelectedPlanId(plan.id)}
                       className={`relative px-4 py-2 rounded-xl text-xs font-semibold transition-colors duration-150 cursor-pointer select-none outline-none focus:outline-none whitespace-nowrap ${
-                        isSelected ? 'text-stone-900' : 'text-stone-500 hover:text-stone-800'
+                        isSelected
+                          ? 'text-stone-900 dark:text-stone-100'
+                          : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                       }`}
                     >
                       {isSelected && (
                         <motion.span
                           layoutId="beui-plan-tab-active-pill"
-                          className="absolute inset-0 bg-white rounded-xl shadow-xs border border-stone-200/60"
+                          className="absolute inset-0 bg-white dark:bg-stone-800 rounded-xl shadow-xs border border-stone-200/60 dark:border-stone-700"
                           transition={TAB_SPRING}
                         />
                       )}
@@ -204,7 +211,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
                           </span>
                         )}
                         {isYearly && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-stone-900 text-white">
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-stone-900 dark:bg-white text-white dark:text-stone-900">
                             Save 15%
                           </span>
                         )}
@@ -221,7 +228,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
         <div className="w-full mt-8">
           {isLoadingPlans ? (
             <div className="flex justify-center py-12">
-              <div className="w-6 h-6 border-2 border-stone-800 border-t-transparent rounded-full animate-spin" />
+              <div className="w-6 h-6 border-2 border-stone-800 dark:border-stone-200 border-t-transparent rounded-full animate-spin" />
             </div>
           ) : (
             <SlideUp delay={100}>
@@ -238,8 +245,8 @@ export const OnboardingPaymentScreen: React.FC = () => {
                       onClick={() => setSelectedPlanId(plan.id)}
                       className={`relative flex flex-col justify-between p-6 sm:p-7 rounded-2xl border transition-all duration-300 ease-out cursor-pointer ${
                         isSelected
-                          ? 'bg-white border-stone-900 shadow-lg scale-[1.01]'
-                          : 'bg-white/80 border-stone-200 hover:border-stone-300 hover:bg-white shadow-2xs'
+                          ? 'bg-white dark:bg-stone-900 border-stone-900 dark:border-[#FFE862] shadow-lg scale-[1.01]'
+                          : 'bg-white/80 dark:bg-stone-900/70 border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 hover:bg-white dark:hover:bg-stone-900 shadow-2xs'
                       }`}
                     >
                       {/* beUI Smooth Active Card Highlight */}
@@ -250,7 +257,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.98 }}
                             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                            className="absolute -inset-[2px] rounded-[18px] border-2 border-stone-900 ring-4 ring-stone-900/10 pointer-events-none z-10"
+                            className="absolute -inset-[2px] rounded-[18px] border-2 border-stone-900 dark:border-[#FFE862] ring-4 ring-stone-900/10 dark:ring-[#FFE862]/20 pointer-events-none z-10"
                           />
                         )}
                       </AnimatePresence>
@@ -260,7 +267,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
                         <div
                           className={`absolute -top-3 right-5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-tight shadow-2xs z-20 ${
                             isYearly
-                              ? 'bg-stone-900 text-white'
+                              ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900'
                               : 'bg-[#FFE862] text-stone-900 border border-amber-300'
                           }`}
                         >
@@ -271,14 +278,14 @@ export const OnboardingPaymentScreen: React.FC = () => {
                       <div>
                         {/* Radio Selector & Plan Name */}
                         <div className="flex items-center justify-between mb-4">
-                          <h3 className="text-base sm:text-lg font-bold text-stone-900">
+                          <h3 className="text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100">
                             {plan.name}
                           </h3>
                           <div
                             className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
                               isSelected
-                                ? 'border-stone-900 bg-stone-900 text-white'
-                                : 'border-stone-300 bg-white'
+                                ? 'border-stone-900 dark:border-[#FFE862] bg-stone-900 dark:bg-[#FFE862] text-white dark:text-stone-950'
+                                : 'border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900'
                             }`}
                           >
                             {isSelected && <HugeiconsIcon icon={Tick01Icon} className="w-3 h-3" />}
@@ -288,43 +295,45 @@ export const OnboardingPaymentScreen: React.FC = () => {
                         {/* Price */}
                         <div className="mb-5">
                           <div className="flex items-baseline gap-1.5">
-                            <span className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-stone-900">
+                            <span className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-stone-900 dark:text-stone-100">
                               ₹{plan.priceInr}
                             </span>
-                            <span className="text-xs text-stone-500 font-medium">total</span>
+                            <span className="text-xs text-stone-500 dark:text-stone-400 font-medium">
+                              total
+                            </span>
                           </div>
-                          <p className="text-xs text-stone-500 mt-1 font-medium">
+                          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 font-medium">
                             ₹{monthlyEquivalent}/month billing
                           </p>
                         </div>
 
                         {/* Core Invariants Included */}
-                        <div className="space-y-2.5 border-t border-stone-100 pt-4 text-xs text-stone-600">
+                        <div className="space-y-2.5 border-t border-stone-100 dark:border-stone-800 pt-4 text-xs text-stone-600 dark:text-stone-400">
                           <div className="flex items-center gap-2">
                             <HugeiconsIcon
                               icon={CheckmarkCircle02Icon}
-                              className="w-4 h-4 text-emerald-600 shrink-0"
+                              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
                             />
                             <span>Unlimited tables & QRs</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <HugeiconsIcon
                               icon={CheckmarkCircle02Icon}
-                              className="w-4 h-4 text-emerald-600 shrink-0"
+                              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
                             />
                             <span>Zero tip fund custody</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <HugeiconsIcon
                               icon={CheckmarkCircle02Icon}
-                              className="w-4 h-4 text-emerald-600 shrink-0"
+                              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
                             />
                             <span>Staff shifts & VPA routing</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <HugeiconsIcon
                               icon={CheckmarkCircle02Icon}
-                              className="w-4 h-4 text-emerald-600 shrink-0"
+                              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
                             />
                             <span>48h plan grace window</span>
                           </div>
@@ -336,8 +345,8 @@ export const OnboardingPaymentScreen: React.FC = () => {
                         type="button"
                         className={`w-full mt-6 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${
                           isSelected
-                            ? 'bg-stone-900 text-white shadow-xs'
-                            : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                            ? 'bg-stone-900 dark:bg-[#FFE862] text-white dark:text-stone-950 shadow-xs'
+                            : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
                         }`}
                       >
                         <span>{isSelected ? 'Selected' : 'Choose Plan'}</span>
@@ -383,72 +392,78 @@ export const OnboardingPaymentScreen: React.FC = () => {
         currentPlan &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs animate-fade-in font-sans">
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-xs animate-fade-in font-sans">
             <FadeIn>
-              <div className="bg-white rounded-2xl max-w-md w-full border border-stone-200/90 shadow-2xl p-6 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <div className="bg-white dark:bg-stone-900 rounded-2xl max-w-md w-full border border-stone-200/90 dark:border-stone-800 shadow-2xl p-6 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-stone-800">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center">
                       <HugeiconsIcon icon={Wallet01Icon} className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-stone-900">
+                      <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
                         Complete Plan Payment
                       </h3>
-                      <p className="text-[11px] text-stone-500">
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
                         {currentPlan.name} Subscription Tier
                       </p>
                     </div>
                   </div>
 
-                  <span className="text-base font-bold text-stone-900">
+                  <span className="text-base font-bold text-stone-900 dark:text-stone-100">
                     ₹{currentPlan.priceInr}
                   </span>
                 </div>
 
                 {errorMessage && (
-                  <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
+                  <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl text-xs text-rose-700 dark:text-rose-300">
                     {errorMessage}
                   </div>
                 )}
 
                 {/* Simulated Payment Gateway / UPI Interface */}
-                <div className="p-4 bg-stone-50 rounded-xl border border-stone-200/80 space-y-3">
+                <div className="p-4 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200/80 dark:border-stone-700 space-y-3">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-stone-500 font-medium">Billed To</span>
-                    <span className="font-semibold text-stone-900">
+                    <span className="text-stone-500 dark:text-stone-400 font-medium">
+                      Billed To
+                    </span>
+                    <span className="font-semibold text-stone-900 dark:text-stone-100">
                       {restaurant?.name || user?.fullName || 'Registered Admin'}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-stone-500 font-medium">Payment Method</span>
-                    <span className="font-semibold text-stone-900 flex items-center gap-1">
+                    <span className="text-stone-500 dark:text-stone-400 font-medium">
+                      Payment Method
+                    </span>
+                    <span className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1">
                       <span>Standard UPI Deep Link</span>
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-stone-500 font-medium">Active Duration</span>
-                    <span className="font-semibold text-stone-900">
+                    <span className="text-stone-500 dark:text-stone-400 font-medium">
+                      Active Duration
+                    </span>
+                    <span className="font-semibold text-stone-900 dark:text-stone-100">
                       {currentPlan.durationMonths} Month{currentPlan.durationMonths > 1 ? 's' : ''}{' '}
                       (+ 48h grace)
                     </span>
                   </div>
 
-                  <div className="p-2 bg-white rounded-lg border border-stone-200/60 text-[11px] text-stone-600 text-center">
+                  <div className="p-2 bg-white dark:bg-stone-900 rounded-lg border border-stone-200/60 dark:border-stone-700 text-[11px] text-stone-600 dark:text-stone-300 text-center">
                     Simulating instant UPI payment response. In production, this completes via
                     integrated checkout intent.
                   </div>
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100 dark:border-stone-800">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
                     disabled={paymentStatus === 'loading'}
-                    className="px-3.5 py-2 text-xs font-medium text-stone-700 bg-white border border-stone-200 rounded-xl hover:bg-stone-50 transition-colors"
+                    className="cursor-pointer disabled:cursor-not-allowed px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors"
                   >
                     Cancel
                   </button>
@@ -456,7 +471,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
                   <StatefulButton
                     state={paymentStatus}
                     onClick={handleConfirmPayment}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-stone-900 hover:bg-black rounded-xl shadow-2xs transition-all"
+                    className="px-4 py-2 text-xs font-semibold text-white dark:text-stone-950 bg-stone-900 hover:bg-black dark:bg-[#FFE862] dark:hover:bg-[#F5DE53] rounded-xl shadow-2xs transition-all"
                   >
                     Confirm & Activate
                   </StatefulButton>

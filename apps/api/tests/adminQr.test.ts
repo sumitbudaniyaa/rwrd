@@ -32,6 +32,7 @@ describe('Admin QR & Table Management Routes', () => {
     maxTipInr: 5000,
     tippingEnabled: true,
     reviewsEnabled: true,
+    adminLayout: 'pill',
     isActive: true,
     isSuspended: false,
     suspensionReason: null,

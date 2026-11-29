@@ -1,0 +1,1 @@
+ALTER TABLE "restaurants" ADD COLUMN "admin_layout" varchar(20) DEFAULT 'pill' NOT NULL;

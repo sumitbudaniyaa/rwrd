@@ -192,7 +192,7 @@ export const SystemHealthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsFlagModalOpen(true)}
-                className="px-3 py-1.5 text-xs bg-stone-900 hover:bg-black text-white dark:bg-white dark:hover:bg-stone-100 dark:text-stone-900 font-medium rounded-lg shadow-2xs flex items-center gap-1.5 transition-all"
+                className="cursor-pointer px-3 py-1.5 text-xs bg-stone-900 hover:bg-black text-white dark:bg-white dark:hover:bg-stone-100 dark:text-stone-900 font-medium rounded-lg shadow-2xs flex items-center gap-1.5 transition-all"
               >
                 <HugeiconsIcon icon={Add01Icon} className="w-3.5 h-3.5" strokeWidth={1.5} />
                 Add Flag Override
@@ -204,7 +204,7 @@ export const SystemHealthScreen: React.FC = () => {
                 if (activeTab === 'health') refetchHealth();
                 else refetchFlags();
               }}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-700 rounded-lg hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors shadow-2xs"
+              className="cursor-pointer inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-700 rounded-lg hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors shadow-2xs"
             >
               <HugeiconsIcon
                 icon={RefreshIcon}
@@ -223,7 +223,7 @@ export const SystemHealthScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('health')}
-            className={`pb-2.5 px-3 text-xs font-semibold transition-colors relative ${
+            className={`cursor-pointer pb-2.5 px-3 text-xs font-semibold transition-colors relative ${
               activeTab === 'health'
                 ? 'text-stone-900 dark:text-stone-100 border-b-2 border-stone-900 dark:border-stone-100'
                 : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -234,7 +234,7 @@ export const SystemHealthScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('flags')}
-            className={`pb-2.5 px-3 text-xs font-semibold transition-colors relative ${
+            className={`cursor-pointer pb-2.5 px-3 text-xs font-semibold transition-colors relative ${
               activeTab === 'flags'
                 ? 'text-stone-900 dark:text-stone-100 border-b-2 border-stone-900 dark:border-stone-100'
                 : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -534,7 +534,7 @@ export const SystemHealthScreen: React.FC = () => {
                                     enabled: !flag.enabled,
                                   })
                                 }
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                                className={`cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
                                   flag.enabled
                                     ? 'bg-emerald-500/10 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 dark:border-emerald-800 hover:bg-emerald-500/20 dark:hover:bg-emerald-900/60'
                                     : 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border-stone-200 dark:border-stone-700 hover:bg-stone-200 dark:hover:bg-stone-700'
@@ -567,7 +567,7 @@ export const SystemHealthScreen: React.FC = () => {
                                 type="button"
                                 disabled={deleteFlagMutation.isPending}
                                 onClick={() => deleteFlagMutation.mutate(flag.id)}
-                                className="p-1 text-stone-400 dark:text-stone-500 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                                className="cursor-pointer disabled:cursor-not-allowed p-1 text-stone-400 dark:text-stone-500 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                                 title="Remove override"
                               >
                                 <HugeiconsIcon
@@ -608,7 +608,7 @@ export const SystemHealthScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsFlagModalOpen(false)}
-                    className="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                    className="cursor-pointer p-1 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                   >
                     <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
                   </button>
@@ -623,7 +623,7 @@ export const SystemHealthScreen: React.FC = () => {
                       value={formRestaurantId}
                       onChange={(e) => setFormRestaurantId(e.target.value)}
                       required
-                      className="w-full h-8.5 px-3 text-xs bg-stone-50/70 dark:bg-stone-800/60 border border-stone-200/90 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 rounded-xl text-stone-900 dark:text-stone-100 focus:bg-white dark:focus:bg-stone-800 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)] outline-none transition-all duration-200"
+                      className="cursor-pointer w-full h-8.5 px-3 text-xs bg-stone-50/70 dark:bg-stone-800/60 border border-stone-200/90 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 rounded-xl text-stone-900 dark:text-stone-100 focus:bg-white dark:focus:bg-stone-800 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)] outline-none transition-all duration-200"
                     >
                       <option value="">-- Choose Restaurant --</option>
                       {restaurantsData?.restaurants.map((r) => (
@@ -641,7 +641,7 @@ export const SystemHealthScreen: React.FC = () => {
                     <select
                       value={formKey}
                       onChange={(e) => setFormKey(e.target.value)}
-                      className="w-full h-8.5 px-3 text-xs bg-stone-50/70 dark:bg-stone-800/60 border border-stone-200/90 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 rounded-xl text-stone-900 dark:text-stone-100 focus:bg-white dark:focus:bg-stone-800 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)] outline-none transition-all duration-200"
+                      className="cursor-pointer w-full h-8.5 px-3 text-xs bg-stone-50/70 dark:bg-stone-800/60 border border-stone-200/90 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 rounded-xl text-stone-900 dark:text-stone-100 focus:bg-white dark:focus:bg-stone-800 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)] outline-none transition-all duration-200"
                     >
                       {PRESET_FLAG_KEYS.map((p) => (
                         <option key={p.key} value={p.key} className="dark:bg-stone-800">
@@ -676,11 +676,11 @@ export const SystemHealthScreen: React.FC = () => {
                       id="flagEnabled"
                       checked={formEnabled}
                       onChange={(e) => setFormEnabled(e.target.checked)}
-                      className="rounded border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:ring-stone-900 dark:focus:ring-stone-100"
+                      className="cursor-pointer rounded border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:ring-stone-900 dark:focus:ring-stone-100"
                     />
                     <label
                       htmlFor="flagEnabled"
-                      className="text-xs font-medium text-stone-700 dark:text-stone-300"
+                      className="cursor-pointer text-xs font-medium text-stone-700 dark:text-stone-300"
                     >
                       Flag Enabled
                     </label>

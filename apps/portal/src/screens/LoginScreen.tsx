@@ -100,7 +100,7 @@ export const LoginScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setRevealPassword(!revealPassword)}
-                    className="text-stone-400 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300 p-0.5 rounded transition-colors"
+                    className="cursor-pointer text-stone-400 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300 p-0.5 rounded transition-colors"
                     tabIndex={-1}
                   >
                     <HugeiconsIcon

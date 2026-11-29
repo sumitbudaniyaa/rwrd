@@ -309,11 +309,21 @@ export const LiquidGlassLogo = forwardRef<LiquidGlassLogoHandle, LiquidGlassLogo
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [backgroundVideo, sectioned, backgroundVideoStart, backgroundVideoEnd]);
     useEffect(() => {
-      if (!canvas.current) return;
+      const targetCanvas = canvas.current;
+      if (!targetCanvas) return;
+      const handleContextLost = (event: Event) => {
+        event.preventDefault();
+        setFallback(true);
+      };
+      targetCanvas.addEventListener('webglcontextlost', handleContextLost);
+
       let renderer: ReturnType<typeof createLiquidGlassLogoRenderer> = null;
       try {
-        renderer = createLiquidGlassLogoRenderer(canvas.current, latest.current, () =>
-          setReady(true),
+        renderer = createLiquidGlassLogoRenderer(
+          targetCanvas,
+          latest.current,
+          () => setReady(true),
+          () => setFallback(true),
         );
       } catch {
         renderer = null;
@@ -321,6 +331,7 @@ export const LiquidGlassLogo = forwardRef<LiquidGlassLogoHandle, LiquidGlassLogo
       if (!renderer) setFallback(true);
       engine.current = renderer;
       return () => {
+        targetCanvas.removeEventListener('webglcontextlost', handleContextLost);
         renderer?.dispose();
         engine.current = null;
       };
@@ -380,7 +391,7 @@ export const LiquidGlassLogo = forwardRef<LiquidGlassLogoHandle, LiquidGlassLogo
           />
         )}
         <canvas ref={canvas} aria-hidden="true" />
-        {fallback && (
+        {(!ready || fallback) && (
           <span
             className="liquid-glass-logo-fallback"
             aria-hidden="true"

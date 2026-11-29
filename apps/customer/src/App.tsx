@@ -77,7 +77,7 @@ export const App: React.FC = () => {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <LiquidGlassIntro />
-        <div className="mx-auto min-h-screen max-w-[420px] bg-[#FAFAF9] text-stone-900 sm:border-x sm:border-stone-200/70 shadow-sm flex flex-col font-sans">
+        <div className="mx-auto customer-viewport-shell max-w-[420px] bg-[#FAFAF9] text-stone-900 sm:border-x sm:border-stone-200/70 shadow-sm flex flex-col font-sans overflow-x-hidden">
           <Routes>
             {/* Direct QR Link: /r/:token -> /t/:token */}
             <Route path="/r/:token/*" element={<RedirectQrRoute />} />

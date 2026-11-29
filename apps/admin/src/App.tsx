@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@tiptable/ui';
 import { AuthProvider } from './context/AuthContext.js';
+import { ThemeProvider } from './context/ThemeContext.js';
 import { ProtectedRoute } from './components/ProtectedRoute.js';
 import { AdminLayout } from './layouts/AdminLayout.js';
 import { LoginScreen } from './screens/LoginScreen.js';
@@ -29,50 +30,52 @@ const queryClient = new QueryClient({
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <ToastProvider position="bottom-right">
-        <AuthProvider>
-          <BrowserRouter>
-            <Routes>
-              {/* Public Auth Routes (Root & Subdomain-Ready) */}
-              <Route path="/login" element={<LoginScreen />} />
-              <Route path="/admin/login" element={<LoginScreen />} />
-              <Route path="/mfa" element={<MfaChallengeScreen />} />
-              <Route path="/admin/mfa" element={<MfaChallengeScreen />} />
+      <ThemeProvider>
+        <ToastProvider position="bottom-right">
+          <AuthProvider>
+            <BrowserRouter>
+              <Routes>
+                {/* Public Auth Routes (Root & Subdomain-Ready) */}
+                <Route path="/login" element={<LoginScreen />} />
+                <Route path="/admin/login" element={<LoginScreen />} />
+                <Route path="/mfa" element={<MfaChallengeScreen />} />
+                <Route path="/admin/mfa" element={<MfaChallengeScreen />} />
 
-              {/* Onboarding Payment Wall (accessible before plan is active) */}
-              <Route element={<ProtectedRoute allowUnpaid />}>
-                <Route path="/onboarding/payment" element={<OnboardingPaymentScreen />} />
-                <Route path="/admin/onboarding/payment" element={<OnboardingPaymentScreen />} />
-              </Route>
-
-              {/* Protected Admin Routes - Clean Root Routes */}
-              <Route path="/" element={<ProtectedRoute />}>
-                <Route element={<AdminLayout />}>
-                  <Route index element={<DashboardOverview />} />
-                  <Route path="staff" element={<StaffManagementScreen />} />
-                  <Route path="qr" element={<QrManagementScreen />} />
-                  <Route path="analytics" element={<AnalyticsScreen />} />
-                  <Route path="settings" element={<SettingsScreen />} />
-                  <Route path="audit" element={<AuditLogScreen />} />
-                  <Route path="support" element={<SupportScreen />} />
+                {/* Onboarding Payment Wall (accessible before plan is active) */}
+                <Route element={<ProtectedRoute allowUnpaid />}>
+                  <Route path="/onboarding/payment" element={<OnboardingPaymentScreen />} />
+                  <Route path="/admin/onboarding/payment" element={<OnboardingPaymentScreen />} />
                 </Route>
-              </Route>
 
-              {/* Backwards compatibility aliases for /admin/* */}
-              <Route path="/admin" element={<Navigate to="/" replace />} />
-              <Route path="/admin/staff" element={<Navigate to="/staff" replace />} />
-              <Route path="/admin/qr" element={<Navigate to="/qr" replace />} />
-              <Route path="/admin/analytics" element={<Navigate to="/analytics" replace />} />
-              <Route path="/admin/settings" element={<Navigate to="/settings" replace />} />
-              <Route path="/admin/audit" element={<Navigate to="/audit" replace />} />
-              <Route path="/admin/support" element={<Navigate to="/support" replace />} />
+                {/* Protected Admin Routes - Clean Root Routes */}
+                <Route path="/" element={<ProtectedRoute />}>
+                  <Route element={<AdminLayout />}>
+                    <Route index element={<DashboardOverview />} />
+                    <Route path="staff" element={<StaffManagementScreen />} />
+                    <Route path="qr" element={<QrManagementScreen />} />
+                    <Route path="analytics" element={<AnalyticsScreen />} />
+                    <Route path="settings" element={<SettingsScreen />} />
+                    <Route path="audit" element={<AuditLogScreen />} />
+                    <Route path="support" element={<SupportScreen />} />
+                  </Route>
+                </Route>
 
-              {/* Catch-all */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </AuthProvider>
-      </ToastProvider>
+                {/* Backwards compatibility aliases for /admin/* */}
+                <Route path="/admin" element={<Navigate to="/" replace />} />
+                <Route path="/admin/staff" element={<Navigate to="/staff" replace />} />
+                <Route path="/admin/qr" element={<Navigate to="/qr" replace />} />
+                <Route path="/admin/analytics" element={<Navigate to="/analytics" replace />} />
+                <Route path="/admin/settings" element={<Navigate to="/settings" replace />} />
+                <Route path="/admin/audit" element={<Navigate to="/audit" replace />} />
+                <Route path="/admin/support" element={<Navigate to="/support" replace />} />
+
+                {/* Catch-all */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 };

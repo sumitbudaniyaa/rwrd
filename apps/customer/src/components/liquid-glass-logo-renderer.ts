@@ -609,6 +609,7 @@ export function createLiquidGlassLogoRenderer(
   canvas: HTMLCanvasElement,
   initial: LiquidGlassLogoTuning,
   onReady?: () => void,
+  onUnsupported?: () => void,
 ): LiquidGlassLogoRenderer | null {
   const gl = canvas.getContext('webgl2', {
     premultipliedAlpha: true,
@@ -702,6 +703,11 @@ export function createLiquidGlassLogoRenderer(
       gl.UNSIGNED_BYTE,
       null,
     );
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      onUnsupported?.();
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   const upload = (value: WebGLTexture, source: HTMLCanvasElement) => {
     gl.activeTexture(gl.TEXTURE0);
@@ -882,6 +888,10 @@ export function createLiquidGlassLogoRenderer(
       document.fonts?.load(font(options), options.text || 'x').catch(() => undefined),
     ]);
     if (disposed || version !== rasterVersion) return;
+    if (options.logo && !logo) {
+      onUnsupported?.();
+      return;
+    }
     const markImage = markSource === options.logo ? logo : mark;
     const logoKey = JSON.stringify([
       options.logo,

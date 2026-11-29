@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
+import { ToastProvider } from '@tiptable/ui';
 import { SettingsScreen } from '../src/screens/SettingsScreen.js';
 import { api, type RestaurantSettings } from '../src/services/api.js';
 import { AuthContext } from '../src/context/AuthContext.js';
@@ -59,9 +60,11 @@ const renderWithProviders = (ui: React.ReactElement, role = 'admin') => {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={createMockAuthContext(role)}>
-        <BrowserRouter>{ui}</BrowserRouter>
-      </AuthContext.Provider>
+      <ToastProvider position="bottom-right">
+        <AuthContext.Provider value={createMockAuthContext(role)}>
+          <BrowserRouter>{ui}</BrowserRouter>
+        </AuthContext.Provider>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 };
@@ -328,7 +331,9 @@ describe('SettingsScreen', () => {
 
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith('rest-123', { tippingEnabled: false });
+      expect(screen.getByText('Tipping Disabled')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Settings Saved')).not.toBeInTheDocument();
 
     // Toggle reviews switch
     const reviewsSwitch = screen.getByRole('switch', { name: /Toggle Google review option/i });
@@ -337,7 +342,9 @@ describe('SettingsScreen', () => {
 
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith('rest-123', { reviewsEnabled: false });
+      expect(screen.getByText('Google Reviews Disabled')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Settings Saved')).not.toBeInTheDocument();
   });
 
   it('disables and locks guest experience toggles when staff or review link prerequisites are missing', async () => {
@@ -436,7 +443,9 @@ describe('SettingsScreen', () => {
       expect(updateSpy).toHaveBeenCalledWith('rest-123', {
         googleReviewUrl: 'https://search.google.com/local/writereview?placeid=ChIJ1234567890abcdef',
       });
+      expect(screen.getByText('Review Link Saved')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Settings Saved')).not.toBeInTheDocument();
   });
 
   it('immediately extracts Place ID and previews direct review URL when manager pastes direct Place ID', async () => {
@@ -480,6 +489,48 @@ describe('SettingsScreen', () => {
           'https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4',
         ),
       ).toBeInTheDocument();
+    });
+  });
+
+  it('renders graphical navigation layout options defaulting to Menu Pill and saves Sidebar selection', async () => {
+    vi.spyOn(api, 'getRestaurantSettings').mockResolvedValue({
+      restaurant: mockRestaurantSettings,
+    });
+    const updateSpy = vi.spyOn(api, 'updateRestaurantSettings').mockResolvedValueOnce({
+      restaurant: {
+        ...mockRestaurantSettings,
+        adminLayout: 'sidebar',
+      },
+    });
+
+    renderWithProviders(<SettingsScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('navigation layout')).toBeInTheDocument();
+    });
+
+    const layoutGroup = screen.getByRole('radiogroup', {
+      name: /Admin navigation layout options/i,
+    });
+    expect(layoutGroup).toBeInTheDocument();
+
+    const pillOption = screen.getByRole('radio', { name: /Menu Pill/i });
+    const sidebarOption = screen.getByRole('radio', { name: /Sidebar/i });
+    expect(pillOption).toHaveAttribute('aria-checked', 'true');
+    expect(sidebarOption).toHaveAttribute('aria-checked', 'false');
+
+    const saveBtn = screen.getByRole('button', { name: /Save Layout/i });
+    expect(saveBtn).toBeDisabled();
+
+    fireEvent.click(sidebarOption);
+    expect(sidebarOption).toHaveAttribute('aria-checked', 'true');
+    expect(pillOption).toHaveAttribute('aria-checked', 'false');
+    expect(saveBtn).toBeEnabled();
+
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('rest-123', { adminLayout: 'sidebar' });
     });
   });
 });

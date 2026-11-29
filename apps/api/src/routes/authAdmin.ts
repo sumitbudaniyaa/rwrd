@@ -149,6 +149,7 @@ authAdminRouter.post(
             maxTipInr: 5000,
             tippingEnabled: false,
             reviewsEnabled: false,
+            adminLayout: 'pill',
             isActive: true,
             isSuspended: false,
           })
@@ -339,6 +340,7 @@ authAdminRouter.get(
         googleReviewUrl: string;
         tippingEnabled: boolean;
         reviewsEnabled: boolean;
+        adminLayout: string;
         hasActiveStaff: boolean;
       };
 
@@ -386,6 +388,7 @@ authAdminRouter.get(
           googleReviewUrl: record.restaurant.googleReviewUrl,
           tippingEnabled: hasActiveStaff ? record.restaurant.tippingEnabled : false,
           reviewsEnabled: hasReviewUrl ? record.restaurant.reviewsEnabled : false,
+          adminLayout: record.restaurant.adminLayout || 'pill',
           hasActiveStaff,
         };
       } else if (req.user?.isImpersonated && req.user.restaurantId) {
@@ -422,6 +425,7 @@ authAdminRouter.get(
           googleReviewUrl: targetRest.googleReviewUrl,
           tippingEnabled: hasActiveStaff ? targetRest.tippingEnabled : false,
           reviewsEnabled: hasReviewUrl ? targetRest.reviewsEnabled : false,
+          adminLayout: targetRest.adminLayout || 'pill',
           hasActiveStaff,
         };
       } else {
@@ -430,13 +434,22 @@ authAdminRouter.get(
 
       const planInfo = userProfile.restaurantId
         ? await authService.getRestaurantSubscriptionStatus(userProfile.restaurantId)
-        : { hasActivePlan: false, subscriptionStatus: 'unpaid' };
+        : {
+            hasActivePlan: false,
+            subscriptionStatus: 'unpaid',
+            inGracePeriod: false,
+            currentPeriodEnd: null,
+            gracePeriodEndsAt: null,
+          };
 
       res.status(200).json({
         user: {
           ...userProfile,
           hasActivePlan: req.user?.isImpersonated ? true : planInfo.hasActivePlan,
           subscriptionStatus: req.user?.isImpersonated ? 'active' : planInfo.subscriptionStatus,
+          inGracePeriod: req.user?.isImpersonated ? false : planInfo.inGracePeriod,
+          currentPeriodEnd: req.user?.isImpersonated ? null : planInfo.currentPeriodEnd,
+          gracePeriodEndsAt: req.user?.isImpersonated ? null : planInfo.gracePeriodEndsAt,
         },
         restaurant: restaurantData,
         impersonation: req.user?.isImpersonated

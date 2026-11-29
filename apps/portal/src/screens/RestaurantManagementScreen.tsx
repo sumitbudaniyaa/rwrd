@@ -670,7 +670,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                                       e.stopPropagation();
                                       handleReactivate(rest);
                                     }}
-                                    className="px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-500/10 hover:bg-emerald-500/20 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-800 transition-colors"
+                                    className="cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-500/10 hover:bg-emerald-500/20 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-800 transition-colors"
                                   >
                                     Reactivate
                                   </button>
@@ -681,7 +681,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                                       e.stopPropagation();
                                       setSuspendTarget(rest);
                                     }}
-                                    className="px-2 py-1 rounded-md text-[11px] font-medium bg-amber-500/10 hover:bg-amber-500/20 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-500/20 dark:border-amber-800 transition-colors"
+                                    className="cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium bg-amber-500/10 hover:bg-amber-500/20 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-500/20 dark:border-amber-800 transition-colors"
                                   >
                                     Suspend
                                   </button>
@@ -693,7 +693,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                                     e.stopPropagation();
                                     handleDelete(rest);
                                   }}
-                                  className="px-2 py-1 rounded-md text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-800 dark:text-rose-300 border border-rose-500/20 dark:border-rose-800 transition-colors"
+                                  className="cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-800 dark:text-rose-300 border border-rose-500/20 dark:border-rose-800 transition-colors"
                                 >
                                   Delete
                                 </button>
@@ -730,7 +730,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsOnboardModalOpen(false)}
-                    className="p-1 rounded-lg text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                    className="cursor-pointer p-1 rounded-lg text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                     aria-label="Close modal"
                   >
                     <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" />
@@ -1321,11 +1321,11 @@ export const RestaurantManagementScreen: React.FC = () => {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[190] flex justify-end bg-stone-900/40 dark:bg-black/70 backdrop-blur-xs animate-fade-in font-sans"
+            className="fixed inset-0 z-[190] flex cursor-pointer justify-end bg-stone-900/40 dark:bg-black/70 backdrop-blur-xs animate-fade-in font-sans"
             onClick={() => setSelectedRestaurantId(null)}
           >
             <div
-              className="w-full max-w-2xl bg-white dark:bg-stone-900 h-full shadow-2xl border-l border-stone-200 dark:border-stone-800 flex flex-col overflow-hidden animate-slide-left"
+              className="w-full max-w-2xl cursor-default bg-white dark:bg-stone-900 h-full shadow-2xl border-l border-stone-200 dark:border-stone-800 flex flex-col overflow-hidden animate-slide-left"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Drawer Header */}
@@ -1385,7 +1385,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedRestaurantId(null)}
-                    className="p-1.5 rounded-lg text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                    className="cursor-pointer p-1.5 rounded-lg text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                     aria-label="Close drawer"
                   >
                     <HugeiconsIcon icon={Cancel01Icon} className="w-5 h-5" />
@@ -1415,7 +1415,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => refetchDetails()}
-                        className="mt-2 px-3 py-1 bg-red-100 hover:bg-red-200 dark:bg-red-900 text-red-800 dark:text-red-200 rounded-md font-medium"
+                        className="cursor-pointer mt-2 px-3 py-1 bg-red-100 hover:bg-red-200 dark:bg-red-900 text-red-800 dark:text-red-200 rounded-md font-medium"
                       >
                         Retry
                       </button>
@@ -1650,7 +1650,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                               href={detailsData.restaurant.googleReviewUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-xs font-mono text-emerald-600 dark:text-emerald-400 underline truncate block hover:opacity-80"
+                              className="cursor-pointer text-xs font-mono text-emerald-600 dark:text-emerald-400 underline truncate block hover:opacity-80"
                             >
                               {detailsData.restaurant.googleReviewUrl}
                             </a>
@@ -1744,7 +1744,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                             setSelectedRestaurantId(null);
                             handleReactivate(target);
                           }}
-                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 transition-colors"
+                          className="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 transition-colors"
                         >
                           Reactivate
                         </button>
@@ -1756,7 +1756,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                             setSelectedRestaurantId(null);
                             setSuspendTarget(target);
                           }}
-                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/20 transition-colors"
+                          className="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/20 transition-colors"
                         >
                           Suspend
                         </button>
@@ -1768,7 +1768,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                           setSelectedRestaurantId(null);
                           handleDelete(target);
                         }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-800 dark:text-rose-300 border border-rose-500/20 transition-colors"
+                        className="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-800 dark:text-rose-300 border border-rose-500/20 transition-colors"
                       >
                         Delete
                       </button>

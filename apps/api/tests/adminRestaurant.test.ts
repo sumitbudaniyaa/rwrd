@@ -32,6 +32,7 @@ describe('Admin Restaurant Settings Routes', () => {
     maxTipInr: 5000,
     tippingEnabled: true,
     reviewsEnabled: true,
+    adminLayout: 'pill',
     isActive: true,
     isSuspended: false,
     suspensionReason: null,
@@ -60,6 +61,7 @@ describe('Admin Restaurant Settings Routes', () => {
     expect(res.body.restaurant.maxTipInr).toBe(5000);
     expect(res.body.restaurant.tippingEnabled).toBe(true);
     expect(res.body.restaurant.reviewsEnabled).toBe(true);
+    expect(res.body.restaurant.adminLayout).toBe('pill');
   });
 
   it('GET /api/v1/admin/restaurants/:id/settings strictly forbids cross-tenant access with 403', async () => {
@@ -212,6 +214,39 @@ describe('Admin Restaurant Settings Routes', () => {
         reviewsEnabled: true,
       }),
     );
+  });
+
+  it('PUT /api/v1/admin/restaurants/:id/settings updates adminLayout between pill and sidebar and records audit state', async () => {
+    vi.spyOn(restaurantRepository, 'findById').mockResolvedValueOnce(mockRestaurantRecord);
+    const updateSpy = vi.spyOn(restaurantRepository, 'update').mockResolvedValueOnce({
+      ...mockRestaurantRecord,
+      adminLayout: 'sidebar',
+    });
+    const auditSpy = vi.spyOn(auditService, 'record').mockResolvedValueOnce({} as any);
+
+    const res = await request(app)
+      .put(`/api/v1/admin/restaurants/${restaurantId}/settings`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ adminLayout: 'sidebar' });
+
+    expect(res.status).toBe(200);
+    expect(updateSpy).toHaveBeenCalledWith(restaurantId, { adminLayout: 'sidebar' });
+    expect(res.body.restaurant.adminLayout).toBe('sidebar');
+    expect(auditSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        beforeState: expect.objectContaining({ adminLayout: 'pill' }),
+        afterState: expect.objectContaining({ adminLayout: 'sidebar' }),
+      }),
+    );
+  });
+
+  it('PUT /api/v1/admin/restaurants/:id/settings rejects invalid adminLayout value with 400/422', async () => {
+    const res = await request(app)
+      .put(`/api/v1/admin/restaurants/${restaurantId}/settings`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ adminLayout: 'drawer' });
+
+    expect([400, 422]).toContain(res.status);
   });
 
   describe('POST /api/v1/admin/restaurants/:id/places-search', () => {

@@ -25,7 +25,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #FFE862;
+    outline: 2px solid #ffe862;
     outline-offset: 1px;
   }
 
@@ -48,7 +48,30 @@
     caret-color: currentColor !important;
     box-shadow: 0 0 0px 1000px transparent inset !important;
     -webkit-box-shadow: 0 0 0px 1000px transparent inset !important;
-    transition: background-color 5000000s ease-in-out 0s, color 5000000s ease-in-out 0s;
+    transition:
+      background-color 5000000s ease-in-out 0s,
+      color 5000000s ease-in-out 0s;
   }
 }
 
+@layer components {
+  /* Dynamic mobile viewport shell: uses visible dvh so Chrome browser bars never cause 100vh overflow */
+  .customer-viewport-shell {
+    min-height: 100vh;
+    min-height: 100svh;
+    min-height: 100dvh;
+  }
+
+  /* Safe-area spacing for edge-to-edge Android (Samsung) navigation bars and iOS home bar */
+  .customer-page-shell {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom) + 1rem));
+  }
+
+  @media (max-height: 660px) {
+    .customer-page-shell {
+      padding-top: max(0.5rem, env(safe-area-inset-top));
+      padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+    }
+  }
+}

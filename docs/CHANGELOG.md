@@ -6,6 +6,191 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-11-30 - Single Contextual Toast on Admin Settings Toggles & Review Link Save (`M7-T108`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Settings Mutation Toast Deduplication ([SettingsScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/SettingsScreen.tsx))**:
+    - Parameterized `updateMutation` with `UpdateSettingsVariables` (`{ payload, toastCopy }`) so toggling **Waitstaff Tipping Option**, toggling **Google Review Option**, and applying a generated review URL emit a single contextual toast (`Tipping Enabled`/`Tipping Disabled`, `Google Reviews Enabled`/`Google Reviews Disabled`, or `Review Link Saved`) instead of stacking a second generic `Settings Saved` toast.
+  - **Tests & Docs**:
+    - Wrapped [`settings.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/settings.test.tsx) with `<ToastProvider>` and added single-toast assertions confirming `'Settings Saved'` does not fire alongside specific toggle or generator save toasts, and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-30 - Modern Header `ThemeToggle` Redesign, Reliable View Transition & Sidebar/Menu Pill Hover Glide Fix (`M7-T107`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Minimal Borderless Header Toggle ([theme-toggle.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/theme-toggle.tsx), [AdminLayout.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx))**:
+    - Replaced the Super Admin-styled bordered amber/stone circle with a borderless, monochrome ghost trigger (`w-8 h-8 rounded-lg bg-transparent`, subtle hover tint, `active:scale-[0.92]`) matching `beui.dev/components/motion/theme-toggle`, paired with a subtle vertical header divider in [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx).
+  - **Theme Switching Reliability ([ThemeContext.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/context/ThemeContext.tsx), [theme-toggle.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/theme-toggle.tsx))**:
+    - Anchored `ThemeContext` on `globalThis` via `Symbol.for('tiptable.admin.ThemeContext')` with `tiptable:admin-theme-change` sync events so Vite HMR reloads never disconnect `ThemeProvider` from `useTheme()`, and removed silent no-op fallbacks.
+    - Hardened `document.startViewTransition` with `try/catch` + rejected transition cleanup, `html[data-beui-vt]` CSS transition pause (`transition: none !important`), and explicit `::view-transition-old(root)` / `::view-transition-new(root)` stacking order.
+  - **Sidebar & Menu Pill Hover Glide Fix ([shared-layout-bg.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/shared-layout-bg.tsx))**:
+    - Scoped default light/dark stone pill classes via `pillClassName ?? ...` so `dark:bg-stone-800/80` and dark border defaults never leak over custom `bg-white/[0.07] border-none` hover pills inside the Sidebar and Menu Pill.
+  - **Tests & Docs**:
+    - Added regression tests in [`apps/admin/tests/theme.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/theme.test.tsx) and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-30 - Admin Light/Dark Mode & beUI Circle-Blur Header Theme Toggle (`M7-T106`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Admin Theme Provider & Early Hydration (`ThemeContext.tsx`, `index.html`, `tailwind.config.js`, `styles/index.css`)**:
+    - Enabled `darkMode: 'class'` in [`apps/admin/tailwind.config.js`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tailwind.config.js) and added [`ThemeContext.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/context/ThemeContext.tsx) persisting selection under `admin_theme`, defaulting to `prefers-color-scheme: dark` when unset, and applying `.dark` synchronously to `<html>` and `<body>` alongside a pre-hydration script in [`apps/admin/index.html`](file:///Users/Sumit/Desktop/rwrd/apps/admin/index.html).
+    - Wrapped [`App.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/App.tsx) in `<ThemeProvider>` and added `html.dark { color-scheme: dark; }` plus dark stone canvas defaults in [`apps/admin/src/styles/index.css`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/styles/index.css).
+  - **Minimal Header beUI `circle-blur` ThemeToggle (`theme-toggle.tsx`, `AdminLayout.tsx`, `OnboardingPaymentScreen.tsx`, `LoginScreen.tsx`)**:
+    - Added [`theme-toggle.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/theme-toggle.tsx) implementing `useThemeToggle` and `<ThemeToggle variant="circle-blur" start="top-right" />` (`beui.dev/components/motion/theme-toggle`) with View Transitions CSS (`@keyframes beui-circle-blur-reveal`), click-origin tracking, blurred `Sun01Icon`/`Moon02Icon` spring icon swaps, and immediate DOM fallback when reduced-motion is enabled or View Transitions are unsupported.
+    - Placed the minimal circular toggle in [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx), [`OnboardingPaymentScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/OnboardingPaymentScreen.tsx), and [`LoginScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/LoginScreen.tsx) headers.
+  - **Comprehensive Admin & Shared UI Dark Mode Coverage**:
+    - Added `dark:` tokens across shared `@tiptable/ui` primitives ([`motion.tsx`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/motion.tsx), [`ServerAvatar.tsx`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/ServerAvatar.tsx)), Admin motion/UI components ([`button.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/button.tsx), [`input.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/input.tsx), [`popover-morph.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/popover-morph.tsx), [`drawer.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/drawer.tsx), [`date-range-picker.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/date-range-picker.tsx), [`shared-layout-bg.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/shared-layout-bg.tsx)), modals and guards ([`ProtectedRoute.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/ProtectedRoute.tsx), [`ImpersonationApprovalModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/ImpersonationApprovalModal.tsx), [`RenewSubscriptionModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/RenewSubscriptionModal.tsx), [`VpaQrScannerModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/VpaQrScannerModal.tsx)), and every Admin screen (`DashboardOverview`, `StaffManagementScreen`, `QrManagementScreen` with white QR quiet-zone preservation, `AnalyticsScreen`, `SettingsScreen`, `AuditLogScreen`, `SupportScreen`, `MfaChallengeScreen`, `OnboardingPaymentScreen`, and `LoginScreen`).
+  - **Tests & Docs**:
+    - Added [`apps/admin/tests/theme.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/theme.test.tsx) and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-29 - Mobile Admin Sidebar Drawer via beUI Motion Drawer (`M7-T105`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **beUI Motion Drawer Primitive (`apps/admin/src/components/motion/drawer.tsx`)**:
+    - Added [`drawer.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/drawer.tsx) modeled directly on [`beui.dev/components/motion/drawer`](https://beui.dev/components/motion/drawer), supported by shared [`ease.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/ease.ts) (`EASE_DRAWER`), [`focusable.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/focusable.ts), [`layers.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/layers.ts), [`scroll-lock.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/scroll-lock.ts), and [`use-focus-trap.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/use-focus-trap.ts).
+    - Implements `AnimatePresence` + `PresenceGate` (`inert` on exit commit), `side="left" | "right"` spring transitions, touch/pen swipe-to-dismiss (`useDragControls` / `PanInfo`), `Escape`-key dismissal, focus trapping & restoration, body scroll locking, and `useReducedMotion()` fallbacks.
+  - **Mobile Admin Sidebar Integration**:
+    - Updated [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx) to open and dismiss the mobile sidebar navigation inside `<Drawer side="left" ... />` with `aria-haspopup="dialog"` and `aria-expanded` on the trigger button.
+  - **Tests & Docs**:
+    - Expanded [`scaffold.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/scaffold.test.tsx) to verify Drawer portal dialog attributes, backdrop click dismissal, `Escape` key dismissal, and body scroll lock restoration, and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-29 - Consistent `cursor: pointer` Interactive Affordance Across Admin & Super Admin (M7-T104)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Global CSS Cursor Layer (`@layer base`)**:
+    - Added standardized `cursor: pointer` defaults in [`apps/admin/src/styles/index.css`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/styles/index.css) and [`apps/portal/src/styles/index.css`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/styles/index.css) for `a[href]`, enabled `<button>` / `[type='button'|'reset'|'submit']`, `[role='button'|'tab'|'radio'|'switch']`, `<select>`, `<summary>`, and enabled checkboxes, radios, and file inputs, alongside `cursor: not-allowed` for `:disabled` and `[aria-disabled='true']` controls.
+  - **Admin (`apps/admin`) Interactive Controls**:
+    - Added explicit `cursor-pointer` (and `disabled:cursor-not-allowed` where applicable) across mobile drawer backdrop overlay in [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx), [`VpaQrScannerModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/VpaQrScannerModal.tsx), all triggers/day-month-year controls/presets in [`date-range-picker.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/date-range-picker.tsx), [`LoginScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/LoginScreen.tsx), [`MfaChallengeScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/MfaChallengeScreen.tsx), [`OnboardingPaymentScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/OnboardingPaymentScreen.tsx), [`SettingsScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/SettingsScreen.tsx), and [`SupportScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/SupportScreen.tsx).
+  - **Super Admin (`apps/portal`) Interactive Controls**:
+    - Added explicit `cursor-pointer` (and `disabled:cursor-not-allowed` / `cursor-default` for drawer panels) across sidebar links in [`PortalLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/layouts/PortalLayout.tsx), password visibility toggle in [`LoginScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/LoginScreen.tsx), quick action links in [`DashboardOverview.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/DashboardOverview.tsx), tabs/actions/selects in [`BillingManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/BillingManagementScreen.tsx), filter/detail controls & `tel:`/`mailto:` links in [`LeadsManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/LeadsManagementScreen.tsx), drawer backdrop & action controls in [`RestaurantManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/RestaurantManagementScreen.tsx), and diagnostic tabs/flag toggles/checkboxes in [`SystemHealthScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/SystemHealthScreen.tsx).
+  - **Tests & Docs**:
+    - Added regression coverage in [`apps/admin/tests/scaffold.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/scaffold.test.tsx) and [`apps/portal/tests/scaffold.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/tests/scaffold.test.tsx), and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-28 - Admin Navigation Layout Selector (`Menu Pill` vs `Sidebar`) (M7-T103)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Shared Schema & Database Persistence**:
+    - Added [`AdminLayoutSchema`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/restaurant.ts) (`'pill' | 'sidebar'`) to `@tiptable/shared` and extended [`UpdateRestaurantSettingsSchema`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/restaurant.ts).
+    - Added `admin_layout VARCHAR(20) DEFAULT 'pill' NOT NULL` to [`restaurants.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/restaurants.ts), generated Drizzle migration [`0008_admin_layout_preference.sql`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/migrations/0008_admin_layout_preference.sql), applied it via `pnpm db:migrate`, and verified the column in PostgreSQL.
+  - **API & Auth Endpoints**:
+    - Exposed `adminLayout` in `GET /api/v1/admin/auth/me` ([`authAdmin.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/authAdmin.ts)) and supported reading/updating + audit logging `adminLayout` in [`adminRestaurant.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminRestaurant.ts).
+  - **Dual-Mode Admin Shell & Graphical Settings Switcher**:
+    - Refactored [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx) to drive both the default **Menu Pill** (`FloatingMenu`) and a responsive **Sidebar** (docked `#242424` opened-pill nav card on the left using beUI [`SharedLayoutBg`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/motion/shared-layout-bg.tsx) hover-only `bg-white/[0.07]` glide + centered uppercase labels with `#FFE862` yellow active text and zero active background fill, plus a transparent light-hover `Log Out` button anchored at the bottom and a mobile drawer) from a single shared nav item list.
+    - Added **navigation layout** in [`SettingsScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/SettingsScreen.tsx) with two interactive miniature UI wireframe preview cards (`Menu Pill` default vs `Sidebar`) and **Save Layout** live switching via [`AuthContext.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/context/AuthContext.tsx).
+  - **Tests & Docs**:
+    - Added API and frontend test coverage in [`adminRestaurant.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/adminRestaurant.test.ts), [`settings.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/settings.test.tsx), and [`scaffold.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/scaffold.test.tsx), and updated [`DATA_MODEL.md`](file:///Users/Sumit/Desktop/rwrd/docs/DATA_MODEL.md), [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md), [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md), and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-28 - 2×2 Plan Grid Renewal Dialog & Remove Heading Icons (M7-T102)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **UI Scheme Alignment & Title Icon Rules**:
+    - Kept [`RenewSubscriptionModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/RenewSubscriptionModal.tsx) (`renew subscription`) free of title/heading icons while preserving the amber warning icon (`Alert01Icon`) on the important [`DashboardOverview.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/DashboardOverview.tsx) grace banner (`subscription ending`), using TipTable Admin's sans-serif component heading style (`text-base font-semibold text-stone-900 tracking-tight`) on both and reserving serif typography strictly for top-level page headings (`<h1>`).
+    - Rebuilt [`RenewSubscriptionModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/RenewSubscriptionModal.tsx) around a `2×2` grid (`sm:grid-cols-2`) of all 4 active subscription plans highlighting and pre-selecting the current tier (`Current` badge + stone/`#FFE862` primary **Repeat & Renew** / **Renew** action).
+  - **Tests & Docs**:
+    - Updated [`overview.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/overview.test.tsx), [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) (`M7-T102`), and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-28 - Concise Overview Grace Card & Dedicated Renewal Dialog Box (M7-T101)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Concise Overview Grace Warning Copy**:
+    - Simplified [`DashboardOverview.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/DashboardOverview.tsx) card text to remove `"— renew to continue using services"` and `"within ... (2-day grace period)"`, retaining `"Subscription ending"` alongside the live countdown badge and opening the renewal dialog box cleanly in place.
+  - **Dedicated Renewal Dialog Box (`RenewSubscriptionModal`)**:
+    - Created [`RenewSubscriptionModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/RenewSubscriptionModal.tsx) displaying the establishment's **Current Plan**, a **Repeat Current Plan** option (auto-handling retired plans), a **Choose New Plan** tier picker, and inline checkout confirmation via `api.completeOnboardingPayment()`.
+    - Kept [`OnboardingPaymentScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/OnboardingPaymentScreen.tsx) and [`ProtectedRoute.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/ProtectedRoute.tsx) dedicated solely to onboarding and expired-account activation.
+  - **Tests & Docs**:
+    - Added renewal dialog tests covering Current Plan, Repeat Current Plan, Choose New Plan, and payment submission in [`overview.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/overview.test.tsx) and updated [`onboardingPayment.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/onboardingPayment.test.tsx), [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md).
+
+### 2026-11-28 - Admin Overview Grace-Period Renewal Card & Auth Grace Metadata (M7-T100)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Grace-Period Auth Metadata (`apps/api`)**:
+    - Extended `authService.getRestaurantSubscriptionStatus()` in [`authService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/authService.ts) (sharing `PLAN_GRACE_PERIOD_MS` from [`qrTokenRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/qrTokenRepository.ts)) to compute `inGracePeriod`, `currentPeriodEnd`, and `gracePeriodEndsAt` across login, MFA challenge, and `/admin/auth/me` ([`authAdmin.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/authAdmin.ts)).
+  - **Admin Overview Warning Card & Renewal Route Access (`apps/admin`)**:
+    - Added the grace-period renewal banner card in [`DashboardOverview.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/DashboardOverview.tsx) displaying live remaining time in the 2-day grace window and a **Renew Subscription** action.
+    - Updated [`ProtectedRoute.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/ProtectedRoute.tsx) so grace-period admins (`hasActivePlan: true`, `inGracePeriod: true`) can access `/onboarding/payment`, and adapted [`OnboardingPaymentScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/OnboardingPaymentScreen.tsx) with renewal copy and a **Back to Overview** action; synced session updates inside [`AuthContext.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/context/AuthContext.tsx).
+  - **Tests & Docs**:
+    - Added grace-period tests in [`adminAuth.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/adminAuth.test.ts), [`overview.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/overview.test.tsx), and [`onboardingPayment.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/onboardingPayment.test.tsx); updated [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md) and [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md).
+
+### 2026-11-28 - Eliminate Customer Single-Page Scroll & Remove 100vh Conflict (M7-T99)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Eliminated `100vh` Override**:
+    - Replaced competing `min-h-screen min-h-[100dvh]` classes in [`index.html`](file:///Users/Sumit/Desktop/rwrd/apps/customer/index.html) and [`App.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/App.tsx) with a dedicated `.customer-viewport-shell` rule in [`index.css`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/styles/index.css) (`min-height: 100vh; min-height: 100svh; min-height: 100dvh;`) so mobile browser toolbars no longer stretch `justify-between` pages past the visible viewport.
+  - **Compact Single-Page Sizing Across Non-Staff Screens**:
+    - Tightened vertical spacing, icon badges, QR card height (`w-24 h-24 sm:w-32 sm:h-32`), review card spacing, and safe-area clearance (`.customer-page-shell` with `@media (max-height: 660px)`) across [`HomeScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/HomeScreen.tsx), [`AmountScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/AmountScreen.tsx), [`PayScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/PayScreen.tsx), [`ThanksScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/ThanksScreen.tsx), [`LoadingScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/LoadingScreen.tsx), [`ErrorScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/ErrorScreen.tsx), and [`NoTokenScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/NoTokenScreen.tsx) so single-screen views fit on one screen without vertical scrolling, while [`StaffScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/StaffScreen.tsx) scrolls only when the waitstaff roster exceeds one viewport.
+    - Added viewport shell regression assertion in [`scaffold.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/tests/scaffold.test.tsx).
+
+### 2026-11-28 - BHIM Whole-Rupee URI Amounts, Samsung 6.6" Viewport Clearance, Resilient Logo Fallback & 12:00 AM Timezone Alignment (M7-T98)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **BHIM Option A Whole-Rupee URI Serialization**:
+    - Updated `buildUpiDeepLink()` in [`upi.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/upi.ts) to emit whole-rupee `am` values without `.00` (`am=100` instead of `am=100.00`) while retaining literal `@` in `pa`, `%20` space encoding, and sanitized <=50-char `tn`.
+    - Updated unit/integration/API tests and docs ([`upi.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/upi.test.ts), [`public.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/public.test.ts), [`pay.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/tests/pay.test.tsx), [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md)).
+  - **Mobile Viewport (`100dvh`), Safe-Area Clearance & Resilient `rwrd` Logo**:
+    - Replaced static `min-h-screen` / `100vh` assumptions with `min-h-screen min-h-[100dvh]` and edge-to-edge `.customer-page-shell` `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` padding across [`index.html`](file:///Users/Sumit/Desktop/rwrd/apps/customer/index.html), [`App.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/App.tsx), [`index.css`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/styles/index.css), [`LiquidGlassIntro.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/LiquidGlassIntro.tsx), and all customer screens so bottom actions clear Samsung/Android native navigation buttons without unwanted scrolling.
+    - Hardened [`liquid-glass-logo.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/liquid-glass-logo.tsx) and [`liquid-glass-logo-renderer.ts`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/liquid-glass-logo-renderer.ts) to render the PNG fallback immediately during WebGL initialization (`!ready || fallback`), on `webglcontextlost`, on incomplete framebuffers (`FRAMEBUFFER_COMPLETE`), or when texture decode fails; marked header/footer brand images `shrink-0 loading="eager" decoding="sync"`.
+  - **12:00 AM Local Midnight Timezone Alignment (`Today` Counts)**:
+    - Added IANA timezone helpers in [`timezone.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/utils/timezone.ts) and configurable `APP_TIMEZONE` (default `Asia/Kolkata`) in [`env.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/config/env.ts), [`.env.example`](file:///Users/Sumit/Desktop/rwrd/.env.example), [`apps/api/.env.example`](file:///Users/Sumit/Desktop/rwrd/apps/api/.env.example), and [`ENV.md`](file:///Users/Sumit/Desktop/rwrd/docs/ENV.md).
+    - Updated [`adminAnalytics.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminAnalytics.ts), [`analyticsRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/analyticsRepository.ts), [`portalMetrics.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/portalMetrics.ts), and [`platformMetricsRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/platformMetricsRepository.ts) to compute `12:00 AM` local midnight boundaries and SQL `AT TIME ZONE` daily bucketing using validated `tz` / `env.APP_TIMEZONE` instead of UTC midnight.
+    - Updated [`apps/admin/src/services/api.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/services/api.ts), [`AnalyticsScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/AnalyticsScreen.tsx), [`apps/portal/src/services/api.ts`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/services/api.ts), and [`DashboardOverview.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/DashboardOverview.tsx) so browser IANA timezone `tz` is forwarded and midnight rollover recomputes dynamically.
+
+### 2026-11-28 - Streamline Customer Pay Screen to Native OS UPI Chooser (M7-T97)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Native OS UPI App Chooser Flow**:
+    - Removed per-app UPI launcher cards/buttons (**Google Pay**, **PhonePe**, **Paytm**, **BHIM**) from [`PayScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/PayScreen.tsx) so the device's native OS chooser handles `upi://pay?...` links on initial load and via **Try Opening UPI App Again**.
+    - Removed the descriptive paragraph under **UPI App Didn't Open?** in [`PayScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/PayScreen.tsx) and pruned unused i18n keys from [`en.json`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/i18n/locales/en.json) while retaining the scannable/downloadable QR code and **Copy ID** fallback.
+    - Removed unused platform-specific launcher helpers (`buildUpiAppLaunchUrl`, `detectMobileOs`) from [`upi.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/upi.ts) while retaining strict NPCI deep-link serialization (`@` VPA preservation, `%20` spaces, `.toFixed(2)` `am`, sanitized 50-char `tn`).
+    - Updated [`pay.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/tests/pay.test.tsx), [`upi.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/upi.test.ts), [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md), and `docs/CHANGELOG.md`.
+
+### 2026-11-27 - Strict NPCI UPI Deep-Link Serialization, Cross-App Launchers & QR Fallback (M7-T96)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Strict NPCI URI Encoding & Platform Launch Helpers**:
+    - Refactored [`buildUpiDeepLink`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/upi.ts) to preserve literal `@` in `pa`, apply strict RFC 3986 `%20` percent-encoding (eliminating form `+` encoding and `%40` VPA encoding that triggered `"This request type is not supported"` in BHIM and strict PSP parsers), format `am` with `.toFixed(2)`, and sanitize/cap `tn` at 50 characters.
+    - Added [`detectMobileOs`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/upi.ts) and [`buildUpiAppLaunchUrl`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/upi.ts) supporting Android `intent://` package targeting and iOS custom schemes for **Google Pay** (`tez://`), **PhonePe** (`phonepe://`), **Paytm** (`paytmmp://`), **BHIM** (`bhim://`), and generic `upi://pay`.
+  - **Customer Pay Screen Multi-App & QR Fallback**:
+    - Upgraded [`PayScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/PayScreen.tsx) with per-app launcher buttons alongside a live client-side scannable/downloadable **UPI QR Code** (`qrcode`) and Copy UPI ID fallback for apps blocking external browser P2P intents.
+    - Updated [`upi.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/upi.test.ts), [`public.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/public.test.ts), [`pay.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/tests/pay.test.tsx), [`en.json`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/i18n/locales/en.json), [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md), and [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md).
+
+### 2026-11-27 - Fix Portal Live Metrics Query, Support UI Consistency & Leftover RLS Audit Cleanup (M7-T95)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Live Platform Metrics PostgreSQL Binding Fix**:
+    - Fixed `TypeError [ERR_INVALID_ARG_TYPE]` in [`platformMetricsRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/platformMetricsRepository.ts) where raw JavaScript `Date` objects (`startOfToday`, `thirtyDaysAgo`) passed into Drizzle `sql\`...\`` `filter (where ...)`clauses triggered parameter serialization errors in`postgres@3.4.9`. Replaced interpolated `Date`instances with explicit`.toISOString()`strings cast to`::timestamptz`.
+    - Added Drizzle SQL parameter serialization regression coverage in [`portalMetrics.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/portalMetrics.test.ts) and verified `PlatformMetricsRepository.getGlobalMetrics()` live against `tiptable_dev`.
+  - **Company Portal Support Tickets UI Consistency**:
+    - Refactored [`SupportTicketsScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/SupportTicketsScreen.tsx) to match sibling Company Portal screens ([`LeadsManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/LeadsManagementScreen.tsx), [`AuditLogScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/AuditLogScreen.tsx), [`SystemHealthScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/SystemHealthScreen.tsx)): removed duplicate nested scroll padding, adopted Title Case sans-serif header with `CustomerSupportIcon`, neutral `rounded-xl` KPI cards with status dots, unified card search/filter toolbar + table using shared [`Badge.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/components/Badge.tsx), neutral Portal action buttons and `rounded-xl` modal dialog, and read-only guard for `finance` role — while preserving the `beUI` spring-gliding active tab pill on `All / Open / In Progress / Resolved / Closed` and `useToast` feedback.
+    - Updated [`supportTickets.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/tests/supportTickets.test.tsx) assertions for the updated headings and status tabs.
+  - **Database Test Artifact Cleanup**:
+    - Removed the leftover `RLS Tenant B` `RESTAURANT_DELETED` entry (`9af94331-a89a-4e0b-b80a-d4ee0bc046d6`) from `audit_logs` in PostgreSQL (`tiptable_dev`), leaving `Jaipur Cafe` intact and confirming zero `RLS Tenant` references remain across all tables.
+
 ### 2026-11-26 - PostgreSQL FORCE ROW LEVEL SECURITY Policies & Tenant Context Enforcement (M7-T94)
 
 - **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)

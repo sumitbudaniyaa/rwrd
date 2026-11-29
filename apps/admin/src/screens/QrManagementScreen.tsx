@@ -194,10 +194,10 @@ export const QrManagementScreen: React.FC = () => {
       <SlideUp>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
           <div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
               table & QR management
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-stone-500 font-sans tracking-tight">
+            <p className="mt-1.5 text-xs sm:text-sm text-stone-500 dark:text-stone-400 font-sans tracking-tight">
               Generate, download, and print table placards. Rotate tokens when cards need
               revocation.
             </p>
@@ -222,10 +222,10 @@ export const QrManagementScreen: React.FC = () => {
       {/* Notifications */}
       {formError && (
         <SlideUp>
-          <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-xs text-rose-700 flex items-start gap-2.5 shadow-2xs">
+          <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5 shadow-2xs">
             <HugeiconsIcon
               icon={Alert01Icon}
-              className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5"
+              className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5"
               strokeWidth={1.5}
             />
             <div className="leading-relaxed font-medium">{formError}</div>
@@ -235,10 +235,10 @@ export const QrManagementScreen: React.FC = () => {
 
       {successMessage && (
         <SlideUp>
-          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-800 flex items-start gap-2.5 shadow-2xs">
+          <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2.5 shadow-2xs">
             <HugeiconsIcon
               icon={CheckmarkCircle02Icon}
-              className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5"
+              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5"
               strokeWidth={1.5}
             />
             <div className="leading-relaxed font-medium">{successMessage}</div>
@@ -247,8 +247,8 @@ export const QrManagementScreen: React.FC = () => {
       )}
 
       {isLoading ? (
-        <div className="py-16 flex flex-col items-center justify-center text-stone-400">
-          <div className="w-6 h-6 border-2 border-stone-900 border-t-transparent rounded-full animate-spin mb-2" />
+        <div className="py-16 flex flex-col items-center justify-center text-stone-400 dark:text-stone-500">
+          <div className="w-6 h-6 border-2 border-stone-900 dark:border-stone-200 border-t-transparent rounded-full animate-spin mb-2" />
           <p className="text-xs">Loading QR tokens and table placards...</p>
         </div>
       ) : (
@@ -256,36 +256,38 @@ export const QrManagementScreen: React.FC = () => {
           {/* Main Restaurant QR Card */}
           {rootToken && (
             <SlideUp delay={50}>
-              <div className="p-6 rounded-2xl border border-stone-200/70 bg-white/90 backdrop-blur-xs shadow-2xs hover:shadow-xs transition-all duration-200">
+              <div className="p-6 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs hover:shadow-xs transition-all duration-200">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                   <div className="flex items-center gap-5">
-                    <QrCanvas codeUrl={rootToken.customerUrl} size={120} />
+                    <div className="p-1.5 bg-white rounded-2xl border border-stone-200/70 shrink-0 shadow-2xs">
+                      <QrCanvas codeUrl={rootToken.customerUrl} size={120} />
+                    </div>
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+                        <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                           general restaurant QR
                         </h3>
                         <Badge variant="neutral">Universal / Standing</Badge>
                       </div>
-                      <p className="text-xs text-stone-500 max-w-md leading-relaxed">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 max-w-md leading-relaxed">
                         Universal placard for entrance, counter, or bars where table numbers are not
                         assigned.
                       </p>
                       <div className="pt-2 flex flex-wrap items-center gap-2 max-w-xl">
-                        <div className="px-2.5 py-1.5 bg-stone-50 border border-stone-200/80 rounded-lg font-mono text-[11px] text-stone-600 break-all select-all flex-1 min-w-[200px]">
+                        <div className="px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800/80 border border-stone-200/80 dark:border-stone-700 rounded-lg font-mono text-[11px] text-stone-600 dark:text-stone-300 break-all select-all flex-1 min-w-[200px]">
                           {rootToken.customerUrl}
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopyLink(rootToken.id, rootToken.customerUrl)}
-                          className="px-2.5 py-1.5 bg-white border border-stone-200 hover:border-stone-300 text-stone-600 hover:text-stone-900 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                          className="px-2.5 py-1.5 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                           title="Copy URL"
                         >
                           <HugeiconsIcon
                             icon={
                               copiedTokenId === rootToken.id ? CheckmarkCircle02Icon : Copy01Icon
                             }
-                            className={`w-3.5 h-3.5 ${copiedTokenId === rootToken.id ? 'text-emerald-600' : ''}`}
+                            className={`w-3.5 h-3.5 ${copiedTokenId === rootToken.id ? 'text-emerald-600 dark:text-emerald-400' : ''}`}
                             strokeWidth={1.5}
                           />
                           <span>{copiedTokenId === rootToken.id ? 'Copied!' : 'Copy'}</span>
@@ -294,7 +296,7 @@ export const QrManagementScreen: React.FC = () => {
                           href={rootToken.customerUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="px-2.5 py-1.5 bg-white border border-stone-200 hover:border-stone-300 text-stone-600 hover:text-stone-900 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                          className="px-2.5 py-1.5 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                           title="Open customer app in new tab"
                         >
                           <HugeiconsIcon
@@ -367,7 +369,7 @@ export const QrManagementScreen: React.FC = () => {
                       size="sm"
                       onClick={() => setRotatingToken(rootToken)}
                       title="Rotate QR token"
-                      className="text-stone-500 hover:text-stone-800"
+                      className="text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-100"
                     >
                       <HugeiconsIcon icon={RefreshIcon} className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>Rotate</span>
@@ -382,26 +384,29 @@ export const QrManagementScreen: React.FC = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-1">
               <div>
-                <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                   table placards
                 </h3>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-stone-500 dark:text-stone-400">
                   Individual table QR codes encoding dedicated table identifiers.
                 </p>
               </div>
-              <span className="text-xs text-stone-500">
-                Total Tables: <strong className="text-stone-800">{tableTokens.length}</strong>
+              <span className="text-xs text-stone-500 dark:text-stone-400">
+                Total Tables:{' '}
+                <strong className="text-stone-800 dark:text-stone-200">{tableTokens.length}</strong>
               </span>
             </div>
 
             {tableTokens.length === 0 ? (
-              <div className="py-16 border border-dashed border-stone-200/80 rounded-2xl text-center bg-white/90 backdrop-blur-xs p-6 space-y-3 shadow-2xs">
-                <div className="w-12 h-12 rounded-2xl bg-stone-100 border border-stone-200/60 text-stone-400 mx-auto flex items-center justify-center shadow-2xs">
+              <div className="py-16 border border-dashed border-stone-200/80 dark:border-stone-800 rounded-2xl text-center bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-6 space-y-3 shadow-2xs">
+                <div className="w-12 h-12 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 text-stone-400 dark:text-stone-500 mx-auto flex items-center justify-center shadow-2xs">
                   <HugeiconsIcon icon={QrCodeIcon} className="w-6 h-6" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-stone-800">no dining tables yet</h4>
-                  <p className="text-xs text-stone-400 mt-1 max-w-sm mx-auto">
+                  <h4 className="text-sm font-semibold text-stone-800 dark:text-stone-200">
+                    no dining tables yet
+                  </h4>
+                  <p className="text-xs text-stone-400 dark:text-stone-500 mt-1 max-w-sm mx-auto">
                     Add tables to print table-numbered placards for individual diner seats.
                   </p>
                 </div>
@@ -420,12 +425,12 @@ export const QrManagementScreen: React.FC = () => {
                 {tableTokens.map((item) => (
                   <div
                     key={item.id}
-                    className="p-5 rounded-2xl border border-stone-200/70 bg-white/90 backdrop-blur-xs shadow-2xs hover:shadow-xs hover:border-stone-300/80 transition-all duration-200 flex flex-col justify-between"
+                    className="p-5 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between"
                   >
                     <div className="space-y-4">
                       <div className="flex items-start justify-between">
                         <div>
-                          <div className="text-sm font-semibold text-stone-900 tracking-tight">
+                          <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                             {item.tableNumber || 'Table'}
                           </div>
                           {item.sectionName && (
@@ -438,7 +443,7 @@ export const QrManagementScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setRotatingToken(item)}
-                            className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer"
                             title="Rotate token"
                           >
                             <HugeiconsIcon
@@ -450,7 +455,7 @@ export const QrManagementScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setDeletingTable(item)}
-                            className="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
                             title="Delete table"
                           >
                             <HugeiconsIcon
@@ -462,24 +467,26 @@ export const QrManagementScreen: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-center py-3 bg-stone-50/70 rounded-xl border border-stone-100">
-                        <QrCanvas codeUrl={item.customerUrl} size={140} />
+                      <div className="flex items-center justify-center py-3 bg-stone-50/70 dark:bg-stone-800/70 rounded-xl border border-stone-100 dark:border-stone-800">
+                        <div className="p-2 bg-white rounded-xl shadow-2xs">
+                          <QrCanvas codeUrl={item.customerUrl} size={140} />
+                        </div>
                       </div>
 
                       <div className="space-y-2">
-                        <div className="p-2 bg-stone-50 border border-stone-200/70 rounded-lg font-mono text-[10px] text-stone-600 break-all select-all text-center">
+                        <div className="p-2 bg-stone-50 dark:bg-stone-800/80 border border-stone-200/70 dark:border-stone-700 rounded-lg font-mono text-[10px] text-stone-600 dark:text-stone-300 break-all select-all text-center">
                           {item.customerUrl}
                         </div>
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleCopyLink(item.id, item.customerUrl)}
-                            className="px-2 py-1 bg-white border border-stone-200 hover:border-stone-300 text-stone-600 hover:text-stone-900 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+                            className="px-2 py-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
                             title="Copy URL"
                           >
                             <HugeiconsIcon
                               icon={copiedTokenId === item.id ? CheckmarkCircle02Icon : Copy01Icon}
-                              className={`w-3 h-3 ${copiedTokenId === item.id ? 'text-emerald-600' : ''}`}
+                              className={`w-3 h-3 ${copiedTokenId === item.id ? 'text-emerald-600 dark:text-emerald-400' : ''}`}
                               strokeWidth={1.5}
                             />
                             <span>{copiedTokenId === item.id ? 'Copied!' : 'Copy Link'}</span>
@@ -488,7 +495,7 @@ export const QrManagementScreen: React.FC = () => {
                             href={item.customerUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2 py-1 bg-white border border-stone-200 hover:border-stone-300 text-stone-600 hover:text-stone-900 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+                            className="px-2 py-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
                             title="Open customer app in new tab"
                           >
                             <HugeiconsIcon
@@ -502,7 +509,7 @@ export const QrManagementScreen: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1.5 pt-4 border-t border-stone-100 mt-4">
+                    <div className="grid grid-cols-3 gap-1.5 pt-4 border-t border-stone-100 dark:border-stone-800 mt-4">
                       <MotionButton
                         variant="outline"
                         size="sm"
@@ -572,16 +579,16 @@ export const QrManagementScreen: React.FC = () => {
       {isAddTableOpen &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm bg-white/95 backdrop-blur-md rounded-2xl border border-stone-200/80 shadow-2xl p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-                <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-sm bg-white/95 dark:bg-stone-900 backdrop-blur-md rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-stone-800">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                   add dining table
                 </h3>
                 <button
                   type="button"
                   onClick={() => setIsAddTableOpen(false)}
-                  className="text-stone-400 hover:text-stone-600 text-lg leading-none p-1 cursor-pointer"
+                  className="text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-200 text-lg leading-none p-1 cursor-pointer"
                 >
                   ×
                 </button>
@@ -589,7 +596,7 @@ export const QrManagementScreen: React.FC = () => {
 
               <form onSubmit={handleCreateTableSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Table Number / Identifier <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -598,12 +605,12 @@ export const QrManagementScreen: React.FC = () => {
                     value={tableNumber}
                     onChange={(e) => setTableNumber(e.target.value)}
                     placeholder="e.g. Table 1, T-12, Booth 3"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900 placeholder:text-stone-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Section / Area (Optional)
                   </label>
                   <input
@@ -611,11 +618,11 @@ export const QrManagementScreen: React.FC = () => {
                     value={sectionName}
                     onChange={(e) => setSectionName(e.target.value)}
                     placeholder="e.g. Ground Floor, Terrace, Bar"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900 placeholder:text-stone-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
                   />
                 </div>
 
-                <div className="pt-2 flex items-center justify-end gap-2 border-t border-stone-100">
+                <div className="pt-2 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
                   <MotionButton variant="ghost" size="sm" onClick={() => setIsAddTableOpen(false)}>
                     Cancel
                   </MotionButton>
@@ -639,17 +646,17 @@ export const QrManagementScreen: React.FC = () => {
       {rotatingToken &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm bg-white/95 backdrop-blur-md rounded-2xl border border-stone-200/80 shadow-2xl p-6 space-y-4">
-              <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-200/60 text-amber-600 flex items-center justify-center shadow-2xs">
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-sm bg-white/95 dark:bg-stone-900 backdrop-blur-md rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xl p-6 space-y-4">
+              <div className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-2xs">
                 <HugeiconsIcon icon={Alert01Icon} className="w-5 h-5" strokeWidth={1.5} />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                   rotate{' '}
                   {rotatingToken.tableNumber ? `${rotatingToken.tableNumber} QR` : 'restaurant QR'}?
                 </h3>
-                <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
                   Rotating this token will <strong>immediately invalidate</strong> all previously
                   printed QR placards for this table. Diners scanning existing prints will receive
                   an invalid token error.
@@ -678,16 +685,16 @@ export const QrManagementScreen: React.FC = () => {
       {deletingTable &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm bg-white/95 backdrop-blur-md rounded-2xl border border-stone-200/80 shadow-2xl p-6 space-y-4">
-              <div className="w-10 h-10 rounded-full bg-red-50 border border-red-200/60 text-red-600 flex items-center justify-center shadow-2xs">
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-sm bg-white/95 dark:bg-stone-900 backdrop-blur-md rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xl p-6 space-y-4">
+              <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-rose-950/40 border border-red-200/60 dark:border-rose-900 text-red-600 dark:text-rose-400 flex items-center justify-center shadow-2xs">
                 <HugeiconsIcon icon={Delete02Icon} className="w-5 h-5" strokeWidth={1.5} />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                   delete {deletingTable.tableNumber || 'dining table'}?
                 </h3>
-                <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
                   Are you sure you want to delete this table? All associated QR tokens will be
                   <strong> deactivated immediately</strong>. Diners scanning existing placards will
                   be unable to open this table.
@@ -754,17 +761,17 @@ const PlacardModal: React.FC<{ data: PlacardModalData; onClose: () => void }> = 
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl border border-stone-200/80 shadow-2xl p-6 space-y-6">
-        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-          <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-md bg-white/95 dark:bg-stone-900 backdrop-blur-md rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-2xl p-6 space-y-6">
+        <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+          <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
             print table placard
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close placard modal"
-            className="text-stone-400 hover:text-stone-600 p-1 cursor-pointer"
+            className="text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-200 p-1 cursor-pointer"
           >
             <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
           </button>

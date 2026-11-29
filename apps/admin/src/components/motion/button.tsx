@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, type HTMLMotionProps } from 'framer-motion';
 import { springPhysics } from './ease.js';
+import { cn } from '../../lib/utils.js';
 
 export type ButtonState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -37,11 +38,14 @@ export const MotionButton = React.forwardRef<HTMLButtonElement, MotionButtonProp
     const variantClasses = {
       primary:
         'bg-[#FFE862] text-stone-950 font-semibold hover:bg-[#F5DE53] active:bg-[#ebd347] shadow-xs',
-      secondary: 'bg-stone-100 text-stone-800 hover:bg-stone-200/80',
+      secondary:
+        'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-100 hover:bg-stone-200/80 dark:hover:bg-stone-700',
       outline:
-        'bg-white text-stone-800 border border-stone-200 hover:bg-stone-50 hover:border-stone-300 shadow-sm',
-      ghost: 'bg-transparent text-stone-600 hover:bg-stone-100 hover:text-stone-900',
-      danger: 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100',
+        'bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 hover:border-stone-300 dark:hover:border-stone-600 shadow-sm',
+      ghost:
+        'bg-transparent text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100',
+      danger:
+        'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/80 hover:bg-rose-100 dark:hover:bg-rose-900/50',
     }[variant];
 
     return (
@@ -51,7 +55,7 @@ export const MotionButton = React.forwardRef<HTMLButtonElement, MotionButtonProp
         disabled={disabled || isLoading}
         whileTap={{ scale: disabled || isLoading ? 1 : 0.98 }}
         transition={springPhysics}
-        className={`${baseClasses} ${sizeClasses} ${variantClasses} ${className}`}
+        className={cn(baseClasses, sizeClasses, variantClasses, className)}
         {...props}
       >
         {isLoading ? (
@@ -105,11 +109,14 @@ export const StatefulButton = React.forwardRef<HTMLButtonElement, StatefulButton
     const variantClasses = {
       primary:
         'bg-[#FFE862] text-stone-950 font-semibold hover:bg-[#F5DE53] active:bg-[#ebd347] shadow-xs',
-      secondary: 'bg-stone-100 text-stone-800 hover:bg-stone-200/80',
+      secondary:
+        'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-100 hover:bg-stone-200/80 dark:hover:bg-stone-700',
       outline:
-        'bg-white text-stone-800 border border-stone-200 hover:bg-stone-50 hover:border-stone-300 shadow-sm',
-      ghost: 'bg-transparent text-stone-600 hover:bg-stone-100 hover:text-stone-900',
-      danger: 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100',
+        'bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 hover:border-stone-300 dark:hover:border-stone-600 shadow-sm',
+      ghost:
+        'bg-transparent text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100',
+      danger:
+        'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/80 hover:bg-rose-100 dark:hover:bg-rose-900/50',
     }[variant];
 
     return (
@@ -119,7 +126,7 @@ export const StatefulButton = React.forwardRef<HTMLButtonElement, StatefulButton
         disabled={disabled || isLoading || isSuccess}
         whileTap={{ scale: disabled || isLoading || isSuccess ? 1 : 0.98 }}
         transition={springPhysics}
-        className={`${baseClasses} ${sizeClasses} ${variantClasses} ${className}`}
+        className={cn(baseClasses, sizeClasses, variantClasses, className)}
         {...props}
       >
         {isLoading && (

@@ -115,8 +115,9 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
                   layoutId={activeLayoutId}
                   transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
                   className={cn(
-                    'pointer-events-none h-full w-full rounded-xl bg-stone-100/90 border border-stone-200/50 shadow-2xs',
-                    pillClassName,
+                    'pointer-events-none h-full w-full',
+                    pillClassName ??
+                      'rounded-xl bg-stone-100/90 dark:bg-stone-800/80 border border-stone-200/50 dark:border-stone-700/60 shadow-2xs',
                   )}
                 />
               </motion.div>

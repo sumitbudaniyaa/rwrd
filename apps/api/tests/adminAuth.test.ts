@@ -300,4 +300,49 @@ describe('Restaurant Admin Authentication & MFA Endpoints', () => {
     expect(res.body.code).toBe('PAYMENT_REQUIRED');
     expect(res.body.detail).toContain('Active subscription required');
   });
+
+  it('reports inGracePeriod and gracePeriodEndsAt during the 2-day grace window', async () => {
+    const expiredTwoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    vi.spyOn(db, 'select').mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: () =>
+            Promise.resolve([{ status: 'active', currentPeriodEnd: expiredTwoHoursAgo }]),
+        }),
+      }),
+    } as never);
+
+    const status = await authService.getRestaurantSubscriptionStatus(
+      '11111111-1111-1111-1111-111111111111',
+    );
+
+    expect(status.hasActivePlan).toBe(true);
+    expect(status.subscriptionStatus).toBe('active');
+    expect(status.inGracePeriod).toBe(true);
+    expect(status.currentPeriodEnd).toBe(expiredTwoHoursAgo.toISOString());
+    expect(status.gracePeriodEndsAt).toBe(
+      new Date(expiredTwoHoursAgo.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+    );
+  });
+
+  it('expires access after the 2-day grace period concludes', async () => {
+    const expiredThreeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    vi.spyOn(db, 'select').mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: () =>
+            Promise.resolve([{ status: 'active', currentPeriodEnd: expiredThreeDaysAgo }]),
+        }),
+      }),
+    } as never);
+
+    const status = await authService.getRestaurantSubscriptionStatus(
+      '11111111-1111-1111-1111-111111111111',
+    );
+
+    expect(status.hasActivePlan).toBe(false);
+    expect(status.subscriptionStatus).toBe('past_due');
+    expect(status.inGracePeriod).toBe(false);
+    expect(status.gracePeriodEndsAt).toBeNull();
+  });
 });

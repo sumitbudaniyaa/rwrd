@@ -20,6 +20,8 @@ describe('LiquidGlassIntro Component', () => {
     render(<LiquidGlassIntro />);
 
     expect(screen.getByRole('banner', { name: /Welcome to rwrd/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Logo/i })).toBeInTheDocument();
+    expect(document.querySelector('.liquid-glass-logo-fallback img')).not.toBeNull();
     expect(screen.getByText(/Tap anywhere to skip/i)).toBeInTheDocument();
 
     import.meta.env.MODE = originalMode;

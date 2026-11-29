@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import type { AdminLayout as AdminLayoutStyle } from '@tiptable/shared';
 import { useToast } from '@tiptable/ui';
 import { adminEnv } from '../config/env.js';
 import {
@@ -28,6 +29,7 @@ interface AuthContextValue {
   cancelMfa: () => void;
   exitImpersonation: () => void;
   refreshUser?: () => Promise<void>;
+  updateRestaurantLayout?: (layout: AdminLayoutStyle) => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -90,7 +92,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       isChecking = true;
       try {
-        await api.getMe();
+        const meRes = await api.getMe();
+        if (meRes?.user) {
+          setUser(meRes.user);
+        }
+        if (meRes?.restaurant) {
+          setRestaurant(meRes.restaurant);
+        }
       } catch {
         // onUnauthorized callback handles forceLogout if 401 is returned
       } finally {
@@ -182,7 +190,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         if (!activeRestorePromise) {
-          activeRestorePromise = (async () => {
+          const restoreTask = (async () => {
             const refreshRes = await api.refresh();
             if (!refreshRes.accessToken) return null;
             setAccessToken(refreshRes.accessToken);
@@ -193,7 +201,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               accessToken: refreshRes.accessToken,
               impersonation: meRes.impersonation || null,
             };
-          })().catch(() => null);
+          })()
+            .catch(() => null)
+            .finally(() => {
+              queueMicrotask(() => {
+                if (activeRestorePromise === restoreTask) {
+                  activeRestorePromise = null;
+                }
+              });
+            });
+          activeRestorePromise = restoreTask;
         }
 
         const sessionData = await activeRestorePromise;
@@ -359,6 +376,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const updateRestaurantLayout = useCallback((layout: AdminLayoutStyle) => {
+    setRestaurant((prev) => (prev ? { ...prev, adminLayout: layout } : prev));
+  }, []);
+
   const value: AuthContextValue = {
     user,
     restaurant,
@@ -375,6 +396,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     cancelMfa,
     exitImpersonation,
     refreshUser,
+    updateRestaurantLayout,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

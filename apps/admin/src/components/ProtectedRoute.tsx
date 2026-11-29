@@ -8,10 +8,12 @@ export const ProtectedRoute: React.FC<{ allowUnpaid?: boolean }> = ({ allowUnpai
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-stone-50">
+      <div className="min-h-screen flex items-center justify-center bg-stone-50 dark:bg-stone-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-stone-800 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-medium text-stone-500">Verifying session...</p>
+          <div className="w-8 h-8 border-2 border-stone-800 dark:border-stone-200 border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
+            Verifying session...
+          </p>
         </div>
       </div>
     );

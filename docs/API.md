@@ -125,9 +125,10 @@ The API supports three distinct authentication contexts:
 ```json
 {
   "intentId": "018f2d5e-9a2c-7b1e-92b5-444444444444",
-  "upiLink": "upi://pay?pa=ramesh%40okaxis&pn=Ramesh+Kumar&am=100&cu=INR&tn=Tip+for+Ramesh+at+Bombay+Brasserie",
+  "upiLink": "upi://pay?pa=ramesh@okaxis&pn=Ramesh%20Kumar&am=100&cu=INR&tn=Tip%20for%20Ramesh%20at%20Bombay%20Brasserie",
   "payeeName": "Ramesh Kumar",
-  "amountInr": 100
+  "amountInr": 100,
+  "restaurantName": "Bombay Brasserie"
 }
 ```
 
@@ -216,35 +217,37 @@ The API supports three distinct authentication contexts:
 
 ## 4. Restaurant Admin Endpoints (`/api/v1/admin`)
 
-| Method   | Path                                                |      Auth      | Description                                                                    |
-| :------- | :-------------------------------------------------- | :------------: | :----------------------------------------------------------------------------- |
-| `POST`   | `/admin/auth/login`                                 |      None      | Initial email + password authentication; triggers MFA if enabled.              |
-| `POST`   | `/admin/auth/mfa/verify`                            |   Temp Token   | Verify 6-digit TOTP code and issue session cookies + JWT.                      |
-| `POST`   | `/admin/auth/refresh`                               |     Cookie     | Rotate refresh token and issue new 15m access token.                           |
-| `POST`   | `/admin/auth/logout`                                |     Bearer     | Revoke current session.                                                        |
-| `POST`   | `/admin/auth/logout-all`                            |     Bearer     | Revoke all active sessions for this admin user.                                |
-| `GET`    | `/admin/restaurant`                                 |     Bearer     | Get current tenant profile and configurations.                                 |
-| `PATCH`  | `/admin/restaurant`                                 | Bearer (Owner) | Update name, logo, Google review link, and tip presets.                        |
-| `GET`    | `/admin/staff`                                      |     Bearer     | List all staff members (includes masked VPAs like `r***@okaxis`).              |
-| `POST`   | `/admin/staff`                                      |     Bearer     | Add staff member (display name, role, photo upload, VPA).                      |
-| `PATCH`  | `/admin/staff/:id`                                  |     Bearer     | Update staff details, active status, or VPA.                                   |
-| `DELETE` | `/admin/staff/:id`                                  |     Bearer     | Soft delete staff member.                                                      |
-| `GET`    | `/admin/tables`                                     |     Bearer     | List all physical tables and assigned QR tokens.                               |
-| `POST`   | `/admin/tables`                                     |     Bearer     | Create a new table.                                                            |
-| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.            |
-| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.            |
-| `POST`   | `/admin/qr/rotate`                                  | Bearer (Owner) | Invalidate current QR token and issue a new high-entropy token.                |
-| `GET`    | `/admin/restaurants/:restaurantId/settings`         |     Bearer     | Retrieve establishment settings and active SaaS subscription/plan details.     |
-| `PATCH`  | `/admin/restaurants/:restaurantId/settings`         | Bearer (Owner) | Field-wise partial updates to establishment settings and tip presets.          |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics`        |     Bearer     | Aggregated metrics: scans, staff views, tips initiated, review taps, timeline. |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics/export` |     Bearer     | RFC 4180 CSV export of tip intents and telemetry.                              |
-| `GET`    | `/admin/audit-logs`                                 | Bearer (Owner) | Query immutable audit logs for this restaurant.                                |
+| Method   | Path                                                |      Auth      | Description                                                                                                                                                     |
+| :------- | :-------------------------------------------------- | :------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/admin/auth/login`                                 |      None      | Initial email + password authentication; triggers MFA if enabled.                                                                                               |
+| `POST`   | `/admin/auth/mfa/verify`                            |   Temp Token   | Verify 6-digit TOTP code and issue session cookies + JWT.                                                                                                       |
+| `POST`   | `/admin/auth/refresh`                               |     Cookie     | Rotate refresh token and issue new 15m access token.                                                                                                            |
+| `POST`   | `/admin/auth/logout`                                |     Bearer     | Revoke current session.                                                                                                                                         |
+| `POST`   | `/admin/auth/logout-all`                            |     Bearer     | Revoke all active sessions for this admin user.                                                                                                                 |
+| `GET`    | `/admin/auth/me`                                    |     Bearer     | Retrieve current admin session, restaurant profile (`adminLayout`), and subscription grace metadata (`inGracePeriod`, `gracePeriodEndsAt`, `currentPeriodEnd`). |
+| `GET`    | `/admin/restaurant`                                 |     Bearer     | Get current tenant profile and configurations.                                                                                                                  |
+| `PATCH`  | `/admin/restaurant`                                 | Bearer (Owner) | Update name, logo, Google review link, and tip presets.                                                                                                         |
+| `GET`    | `/admin/staff`                                      |     Bearer     | List all staff members (includes masked VPAs like `r***@okaxis`).                                                                                               |
+| `POST`   | `/admin/staff`                                      |     Bearer     | Add staff member (display name, role, photo upload, VPA).                                                                                                       |
+| `PATCH`  | `/admin/staff/:id`                                  |     Bearer     | Update staff details, active status, or VPA.                                                                                                                    |
+| `DELETE` | `/admin/staff/:id`                                  |     Bearer     | Soft delete staff member.                                                                                                                                       |
+| `GET`    | `/admin/tables`                                     |     Bearer     | List all physical tables and assigned QR tokens.                                                                                                                |
+| `POST`   | `/admin/tables`                                     |     Bearer     | Create a new table.                                                                                                                                             |
+| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                             |
+| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                             |
+| `POST`   | `/admin/qr/rotate`                                  | Bearer (Owner) | Invalidate current QR token and issue a new high-entropy token.                                                                                                 |
+| `GET`    | `/admin/restaurants/:restaurantId/settings`         |     Bearer     | Retrieve establishment settings (`adminLayout`, presets, toggles) and active SaaS subscription/plan details.                                                    |
+| `PUT`    | `/admin/restaurants/:restaurantId/settings`         | Bearer (Owner) | Field-wise partial updates to establishment settings, tip presets, experience toggles, and navigation layout (`pill` \| `sidebar`).                             |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics`        |     Bearer     | Aggregated metrics: scans, staff views, tips initiated, review taps, timeline.                                                                                  |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics/export` |     Bearer     | RFC 4180 CSV export of tip intents and telemetry.                                                                                                               |
+| `GET`    | `/admin/audit-logs`                                 | Bearer (Owner) | Query immutable audit logs for this restaurant.                                                                                                                 |
 
 ### Admin Analytics (`GET /api/v1/admin/restaurants/:restaurantId/analytics`)
 
 - **Query Parameters**:
-  - `startDate` (optional, ISO-8601 or YYYY-MM-DD): defaults to 30 days prior.
-  - `endDate` (optional, ISO-8601 or YYYY-MM-DD): defaults to now.
+  - `startDate` (optional, ISO-8601 or `YYYY-MM-DD`): defaults to 30 calendar days prior in the target timezone.
+  - `endDate` (optional, ISO-8601 or `YYYY-MM-DD`): defaults to now.
+  - `tz` (optional IANA timezone identifier, e.g. `Asia/Kolkata`): defaults to `APP_TIMEZONE` (`Asia/Kolkata`). Controls `00:00:00.000`–`23:59:59.999` local midnight boundaries for `YYYY-MM-DD` filters and daily timeline bucketing (invalid values return `422 Unprocessable Entity`).
 - **Response `200 OK`**:
 
 ```json
@@ -285,9 +288,9 @@ The API supports three distinct authentication contexts:
 
 ### Admin Analytics CSV Export (`GET /api/v1/admin/restaurants/:restaurantId/analytics/export`)
 
-- **Query Parameters**: `startDate`, `endDate`
+- **Query Parameters**: `startDate`, `endDate`, `tz` (optional IANA timezone identifier; defaults to `APP_TIMEZONE`)
 - **Response `200 OK`**: `Content-Type: text/csv; charset=utf-8` stream adhering to RFC 4180.
-- **Headers**: `Content-Disposition: attachment; filename="tiptable-tips-initiated-<restaurantId>-<date>.csv"`
+- **Headers**: `Content-Disposition: attachment; filename="tiptable-tips-initiated-<restaurantId>-<YYYY-MM-DD>.csv"` (filename date uses `tz`)
 
 ### Tenant Audit Logs (`GET /api/v1/admin/restaurants/:restaurantId/audit`)
 
@@ -610,6 +613,8 @@ The API supports three distinct authentication contexts:
 #### Global Platform Telemetry & Metrics (`GET /api/v1/portal/metrics`)
 
 - **Role Requirement**: `super_admin`, `support`, `finance`.
+- **Query Parameters**:
+  - `tz` (optional IANA timezone identifier, e.g. `Asia/Kolkata`): defaults to `APP_TIMEZONE` (`Asia/Kolkata`). Sets the `12:00 AM` local midnight cutoff for Today KPIs (`scansToday`, `tipsInitiatedTodayCount`, `tipsInitiatedTodayVolumeInr`, `reviewTapsToday`) and daily `timeline30d` bucketing (invalid values return `422 Unprocessable Entity`).
 - **Response `200 OK`**:
 
 ```json

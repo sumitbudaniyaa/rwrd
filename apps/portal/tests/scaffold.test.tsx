@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -106,5 +108,51 @@ describe('Portal App Scaffolding & Layout', () => {
     expect(screen.getByText('Tenant Management')).toBeDefined();
     expect(screen.getByText('Inbound Leads Pipeline')).toBeDefined();
     expect(screen.getByText('Platform Security & Audit')).toBeDefined();
+
+    // Quick links carry explicit cursor-pointer classes
+    expect(screen.getByRole('link', { name: /View all restaurants/i })).toHaveClass(
+      'cursor-pointer',
+    );
+    expect(screen.getByRole('link', { name: /Review inbound requests/i })).toHaveClass(
+      'cursor-pointer',
+    );
+    expect(screen.getByRole('link', { name: /Inspect global audit log/i })).toHaveClass(
+      'cursor-pointer',
+    );
+  });
+
+  it('applies explicit cursor-pointer on Portal navigation controls and defines global CSS rules', () => {
+    renderWithProviders(<PortalLayout />);
+
+    const navLabels = [
+      'Platform Overview',
+      'Restaurants',
+      'Billing & Plans',
+      'Inbound Leads',
+      'Global Audit',
+      'System Status',
+    ];
+    for (const label of navLabels) {
+      expect(screen.getByRole('link', { name: new RegExp(label, 'i') })).toHaveClass(
+        'cursor-pointer',
+      );
+    }
+
+    expect(screen.getByRole('button', { name: /switch to (dark|light) mode/i })).toHaveClass(
+      'cursor-pointer',
+    );
+    expect(screen.getByRole('button', { name: /Sign Out/i })).toHaveClass('cursor-pointer');
+
+    const css = readFileSync(resolve(__dirname, '../src/styles/index.css'), 'utf8');
+    expect(css).toContain('a[href],');
+    expect(css).toContain('button:not(:disabled),');
+    expect(css).toContain('select:not(:disabled),');
+    expect(css).toContain("input[type='checkbox']:not(:disabled),");
+    expect(css).toContain("input[type='radio']:not(:disabled),");
+    expect(css).toContain("input[type='file']:not(:disabled)");
+    expect(css).toContain('cursor: pointer;');
+    expect(css).toContain('button:disabled,');
+    expect(css).toContain("[aria-disabled='true']");
+    expect(css).toContain('cursor: not-allowed;');
   });
 });

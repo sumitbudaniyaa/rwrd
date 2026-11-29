@@ -113,6 +113,7 @@ adminRestaurantRouter.get(
           maxTipInr: restaurant.maxTipInr,
           tippingEnabled: hasActiveStaff ? restaurant.tippingEnabled : false,
           reviewsEnabled: hasReviewUrl ? restaurant.reviewsEnabled : false,
+          adminLayout: restaurant.adminLayout || 'pill',
           hasActiveStaff,
           isActive: restaurant.isActive,
           createdAt: restaurant.createdAt.toISOString(),
@@ -199,6 +200,7 @@ adminRestaurantRouter.put(
       if (body.maxTipInr !== undefined) updateData.maxTipInr = body.maxTipInr;
       if (body.tippingEnabled !== undefined) updateData.tippingEnabled = body.tippingEnabled;
       if (body.reviewsEnabled !== undefined) updateData.reviewsEnabled = body.reviewsEnabled;
+      if (body.adminLayout !== undefined) updateData.adminLayout = body.adminLayout;
 
       const updated = await restaurantRepository.update(restaurantId, updateData);
       if (!updated) {
@@ -223,6 +225,7 @@ adminRestaurantRouter.put(
             maxTipInr: existing.maxTipInr,
             tippingEnabled: existing.tippingEnabled,
             reviewsEnabled: existing.reviewsEnabled,
+            adminLayout: existing.adminLayout,
           },
           afterState: {
             name: updated.name,
@@ -233,6 +236,7 @@ adminRestaurantRouter.put(
             maxTipInr: updated.maxTipInr,
             tippingEnabled: updated.tippingEnabled,
             reviewsEnabled: updated.reviewsEnabled,
+            adminLayout: updated.adminLayout,
           },
           ipAddress: req.ip,
           userAgent: req.get('user-agent'),
@@ -256,6 +260,7 @@ adminRestaurantRouter.put(
           maxTipInr: updated.maxTipInr,
           tippingEnabled: hasActiveStaff ? updated.tippingEnabled : false,
           reviewsEnabled: hasReviewUrl ? updated.reviewsEnabled : false,
+          adminLayout: updated.adminLayout || 'pill',
           hasActiveStaff,
           isActive: updated.isActive,
           createdAt: updated.createdAt.toISOString(),

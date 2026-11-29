@@ -106,12 +106,22 @@ describe('SupportTicketsScreen', () => {
 
     renderWithProviders(<SupportTicketsScreen />);
 
-    expect(screen.getByText('support & complaints')).toBeInTheDocument();
+    expect(screen.getByText('Support & Complaints')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'review incoming complaints, investigate technical tickets, and publish resolution notes',
+        'Review incoming complaints, investigate technical tickets, and publish resolution notes.',
       ),
     ).toBeInTheDocument();
+
+    // Verify all 5 status filter tabs exist inside tablist
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((el) => el.textContent)).toEqual([
+      'All',
+      'Open',
+      'In Progress',
+      'Resolved',
+      'Closed',
+    ]);
 
     await waitFor(() => {
       expect(screen.getByText('The Bombay Canteen')).toBeInTheDocument();
@@ -144,7 +154,7 @@ describe('SupportTicketsScreen', () => {
     fireEvent.click(reviewButtons[0]!);
 
     await waitFor(() => {
-      expect(screen.getByText('review ticket - TICK-801234')).toBeInTheDocument();
+      expect(screen.getByText('Review Ticket — TICK-801234')).toBeInTheDocument();
       expect(
         screen.getAllByText('Customers scanning the table QR code receive error.'),
       ).toHaveLength(2);

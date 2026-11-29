@@ -70,59 +70,61 @@ export const ImpersonationApprovalModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="impersonation-request-title"
-      className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-fade-in font-sans"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-sm animate-fade-in font-sans"
     >
       <FadeIn>
-        <div className="bg-white rounded-2xl max-w-md w-full border border-stone-200/90 shadow-2xl overflow-hidden p-6 space-y-4">
+        <div className="bg-white dark:bg-stone-900 rounded-2xl max-w-md w-full border border-stone-200/90 dark:border-stone-800 shadow-2xl overflow-hidden p-6 space-y-4">
           <div>
             <h3
               id="impersonation-request-title"
-              className="text-base font-semibold text-stone-900 tracking-tight"
+              className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight"
             >
               support access request
             </h3>
-            <p className="text-xs text-stone-500 mt-0.5">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
               A platform engineer is requesting temporary admin access.
             </p>
           </div>
 
-          <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-xl space-y-2 text-xs">
-            <div className="flex items-center justify-between text-stone-600">
-              <span className="font-medium text-stone-500">Requested By:</span>
-              <span className="font-mono text-stone-900 font-semibold">
+          <div className="p-3.5 bg-stone-50 dark:bg-stone-800/60 border border-stone-200/80 dark:border-stone-700 rounded-xl space-y-2 text-xs">
+            <div className="flex items-center justify-between text-stone-600 dark:text-stone-300">
+              <span className="font-medium text-stone-500 dark:text-stone-400">Requested By:</span>
+              <span className="font-mono text-stone-900 dark:text-stone-100 font-semibold">
                 {pendingRequest.impersonatorEmail}
               </span>
             </div>
-            <div className="flex flex-col gap-1 pt-1.5 border-t border-stone-200/60">
-              <span className="font-medium text-stone-500">Reason / Reference:</span>
-              <span className="text-stone-800 bg-white p-2 rounded-lg border border-stone-200/60 font-mono text-[11px]">
+            <div className="flex flex-col gap-1 pt-1.5 border-t border-stone-200/60 dark:border-stone-700">
+              <span className="font-medium text-stone-500 dark:text-stone-400">
+                Reason / Reference:
+              </span>
+              <span className="text-stone-800 dark:text-stone-200 bg-white dark:bg-stone-900 p-2 rounded-lg border border-stone-200/60 dark:border-stone-700 font-mono text-[11px]">
                 {pendingRequest.reason || 'Customer support assistance'}
               </span>
             </div>
-            <div className="text-[11px] text-amber-700 pt-1">
+            <div className="text-[11px] text-amber-700 dark:text-amber-400 pt-1">
               <span>This request will automatically expire in 5 minutes if unaddressed.</span>
             </div>
           </div>
 
-          <div className="p-3 bg-amber-50/60 border border-amber-200/60 rounded-xl text-xs text-amber-900 space-y-1">
+          <div className="p-3 bg-amber-50/60 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/70 rounded-xl text-xs text-amber-900 dark:text-amber-200 space-y-1">
             <p className="font-semibold text-[11px]">
               <span>security & consent notice</span>
             </p>
-            <p className="text-[10px] text-amber-800 leading-relaxed">
+            <p className="text-[10px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
               Approving grants the platform support team 1-hour delegated access to assist with your
               account. Every action taken is immutably audited. You can decline if you did not
               request support.
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-stone-100">
+          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-stone-100 dark:border-stone-800">
             <MotionButton
               type="button"
               variant="outline"
               size="sm"
               disabled={respondMutation.isPending}
               onClick={() => handleRespond('decline')}
-              className="px-4 py-2 text-xs font-medium text-stone-700 bg-white border border-stone-200 rounded-xl hover:bg-stone-50 transition-colors"
+              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors"
             >
               {respondMutation.isPending ? 'Processing...' : 'Decline'}
             </MotionButton>

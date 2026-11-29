@@ -3,15 +3,26 @@ import { z } from 'zod';
 import { analyticsRepository } from '../repositories/analyticsRepository.js';
 import { requireAuth, requireTenant } from '../middleware/rbac.js';
 import { ValidationError } from '../errors/appError.js';
+import { env } from '../config/env.js';
+import {
+  formatDateInTimeZone,
+  getDayEndUtc,
+  getDayStartUtc,
+  isValidTimeZone,
+  shiftYmd,
+} from '../utils/timezone.js';
 
 export const adminAnalyticsRouter = Router();
 
 const AnalyticsQuerySchema = z.object({
   startDate: z.string().optional(),
   endDate: z.string().optional(),
+  tz: z.string().trim().max(64).optional(),
 });
 
-function parseDateRange(query: unknown): { startDate: Date; endDate: Date } {
+const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseDateRange(query: unknown): { startDate: Date; endDate: Date; timeZone: string } {
   const parsed = AnalyticsQuerySchema.safeParse(query);
   if (!parsed.success) {
     throw new ValidationError('Invalid query parameters', [
@@ -22,20 +33,34 @@ function parseDateRange(query: unknown): { startDate: Date; endDate: Date } {
     ]);
   }
 
-  const { startDate: startStr, endDate: endStr } = parsed.data;
+  const { startDate: startStr, endDate: endStr, tz } = parsed.data;
+  const timeZone = tz || env.APP_TIMEZONE;
+  if (!isValidTimeZone(timeZone)) {
+    throw new ValidationError('Invalid timezone parameter', [
+      { name: 'tz', reason: 'Expected a valid IANA timezone identifier (e.g. Asia/Kolkata)' },
+    ]);
+  }
 
   let endDate: Date;
   if (endStr) {
-    const endMs = Date.parse(endStr);
-    if (isNaN(endMs)) {
-      throw new ValidationError('Invalid endDate format. Expected ISO-8601 string or YYYY-MM-DD.', [
-        { name: 'endDate', reason: 'Invalid date format' },
-      ]);
-    }
-    endDate = new Date(endMs);
-    // If date string is YYYY-MM-DD, set to end of that day (23:59:59.999 UTC)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(endStr.trim())) {
-      endDate.setUTCHours(23, 59, 59, 999);
+    const trimmedEnd = endStr.trim();
+    if (YMD_REGEX.test(trimmedEnd)) {
+      if (isNaN(Date.parse(`${trimmedEnd}T00:00:00Z`))) {
+        throw new ValidationError(
+          'Invalid endDate format. Expected ISO-8601 string or YYYY-MM-DD.',
+          [{ name: 'endDate', reason: 'Invalid date format' }],
+        );
+      }
+      endDate = getDayEndUtc(trimmedEnd, timeZone);
+    } else {
+      const endMs = Date.parse(trimmedEnd);
+      if (isNaN(endMs)) {
+        throw new ValidationError(
+          'Invalid endDate format. Expected ISO-8601 string or YYYY-MM-DD.',
+          [{ name: 'endDate', reason: 'Invalid date format' }],
+        );
+      }
+      endDate = new Date(endMs);
     }
   } else {
     endDate = new Date();
@@ -43,22 +68,29 @@ function parseDateRange(query: unknown): { startDate: Date; endDate: Date } {
 
   let startDate: Date;
   if (startStr) {
-    const startMs = Date.parse(startStr);
-    if (isNaN(startMs)) {
-      throw new ValidationError(
-        'Invalid startDate format. Expected ISO-8601 string or YYYY-MM-DD.',
-        [{ name: 'startDate', reason: 'Invalid date format' }],
-      );
-    }
-    startDate = new Date(startMs);
-    // If date string is YYYY-MM-DD, set to start of that day (00:00:00.000 UTC)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(startStr.trim())) {
-      startDate.setUTCHours(0, 0, 0, 0);
+    const trimmedStart = startStr.trim();
+    if (YMD_REGEX.test(trimmedStart)) {
+      if (isNaN(Date.parse(`${trimmedStart}T00:00:00Z`))) {
+        throw new ValidationError(
+          'Invalid startDate format. Expected ISO-8601 string or YYYY-MM-DD.',
+          [{ name: 'startDate', reason: 'Invalid date format' }],
+        );
+      }
+      startDate = getDayStartUtc(trimmedStart, timeZone);
+    } else {
+      const startMs = Date.parse(trimmedStart);
+      if (isNaN(startMs)) {
+        throw new ValidationError(
+          'Invalid startDate format. Expected ISO-8601 string or YYYY-MM-DD.',
+          [{ name: 'startDate', reason: 'Invalid date format' }],
+        );
+      }
+      startDate = new Date(startMs);
     }
   } else {
-    // Default to 30 days prior to endDate
-    startDate = new Date(endDate.getTime() - 30 * 24 * 60 * 60 * 1000);
-    startDate.setUTCHours(0, 0, 0, 0);
+    // Default to 30 calendar days prior in the target timezone
+    const endYmd = formatDateInTimeZone(endDate, timeZone);
+    startDate = getDayStartUtc(shiftYmd(endYmd, -30), timeZone);
   }
 
   if (startDate.getTime() > endDate.getTime()) {
@@ -67,7 +99,7 @@ function parseDateRange(query: unknown): { startDate: Date; endDate: Date } {
     ]);
   }
 
-  return { startDate, endDate };
+  return { startDate, endDate, timeZone };
 }
 
 /**
@@ -82,9 +114,14 @@ adminAnalyticsRouter.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;
-      const { startDate, endDate } = parseDateRange(req.query);
+      const { startDate, endDate, timeZone } = parseDateRange(req.query);
 
-      const data = await analyticsRepository.getAnalytics(restaurantId, startDate, endDate);
+      const data = await analyticsRepository.getAnalytics(
+        restaurantId,
+        startDate,
+        endDate,
+        timeZone,
+      );
 
       res.json(data);
     } catch (error) {
@@ -104,7 +141,7 @@ adminAnalyticsRouter.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;
-      const { startDate, endDate } = parseDateRange(req.query);
+      const { startDate, endDate, timeZone } = parseDateRange(req.query);
 
       const rows = await analyticsRepository.getTipIntentsForExport(
         restaurantId,
@@ -138,26 +175,27 @@ adminAnalyticsRouter.get(
       ];
 
       const csvLines = [headers.join(',')];
-      for (const row of rows) {
+      for (const r of rows) {
         csvLines.push(
           [
-            escapeCsv(row.id),
-            escapeCsv(row.createdAt),
-            escapeCsv(row.staffName),
-            escapeCsv(row.roleLabel),
-            escapeCsv(row.amountInr),
-            escapeCsv(row.status),
-            escapeCsv(row.tableNumber),
+            escapeCsv(r.id),
+            escapeCsv(r.createdAt),
+            escapeCsv(r.staffName),
+            escapeCsv(r.roleLabel),
+            escapeCsv(r.amountInr),
+            escapeCsv(r.status),
+            escapeCsv(r.tableNumber),
           ].join(','),
         );
       }
 
-      const csvData = csvLines.join('\r\n');
-      const filename = `tiptable-tips-initiated-${restaurantId}-${startDate.toISOString().slice(0, 10)}.csv`;
+      const csvContent = csvLines.join('\n');
+      const filenameDate = formatDateInTimeZone(startDate, timeZone);
+      const filename = `tiptable-tips-initiated-${restaurantId}-${filenameDate}.csv`;
 
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.send(csvData);
+      res.status(200).send(csvContent);
     } catch (error) {
       next(error);
     }

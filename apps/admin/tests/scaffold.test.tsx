@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { App } from '../src/App.js';
 import { api } from '../src/services/api.js';
 
@@ -113,5 +115,103 @@ describe('Admin App Scaffolding & Minimal Design System', () => {
     await waitFor(() => {
       expect(screen.getByText(/restaurant settings/i)).toBeInTheDocument();
     });
+  });
+
+  it('switches admin shell to sidebar layout when restaurant adminLayout is set to sidebar', async () => {
+    vi.spyOn(api, 'getMe').mockResolvedValueOnce({
+      user: {
+        id: 'usr-1',
+        email: 'owner@bombaycanteen.com',
+        fullName: 'Sarah Miller',
+        role: 'owner',
+      },
+      restaurant: {
+        id: 'rest-1',
+        name: 'The Bombay Canteen',
+        slug: 'the-bombay-canteen',
+        adminLayout: 'sidebar',
+      },
+    });
+
+    window.history.pushState({}, 'Admin Overview', '/admin');
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Admin sidebar navigation')).toBeInTheDocument();
+    });
+
+    const sidebarAside = screen.getByLabelText('Admin sidebar navigation');
+    const sidebarLinks = screen.getByLabelText('Admin sidebar links');
+    expect(sidebarLinks).toBeInTheDocument();
+    expect(sidebarLinks).not.toHaveClass('border-[#FFE862]');
+    expect(screen.queryByText('Venue')).not.toBeInTheDocument();
+    // Log Out is rendered at the bottom outside Admin sidebar links with transparent default styling
+    expect(within(sidebarLinks).queryByRole('button', { name: /Log Out/i })).toBeNull();
+    const logoutBtn = within(sidebarAside).getByRole('button', { name: /Log Out/i });
+    expect(logoutBtn).toBeInTheDocument();
+    expect(logoutBtn).toHaveClass('bg-transparent');
+    expect(logoutBtn.parentElement).not.toHaveClass('bg-[#242424]');
+
+    const layoutShell = document.querySelector('[data-admin-layout="sidebar"]');
+    expect(layoutShell).not.toBeNull();
+
+    const qrButton = screen.getByRole('button', { name: /QR Management/i });
+    fireEvent.click(qrButton);
+
+    await waitFor(() => {
+      expect(screen.getByText(/table & QR management/i)).toBeInTheDocument();
+    });
+
+    // Active sidebar item matches the opened Menu Pill dark + #FFE862 text aesthetic
+    expect(qrButton).toHaveAttribute('aria-current', 'page');
+    expect(qrButton).not.toHaveClass('bg-[#FFE862]');
+    expect(within(qrButton).getByText('QR Management')).toHaveClass('text-[#FFE862]');
+
+    // Verify mobile sidebar opens with beUI motion Drawer (dialog + portal backdrop)
+    const openMenuBtn = screen.getByRole('button', { name: /Open navigation menu/i });
+    fireEvent.click(openMenuBtn);
+    const mobileDrawer = screen.getByRole('dialog', { name: 'Mobile admin navigation' });
+    expect(mobileDrawer).toHaveAttribute('aria-modal', 'true');
+    expect(mobileDrawer).not.toHaveAttribute('aria-hidden', 'true');
+    expect(openMenuBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // Verify sidebar interactive controls & mobile backdrop expose cursor-pointer
+    expect(qrButton).toHaveClass('cursor-pointer');
+    expect(logoutBtn).toHaveClass('cursor-pointer');
+    const backdrop = screen.getByRole('button', { name: 'Close navigation backdrop' });
+    expect(backdrop).toHaveClass('cursor-pointer');
+
+    // Dismiss via backdrop click — exit gate marks dialog aria-hidden immediately, then unmounts
+    fireEvent.click(backdrop);
+    expect(openMenuBtn).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Mobile admin navigation' })).toBeNull();
+    });
+    expect(document.body.style.overflow).toBe('');
+
+    // Re-open and dismiss with Escape key via beUI focus-trap overlay layer
+    fireEvent.click(openMenuBtn);
+    expect(screen.getByRole('dialog', { name: 'Mobile admin navigation' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(openMenuBtn).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Mobile admin navigation' })).toBeNull();
+    });
+  });
+
+  it('defines global pointer cursor and disabled not-allowed rules in Admin CSS base layer', () => {
+    const css = readFileSync(resolve(__dirname, '../src/styles/index.css'), 'utf8');
+    expect(css).toContain('a[href],');
+    expect(css).toContain('button:not(:disabled),');
+    expect(css).toContain('select:not(:disabled),');
+    expect(css).toContain("input[type='checkbox']:not(:disabled),");
+    expect(css).toContain("input[type='radio']:not(:disabled),");
+    expect(css).toContain("input[type='file']:not(:disabled)");
+    expect(css).toContain('cursor: pointer;');
+    expect(css).toContain('button:disabled,');
+    expect(css).toContain("[aria-disabled='true']");
+    expect(css).toContain('cursor: not-allowed;');
   });
 });

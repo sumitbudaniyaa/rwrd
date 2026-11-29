@@ -90,6 +90,9 @@ describe('M7-T93 Security Hardening Regression Suite', () => {
       vi.spyOn(authService, 'getRestaurantSubscriptionStatus').mockResolvedValueOnce({
         hasActivePlan: false,
         subscriptionStatus: 'unpaid',
+        inGracePeriod: false,
+        currentPeriodEnd: null,
+        gracePeriodEndsAt: null,
       });
 
       const rotated = await authService.rotateRefreshToken('raw-token-123', 'admin');

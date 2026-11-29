@@ -1,6 +1,15 @@
 import { portalEnv } from '../config/env.js';
 import type { ProblemDetails } from '@tiptable/shared';
 
+function getClientTimeZone(): string | undefined {
+  if (typeof Intl === 'undefined') return undefined;
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly problem: ProblemDetails,
@@ -654,8 +663,10 @@ export const api = {
     );
   },
 
-  getGlobalMetrics(): Promise<PlatformMetricsResponse> {
-    return request<PlatformMetricsResponse>('/portal/metrics', {
+  getGlobalMetrics(tz?: string): Promise<PlatformMetricsResponse> {
+    const resolvedTz = tz ?? getClientTimeZone();
+    const qs = resolvedTz ? `?tz=${encodeURIComponent(resolvedTz)}` : '';
+    return request<PlatformMetricsResponse>(`/portal/metrics${qs}`, {
       method: 'GET',
     });
   },

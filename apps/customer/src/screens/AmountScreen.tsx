@@ -104,10 +104,10 @@ export const AmountScreen: React.FC = () => {
   const isButtonDisabled = Boolean(validationError) || !amount || amount <= 0;
 
   return (
-    <main className="flex-1 flex flex-col justify-between p-6 max-w-[420px] mx-auto w-full">
+    <main className="flex-1 flex flex-col justify-between px-5 sm:px-6 customer-page-shell max-w-[420px] mx-auto w-full gap-1.5">
       {/* Top Header & Back Button */}
       <div>
-        <div className="flex items-center justify-between pb-4">
+        <div className="flex items-center justify-between pb-2 shrink-0">
           <button
             type="button"
             onClick={handleBack}
@@ -122,19 +122,21 @@ export const AmountScreen: React.FC = () => {
             <span>{t('common.back')}</span>
           </button>
 
-          <div className="flex items-center">
+          <div className="flex items-center shrink-0">
             <span className="sr-only">rwrd</span>
             <img
               src={rwrdLogo}
               alt="rwrd"
-              className="h-6 sm:h-7 w-auto object-contain select-none"
+              className="h-6 sm:h-7 w-auto object-contain select-none shrink-0"
+              loading="eager"
+              decoding="sync"
             />
           </div>
         </div>
 
         {/* Selected Staff Profile Card */}
-        <div className="mt-2 p-4 rounded-2xl bg-white border border-stone-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-14 h-14 rounded-xl bg-stone-100 border border-stone-200/60 overflow-hidden flex-shrink-0 flex items-center justify-center font-serif text-xl font-medium text-stone-700">
+        <div className="mt-0.5 p-3 sm:p-4 rounded-2xl bg-white border border-stone-200/80 shadow-2xs flex items-center gap-3">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-stone-100 border border-stone-200/60 overflow-hidden flex-shrink-0 flex items-center justify-center font-serif text-lg sm:text-xl font-medium text-stone-700">
             {staff.photoUrl ? (
               <img
                 src={staff.photoUrl}
@@ -152,7 +154,7 @@ export const AmountScreen: React.FC = () => {
             )}
           </div>
           <div>
-            <h2 className="font-serif text-lg font-medium text-stone-900 leading-snug">
+            <h2 className="font-serif text-base sm:text-lg font-medium text-stone-900 leading-snug">
               {staff.displayName}
             </h2>
             <p className="text-xs text-stone-500 font-sans mt-0.5">
@@ -162,16 +164,16 @@ export const AmountScreen: React.FC = () => {
         </div>
 
         {/* Amount Section */}
-        <section className="pt-8 pb-4">
-          <h1 className="font-serif text-2xl font-normal text-stone-900 text-center tracking-tight">
+        <section className="pt-3 sm:pt-5 pb-1">
+          <h1 className="font-serif text-xl sm:text-2xl font-normal text-stone-900 text-center tracking-tight">
             {t('amount.title')}
           </h1>
-          <p className="mt-1 text-xs text-stone-500 font-sans text-center">
+          <p className="mt-0.5 sm:mt-1 text-xs text-stone-500 font-sans text-center">
             {t('amount.subtitle', { name: staff.displayName.split(' ')[0] })}
           </p>
 
           {/* Preset Chips with beUI Spring-Gliding Active Pill */}
-          <motion.div layoutRoot className="grid grid-cols-4 gap-2.5 mt-6">
+          <motion.div layoutRoot className="grid grid-cols-4 gap-2 sm:gap-2.5 mt-3 sm:mt-5">
             {presets.map((preset) => {
               const isSelected = !isCustom && amount === preset;
               return (
@@ -180,7 +182,7 @@ export const AmountScreen: React.FC = () => {
                   type="button"
                   onClick={() => handleSelectPreset(preset)}
                   style={{ zIndex: isSelected ? 10 : 1 }}
-                  className={`relative py-3 min-h-[48px] flex items-center justify-center rounded-xl text-sm font-semibold transition-colors cursor-pointer select-none outline-none focus:outline-none ${
+                  className={`relative py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] flex items-center justify-center rounded-xl text-sm font-semibold transition-colors cursor-pointer select-none outline-none focus:outline-none ${
                     isSelected
                       ? 'text-stone-950 font-bold'
                       : 'bg-white border border-stone-200 text-stone-800 hover:border-stone-300 hover:bg-stone-50'
@@ -205,10 +207,10 @@ export const AmountScreen: React.FC = () => {
           </motion.div>
 
           {/* Custom Amount Input */}
-          <div className="mt-5">
+          <div className="mt-3.5 sm:mt-5">
             <label
               htmlFor="custom-amount"
-              className="block text-xs font-medium text-stone-600 mb-1.5 font-sans"
+              className="block text-xs font-medium text-stone-600 mb-1 sm:mb-1.5 font-sans"
             >
               {t('amount.custom_label')}
             </label>
@@ -223,7 +225,7 @@ export const AmountScreen: React.FC = () => {
                 value={customInput}
                 onChange={handleCustomChange}
                 placeholder={t('amount.custom_placeholder')}
-                className={`w-full pl-8 pr-4 py-3 rounded-xl bg-white border text-base font-semibold text-stone-900 placeholder:text-stone-400 placeholder:font-normal placeholder:text-base focus:outline-none transition-all font-sans leading-normal ${
+                className={`w-full pl-8 pr-4 py-2.5 sm:py-3 rounded-xl bg-white border text-base font-semibold text-stone-900 placeholder:text-stone-400 placeholder:font-normal placeholder:text-base focus:outline-none transition-all font-sans leading-normal ${
                   validationError && isCustom
                     ? 'border-red-400 focus:ring-2 focus:ring-red-100'
                     : 'border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-200'
@@ -238,12 +240,12 @@ export const AmountScreen: React.FC = () => {
       </div>
 
       {/* Primary Action Button */}
-      <footer className="pt-6 pb-2">
+      <footer className="pt-2 sm:pt-4 shrink-0">
         <button
           type="button"
           onClick={handleProceed}
           disabled={isButtonDisabled}
-          className={`w-full py-3.5 rounded-xl text-base font-semibold transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer ${
+          className={`w-full py-3 sm:py-3.5 rounded-xl text-sm sm:text-base font-semibold transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer ${
             isButtonDisabled
               ? 'bg-stone-100 text-stone-400 border border-stone-200/60 cursor-not-allowed shadow-none'
               : 'bg-[#FFE862] hover:bg-[#F5DE53] active:bg-[#ebd347] active:scale-[0.98] text-stone-950'

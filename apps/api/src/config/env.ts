@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { isValidTimeZone } from '../utils/timezone.js';
 
 // Load .env files (supports both root and app-level execution)
 dotenv.config();
@@ -21,6 +22,12 @@ const EnvSchema = z.object({
     .transform((val) => val.split(',').map((origin) => origin.trim())),
   TRUST_PROXY: z.coerce.number().default(1),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error']).default('info'),
+  APP_TIMEZONE: z
+    .string()
+    .trim()
+    .min(1)
+    .default('Asia/Kolkata')
+    .refine((tz) => isValidTimeZone(tz), 'APP_TIMEZONE must be a valid IANA timezone identifier'),
 
   // Authentication Secrets (min 32 characters)
   ADMIN_JWT_SECRET: z.string().min(32, 'ADMIN_JWT_SECRET must be at least 32 characters long'),

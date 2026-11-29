@@ -57,6 +57,13 @@
       "when": 1795620000000,
       "tag": "0007_enable_force_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795853418715,
+      "tag": "0008_admin_layout_preference",
+      "breakpoints": true
     }
   ]
 }

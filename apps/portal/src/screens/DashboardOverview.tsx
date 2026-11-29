@@ -29,13 +29,16 @@ export const DashboardOverview: React.FC = () => {
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
 
+  const clientTimeZone =
+    typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
+
   const {
     data: metricsData,
     isLoading,
     isError,
     refetch,
   } = useQuery<PlatformMetricsResponse>({
-    queryKey: ['portal-metrics'],
+    queryKey: ['portal-metrics', clientTimeZone],
     queryFn: () => api.getGlobalMetrics(),
     refetchInterval: 60000, // Auto-refresh every minute
   });
@@ -151,7 +154,7 @@ export const DashboardOverview: React.FC = () => {
             >
               Refresh Telemetry
             </MotionButton>
-            <Link to="/restaurants">
+            <Link to="/restaurants" className="cursor-pointer">
               <MotionButton
                 variant="primary"
                 size="sm"
@@ -499,7 +502,7 @@ export const DashboardOverview: React.FC = () => {
             </div>
 
             <div className="pt-3 mt-3 border-t border-stone-100 dark:border-stone-800">
-              <Link to="/restaurants">
+              <Link to="/restaurants" className="cursor-pointer">
                 <MotionButton
                   variant="outline"
                   size="sm"
@@ -531,7 +534,7 @@ export const DashboardOverview: React.FC = () => {
             </p>
             <Link
               to="/restaurants"
-              className="inline-flex items-center gap-1 text-xs font-medium text-stone-900 dark:text-stone-100 hover:underline"
+              className="cursor-pointer inline-flex items-center gap-1 text-xs font-medium text-stone-900 dark:text-stone-100 hover:underline"
             >
               <span>View all restaurants</span>
               <HugeiconsIcon icon={ArrowRight01Icon} className="w-3.5 h-3.5" />
@@ -553,7 +556,7 @@ export const DashboardOverview: React.FC = () => {
             </p>
             <Link
               to="/leads"
-              className="inline-flex items-center gap-1 text-xs font-medium text-stone-900 dark:text-stone-100 hover:underline"
+              className="cursor-pointer inline-flex items-center gap-1 text-xs font-medium text-stone-900 dark:text-stone-100 hover:underline"
             >
               <span>Review inbound requests</span>
               <HugeiconsIcon icon={ArrowRight01Icon} className="w-3.5 h-3.5" />
@@ -575,7 +578,7 @@ export const DashboardOverview: React.FC = () => {
             </p>
             <Link
               to="/audit"
-              className="inline-flex items-center gap-1 text-xs font-medium text-stone-900 dark:text-stone-100 hover:underline"
+              className="cursor-pointer inline-flex items-center gap-1 text-xs font-medium text-stone-900 dark:text-stone-100 hover:underline"
             >
               <span>Inspect global audit log</span>
               <HugeiconsIcon icon={ArrowRight01Icon} className="w-3.5 h-3.5" />

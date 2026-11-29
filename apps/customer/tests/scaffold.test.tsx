@@ -21,10 +21,14 @@ describe('Customer App Scaffolding', () => {
 
     window.history.pushState({}, 'Test', '/t/test-token-123');
 
-    render(<App />);
+    const { container } = render(<App />);
 
     await waitFor(() => {
       expect(screen.getByText('You are here to...')).toBeInTheDocument();
     });
+
+    // Viewport shell must rely on dynamic 100dvh instead of conflicting min-h-screen (100vh)
+    expect(container.querySelector('.customer-viewport-shell')).not.toBeNull();
+    expect(container.querySelector('.min-h-screen')).toBeNull();
   });
 });

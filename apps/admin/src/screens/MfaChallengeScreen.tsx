@@ -79,20 +79,20 @@ export const MfaChallengeScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans transition-colors duration-200">
       <SlideUp>
         <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-          <div className="inline-flex w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 items-center justify-center text-indigo-600 mb-4">
+          <div className="inline-flex w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900 items-center justify-center text-indigo-600 dark:text-indigo-400 mb-4">
             <HugeiconsIcon
               icon={isRecoveryMode ? Key01Icon : Shield01Icon}
               className="w-6 h-6"
               strokeWidth={1.5}
             />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
             {isRecoveryMode ? 'enter recovery code' : 'two-factor authentication'}
           </h1>
-          <p className="mt-2 text-xs text-stone-500 max-w-sm mx-auto">
+          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 max-w-sm mx-auto">
             {isRecoveryMode
               ? 'Enter one of your 8-character emergency backup recovery codes.'
               : 'Enter the 6-digit code from your authenticator app (e.g. Google Authenticator, 1Password).'}
@@ -100,12 +100,12 @@ export const MfaChallengeScreen: React.FC = () => {
         </div>
 
         <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-          <MotionCard className="py-8 px-6 sm:px-10 border border-stone-200">
+          <MotionCard className="py-8 px-6 sm:px-10 border border-stone-200 dark:border-stone-800">
             <form onSubmit={handleSubmit} className="space-y-6">
               {errorMessage && (
                 <div
                   role="alert"
-                  className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium leading-relaxed"
+                  className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 font-medium leading-relaxed"
                 >
                   {errorMessage}
                 </div>
@@ -115,7 +115,7 @@ export const MfaChallengeScreen: React.FC = () => {
                 <div>
                   <label
                     htmlFor="recovery-code"
-                    className="block text-xs font-medium text-stone-700 mb-1.5"
+                    className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5"
                   >
                     Emergency recovery code
                   </label>
@@ -126,14 +126,14 @@ export const MfaChallengeScreen: React.FC = () => {
                     onChange={handleRecoveryChange}
                     placeholder="ABCD-EFGH"
                     autoFocus
-                    className="w-full text-center tracking-widest font-mono text-lg py-3 rounded-xl bg-white border border-stone-300 text-stone-900 focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-all uppercase placeholder:font-sans placeholder:tracking-normal placeholder:text-sm"
+                    className="w-full text-center tracking-widest font-mono text-lg py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-all uppercase placeholder:font-sans placeholder:tracking-normal placeholder:text-sm dark:placeholder:text-stone-500"
                   />
                 </div>
               ) : (
                 <div>
                   <label
                     htmlFor="totp-code"
-                    className="block text-xs font-medium text-stone-700 mb-1.5 text-center"
+                    className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5 text-center"
                   >
                     6-digit verification code
                   </label>
@@ -146,7 +146,7 @@ export const MfaChallengeScreen: React.FC = () => {
                     onChange={handleTotpChange}
                     placeholder="123456"
                     autoFocus
-                    className="w-full text-center tracking-[0.4em] font-mono text-2xl py-3 rounded-xl bg-white border border-stone-300 text-stone-900 focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-all placeholder:text-stone-300 placeholder:tracking-normal placeholder:font-sans placeholder:text-base"
+                    className="w-full text-center tracking-[0.4em] font-mono text-2xl py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-all placeholder:text-stone-300 dark:placeholder:text-stone-600 placeholder:tracking-normal placeholder:font-sans placeholder:text-base"
                   />
                 </div>
               )}
@@ -156,7 +156,7 @@ export const MfaChallengeScreen: React.FC = () => {
                   type="submit"
                   variant="primary"
                   isLoading={isLoading}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 focus-visible:ring-indigo-600"
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 focus-visible:ring-indigo-600 text-white"
                 >
                   Verify and continue
                 </MotionButton>
@@ -167,7 +167,7 @@ export const MfaChallengeScreen: React.FC = () => {
                     setIsRecoveryMode(!isRecoveryMode);
                     setErrorMessage(null);
                   }}
-                  className="w-full text-center text-xs text-indigo-600 hover:text-indigo-700 font-medium py-1"
+                  className="cursor-pointer w-full text-center text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium py-1"
                 >
                   {isRecoveryMode
                     ? 'Use authenticator app code instead'
@@ -176,11 +176,11 @@ export const MfaChallengeScreen: React.FC = () => {
               </div>
             </form>
 
-            <div className="mt-6 pt-4 border-t border-stone-100 text-center">
+            <div className="mt-6 pt-4 border-t border-stone-100 dark:border-stone-800 text-center">
               <button
                 type="button"
                 onClick={handleCancel}
-                className="text-xs text-stone-500 hover:text-stone-700 font-medium"
+                className="cursor-pointer text-xs text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 font-medium"
               >
                 ← Back to sign in
               </button>

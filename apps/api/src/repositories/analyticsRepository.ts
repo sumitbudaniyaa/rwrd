@@ -2,6 +2,8 @@ import { eq, and, gte, lte, desc, isNull } from 'drizzle-orm';
 import { db, type Database } from '../db/index.js';
 import { withTenantContext } from '../db/rls.js';
 import { pageEvents, tipIntents, reviewTaps, staff, tables } from '../db/schema/index.js';
+import { env } from '../config/env.js';
+import { formatDateInTimeZone } from '../utils/timezone.js';
 
 export interface AnalyticsDateRange {
   startDate: string;
@@ -65,6 +67,7 @@ export class AnalyticsRepository {
     restaurantId: string,
     startDate: Date,
     endDate: Date,
+    timeZone: string = env.APP_TIMEZONE,
   ): Promise<AnalyticsResponse> {
     const { eventRows, intentRows, reviewRows, activeStaffRows } = await this.runTenant(
       restaurantId,
@@ -167,7 +170,7 @@ export class AnalyticsRepository {
 
     // Populate events
     for (const ev of eventRows) {
-      const day = ev.createdAt.toISOString().slice(0, 10);
+      const day = formatDateInTimeZone(ev.createdAt, timeZone);
       const bucket = getDailyBucket(day);
       if (ev.eventType === 'qr_scan') {
         scans++;
@@ -207,7 +210,7 @@ export class AnalyticsRepository {
       tipsInitiatedCount++;
       tipsInitiatedVolumeInr += intent.amountInr;
 
-      const day = intent.createdAt.toISOString().slice(0, 10);
+      const day = formatDateInTimeZone(intent.createdAt, timeZone);
       const bucket = getDailyBucket(day);
       bucket.tipsInitiatedCount++;
       bucket.tipsInitiatedVolumeInr += intent.amountInr;
@@ -230,7 +233,7 @@ export class AnalyticsRepository {
     // Populate review taps
     const reviewTapsCount = reviewRows.length;
     for (const rev of reviewRows) {
-      const day = rev.createdAt.toISOString().slice(0, 10);
+      const day = formatDateInTimeZone(rev.createdAt, timeZone);
       const bucket = getDailyBucket(day);
       bucket.reviewTaps++;
     }

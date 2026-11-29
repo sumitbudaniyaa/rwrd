@@ -17,6 +17,7 @@ import { decryptSecret } from './crypto.js';
 import { RateLimitError, UnauthorizedError } from '../errors/appError.js';
 import { logger } from '../utils/logger.js';
 import { accountLifecycleService } from './accountLifecycleService.js';
+import { PLAN_GRACE_PERIOD_MS } from '../repositories/qrTokenRepository.js';
 
 export type AuthRealm = 'admin' | 'portal';
 
@@ -77,6 +78,17 @@ export interface AuthenticatedUser {
   restaurantId?: string;
   hasActivePlan?: boolean;
   subscriptionStatus?: string;
+  inGracePeriod?: boolean;
+  currentPeriodEnd?: string | null;
+  gracePeriodEndsAt?: string | null;
+}
+
+export interface RestaurantSubscriptionStatusInfo {
+  hasActivePlan: boolean;
+  subscriptionStatus: string;
+  inGracePeriod: boolean;
+  currentPeriodEnd: string | null;
+  gracePeriodEndsAt: string | null;
 }
 
 export class AuthService {
@@ -124,10 +136,9 @@ export class AuthService {
   /**
    * Evaluates if a restaurant has an active paid subscription (with 2-day grace period).
    */
-  async getRestaurantSubscriptionStatus(restaurantId: string): Promise<{
-    hasActivePlan: boolean;
-    subscriptionStatus: string;
-  }> {
+  async getRestaurantSubscriptionStatus(
+    restaurantId: string,
+  ): Promise<RestaurantSubscriptionStatusInfo> {
     const [sub] = await withTenantContext(restaurantId, (executor) =>
       executor
         .select({
@@ -140,21 +151,41 @@ export class AuthService {
     );
 
     if (!sub) {
-      return { hasActivePlan: false, subscriptionStatus: 'unpaid' };
+      return {
+        hasActivePlan: false,
+        subscriptionStatus: 'unpaid',
+        inGracePeriod: false,
+        currentPeriodEnd: null,
+        gracePeriodEndsAt: null,
+      };
     }
+
+    const periodEndIso = new Date(sub.currentPeriodEnd).toISOString();
 
     if (sub.status === 'cancelled' || sub.status === 'unpaid') {
-      return { hasActivePlan: false, subscriptionStatus: sub.status };
+      return {
+        hasActivePlan: false,
+        subscriptionStatus: sub.status,
+        inGracePeriod: false,
+        currentPeriodEnd: periodEndIso,
+        gracePeriodEndsAt: null,
+      };
     }
 
-    const PLAN_GRACE_PERIOD_MS = 2 * 24 * 60 * 60 * 1000;
-    const graceEnd = new Date(sub.currentPeriodEnd).getTime() + PLAN_GRACE_PERIOD_MS;
-    const isWithinGrace = Date.now() <= graceEnd;
+    const periodEndMs = new Date(sub.currentPeriodEnd).getTime();
+    const graceEndMs = periodEndMs + PLAN_GRACE_PERIOD_MS;
+    const nowMs = Date.now();
+    const isWithinGrace = nowMs <= graceEndMs;
 
     const hasActivePlan = isWithinGrace && (sub.status === 'active' || sub.status === 'trial');
+    const inGracePeriod = hasActivePlan && nowMs > periodEndMs;
+
     return {
       hasActivePlan,
       subscriptionStatus: hasActivePlan ? sub.status : 'past_due',
+      inGracePeriod,
+      currentPeriodEnd: periodEndIso,
+      gracePeriodEndsAt: inGracePeriod ? new Date(graceEndMs).toISOString() : null,
     };
   }
 
@@ -277,6 +308,9 @@ export class AuthService {
           restaurantId: user.restaurant.id,
           hasActivePlan: planInfo.hasActivePlan,
           subscriptionStatus: planInfo.subscriptionStatus,
+          inGracePeriod: planInfo.inGracePeriod,
+          currentPeriodEnd: planInfo.currentPeriodEnd,
+          gracePeriodEndsAt: planInfo.gracePeriodEndsAt,
         },
       };
     }
@@ -325,6 +359,9 @@ export class AuthService {
         restaurantId: user.restaurant.id,
         hasActivePlan: planInfo.hasActivePlan,
         subscriptionStatus: planInfo.subscriptionStatus,
+        inGracePeriod: planInfo.inGracePeriod,
+        currentPeriodEnd: planInfo.currentPeriodEnd,
+        gracePeriodEndsAt: planInfo.gracePeriodEndsAt,
       },
     };
   }
@@ -445,6 +482,9 @@ export class AuthService {
         restaurantId: record.restaurant.id,
         hasActivePlan: planInfo.hasActivePlan,
         subscriptionStatus: planInfo.subscriptionStatus,
+        inGracePeriod: planInfo.inGracePeriod,
+        currentPeriodEnd: planInfo.currentPeriodEnd,
+        gracePeriodEndsAt: planInfo.gracePeriodEndsAt,
       },
     };
   }

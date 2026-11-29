@@ -246,10 +246,10 @@ export const StaffManagementScreen: React.FC = () => {
       <SlideUp>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
           <div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
               staff management
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-stone-500 font-sans tracking-tight">
+            <p className="mt-1.5 text-xs sm:text-sm text-stone-500 dark:text-stone-400 font-sans tracking-tight">
               Manage your waitstaff roster, role tags, and direct UPI Virtual Payment Addresses.
             </p>
           </div>
@@ -264,9 +264,9 @@ export const StaffManagementScreen: React.FC = () => {
 
       {/* Search & Statistics Bar */}
       <SlideUp delay={50}>
-        <div className="flex items-center justify-between gap-4 bg-white/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 shadow-2xs">
+        <div className="flex items-center justify-between gap-4 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800 shadow-2xs">
           <div className="relative flex-1 max-w-sm">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400 dark:text-stone-500">
               <HugeiconsIcon icon={Search01Icon} className="w-4 h-4" strokeWidth={1.5} />
             </div>
             <input
@@ -274,17 +274,18 @@ export const StaffManagementScreen: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name or role..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-stone-200/80 bg-stone-50/70 text-stone-900 placeholder:text-stone-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:bg-white focus:border-stone-400 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-stone-200/80 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-800/70 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:bg-white dark:focus:bg-stone-900 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
             />
           </div>
-          <div className="flex items-center gap-2 text-xs text-stone-500 pr-2">
+          <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400 pr-2">
             <span>
-              Total: <strong className="text-stone-800">{staffList.length}</strong>
+              Total:{' '}
+              <strong className="text-stone-800 dark:text-stone-200">{staffList.length}</strong>
             </span>
             <span>•</span>
             <span>
               Active:{' '}
-              <strong className="text-emerald-700">
+              <strong className="text-emerald-700 dark:text-emerald-400">
                 {staffList.filter((s) => s.isActive).length}
               </strong>
             </span>
@@ -294,17 +295,17 @@ export const StaffManagementScreen: React.FC = () => {
 
       {/* Staff Roster Table */}
       <SlideUp delay={100}>
-        <div className="rounded-2xl border border-stone-200/70 bg-white/90 backdrop-blur-xs shadow-2xs overflow-hidden">
+        <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs overflow-hidden">
           {isLoading ? (
-            <div className="py-16 flex flex-col items-center justify-center text-stone-400">
-              <div className="w-6 h-6 border-2 border-stone-900 border-t-transparent rounded-full animate-spin mb-2" />
+            <div className="py-16 flex flex-col items-center justify-center text-stone-400 dark:text-stone-500">
+              <div className="w-6 h-6 border-2 border-stone-900 dark:border-stone-200 border-t-transparent rounded-full animate-spin mb-2" />
               <p className="text-xs">Loading waitstaff roster...</p>
             </div>
           ) : filteredStaff.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-stone-100 bg-stone-50/60 text-stone-500 font-semibold uppercase tracking-wider text-[10px]">
+                  <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/80 text-stone-500 dark:text-stone-400 font-semibold uppercase tracking-wider text-[10px]">
                     <th className="py-3.5 px-5">Staff Member</th>
                     <th className="py-3.5 px-5">Role</th>
                     <th className="py-3.5 px-5">Direct UPI VPA</th>
@@ -312,9 +313,12 @@ export const StaffManagementScreen: React.FC = () => {
                     <th className="py-3.5 px-5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
                   {filteredStaff.map((staff) => (
-                    <tr key={staff.id} className="hover:bg-stone-50/60 transition-colors">
+                    <tr
+                      key={staff.id}
+                      className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors"
+                    >
                       <td className="py-3.5 px-5">
                         <div className="flex items-center gap-3">
                           <ServerAvatar
@@ -324,16 +328,16 @@ export const StaffManagementScreen: React.FC = () => {
                             shape="circle"
                           />
                           <div>
-                            <span className="font-medium text-stone-900 block text-sm tracking-tight">
+                            <span className="font-medium text-stone-900 dark:text-stone-100 block text-sm tracking-tight">
                               {staff.displayName}
                             </span>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-5 text-stone-600 font-medium">
+                      <td className="py-3.5 px-5 text-stone-600 dark:text-stone-300 font-medium">
                         {staff.roleLabel || 'Server'}
                       </td>
-                      <td className="py-3.5 px-5 font-mono text-stone-600 text-xs">
+                      <td className="py-3.5 px-5 font-mono text-stone-600 dark:text-stone-400 text-xs">
                         {staff.maskedVpa}
                       </td>
                       <td className="py-3.5 px-5">
@@ -352,7 +356,7 @@ export const StaffManagementScreen: React.FC = () => {
                           type="button"
                           onClick={() => openEditModal(staff)}
                           aria-label={`Edit ${staff.displayName}`}
-                          className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer"
                         >
                           <HugeiconsIcon icon={Edit01Icon} className="w-4 h-4" strokeWidth={1.5} />
                         </button>
@@ -360,7 +364,7 @@ export const StaffManagementScreen: React.FC = () => {
                           type="button"
                           onClick={() => setDeletingStaff(staff)}
                           aria-label={`Remove ${staff.displayName}`}
-                          className="p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
                         >
                           <HugeiconsIcon
                             icon={Delete01Icon}
@@ -376,13 +380,13 @@ export const StaffManagementScreen: React.FC = () => {
             </div>
           ) : (
             <div className="py-16 px-4 flex flex-col items-center justify-center text-center">
-              <div className="w-12 h-12 rounded-2xl bg-stone-100 border border-stone-200/70 flex items-center justify-center text-stone-400 mb-3 shadow-2xs">
+              <div className="w-12 h-12 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700 flex items-center justify-center text-stone-400 dark:text-stone-500 mb-3 shadow-2xs">
                 <HugeiconsIcon icon={UserGroupIcon} className="w-6 h-6" strokeWidth={1.5} />
               </div>
-              <h4 className="font-semibold text-stone-900 text-base tracking-tight">
+              <h4 className="font-semibold text-stone-900 dark:text-stone-100 text-base tracking-tight">
                 {searchQuery ? 'no matching staff members' : 'no waitstaff added yet'}
               </h4>
-              <p className="text-xs text-stone-500 mt-1 max-w-sm leading-relaxed">
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-sm leading-relaxed">
                 {searchQuery
                   ? 'Try adjusting your search criteria.'
                   : 'Add your service team members with their UPI Virtual Payment Addresses to enable direct guest tipping.'}
@@ -407,16 +411,16 @@ export const StaffManagementScreen: React.FC = () => {
       {(isAddModalOpen || editingStaff) &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-md bg-white/95 backdrop-blur-md rounded-2xl border border-stone-200/80 shadow-2xl overflow-hidden p-6 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-                <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-md bg-white/95 dark:bg-stone-900 backdrop-blur-md rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xl overflow-hidden p-6 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-stone-800">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                   {isAddModalOpen ? 'add team member' : `edit ${editingStaff?.displayName}`}
                 </h3>
                 <button
                   type="button"
                   onClick={closeModals}
-                  className="text-stone-400 hover:text-stone-600 text-lg leading-none p-1 cursor-pointer"
+                  className="text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-200 text-lg leading-none p-1 cursor-pointer"
                 >
                   ×
                 </button>
@@ -424,19 +428,19 @@ export const StaffManagementScreen: React.FC = () => {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 {formError && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 font-medium">
                     {formError}
                   </div>
                 )}
 
                 {/* Warning Banner on VPA Integrity */}
-                <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/80 flex items-start gap-2.5">
+                <div className="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/70 flex items-start gap-2.5">
                   <HugeiconsIcon
                     icon={Alert01Icon}
-                    className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"
+                    className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5"
                     strokeWidth={1.5}
                   />
-                  <p className="text-[11px] text-amber-900 leading-relaxed font-medium">
+                  <p className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed font-medium">
                     Double-check the VPA. A wrong VPA sends diner tips directly to the wrong person.
                     rwrd does not hold or mediate funds.
                   </p>
@@ -444,7 +448,7 @@ export const StaffManagementScreen: React.FC = () => {
 
                 {/* Display Name */}
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Display name <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -453,13 +457,13 @@ export const StaffManagementScreen: React.FC = () => {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="e.g. Rahul Sharma"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900 placeholder:text-stone-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
                   />
                 </div>
 
                 {/* Role Label */}
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Role label
                   </label>
                   <input
@@ -467,7 +471,7 @@ export const StaffManagementScreen: React.FC = () => {
                     value={roleLabel}
                     onChange={(e) => setRoleLabel(e.target.value)}
                     placeholder="e.g. Server, Bartender, Host"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900 placeholder:text-stone-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
                   />
                   <div className="flex gap-1.5 mt-2">
                     {['Server', 'Head Waiter', 'Bartender', 'Host'].map((tag) => (
@@ -475,7 +479,7 @@ export const StaffManagementScreen: React.FC = () => {
                         key={tag}
                         type="button"
                         onClick={() => setRoleLabel(tag)}
-                        className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200/70 text-[10px] font-medium text-stone-700 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/70 dark:hover:bg-stone-700 text-[10px] font-medium text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
                       >
                         {tag}
                       </button>
@@ -486,14 +490,14 @@ export const StaffManagementScreen: React.FC = () => {
                 {/* UPI VPA */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-medium text-stone-700">
+                    <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
                       UPI VPA (Virtual Payment Address){' '}
                       {isAddModalOpen && <span className="text-rose-500">*</span>}
                     </label>
                     <button
                       type="button"
                       onClick={() => setIsScannerOpen(true)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-800 hover:text-stone-950 underline underline-offset-2 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 hover:text-stone-950 dark:hover:text-white underline underline-offset-2 transition-colors cursor-pointer"
                     >
                       <HugeiconsIcon icon={QrCodeIcon} className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>Scan UPI QR</span>
@@ -509,13 +513,13 @@ export const StaffManagementScreen: React.FC = () => {
                         ? `Leave blank to keep existing (${editingStaff.maskedVpa})`
                         : 'e.g. rahul@okaxis, priya@okhdfcbank'
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-mono text-stone-900 placeholder:font-sans placeholder:text-stone-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:font-sans placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] transition-all duration-150"
                   />
                 </div>
 
                 {/* Photo Upload with Client-Side Preview/Compression */}
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Photo (client-side square crop & compression)
                   </label>
                   <div className="flex items-center gap-3">
@@ -530,9 +534,9 @@ export const StaffManagementScreen: React.FC = () => {
                         type="file"
                         accept="image/*"
                         onChange={handlePhotoUpload}
-                        className="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-stone-100 file:text-stone-700 hover:file:bg-stone-200 cursor-pointer"
+                        className="block w-full text-xs text-stone-500 dark:text-stone-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-stone-100 dark:file:bg-stone-800 file:text-stone-700 dark:file:text-stone-200 hover:file:bg-stone-200 dark:hover:file:bg-stone-700 cursor-pointer"
                       />
-                      <p className="text-[10px] text-stone-400 mt-0.5">
+                      <p className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5">
                         Auto-resized and compressed to 256×256 square.
                       </p>
                     </div>
@@ -540,7 +544,7 @@ export const StaffManagementScreen: React.FC = () => {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-100">
+                <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
                   <MotionButton variant="ghost" size="sm" onClick={closeModals}>
                     Cancel
                   </MotionButton>
@@ -564,16 +568,16 @@ export const StaffManagementScreen: React.FC = () => {
       {deletingStaff &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm bg-white/95 backdrop-blur-md rounded-2xl border border-stone-200/80 shadow-2xl p-6 space-y-4">
-              <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200/60 text-rose-600 flex items-center justify-center shadow-2xs">
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-sm bg-white/95 dark:bg-stone-900 backdrop-blur-md rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xl p-6 space-y-4">
+              <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-900 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-2xs">
                 <HugeiconsIcon icon={Delete01Icon} className="w-5 h-5" strokeWidth={1.5} />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-stone-900 tracking-tight">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
                   remove {deletingStaff.displayName}?
                 </h3>
-                <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
                   This will soft delete the staff member from active tipping rosters. Historical tip
                   intents and analytics will remain preserved.
                 </p>

@@ -14,16 +14,20 @@ export const ErrorScreen: React.FC<ErrorScreenProps> = ({ title, message }) => {
   const displayMessage = message || t('common.error_table_unavailable_desc');
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#FAFAF9]">
-      <div className="w-16 h-16 rounded-2xl bg-stone-100 border border-stone-200/80 flex items-center justify-center mb-6 text-stone-600 shadow-2xs">
-        <HugeiconsIcon icon={Alert01Icon} className="w-8 h-8 text-stone-600" strokeWidth={1.5} />
+    <div className="flex-1 flex flex-col items-center justify-center px-5 sm:px-6 customer-page-shell max-w-[420px] mx-auto w-full text-center bg-[#FAFAF9]">
+      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-stone-100 border border-stone-200/80 flex items-center justify-center mb-4 sm:mb-6 text-stone-600 shadow-2xs">
+        <HugeiconsIcon
+          icon={Alert01Icon}
+          className="w-7 h-7 sm:w-8 sm:h-8 text-stone-600"
+          strokeWidth={1.5}
+        />
       </div>
 
-      <h1 className="font-serif text-2xl font-normal text-stone-900 mb-3 tracking-tight">
+      <h1 className="font-serif text-2xl font-normal text-stone-900 mb-2.5 tracking-tight">
         {displayTitle}
       </h1>
 
-      <p className="text-sm text-stone-500 font-sans max-w-xs leading-relaxed mb-8">
+      <p className="text-sm text-stone-500 font-sans max-w-xs leading-relaxed mb-6">
         {displayMessage}
       </p>
 

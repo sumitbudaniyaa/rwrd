@@ -98,16 +98,42 @@ describe('Admin Analytics Routes', () => {
 
     const res = await request(app)
       .get(
-        `/api/v1/admin/restaurants/${restaurantId}/analytics?startDate=2026-10-01&endDate=2026-10-15`,
+        `/api/v1/admin/restaurants/${restaurantId}/analytics?startDate=2026-10-01&endDate=2026-10-15&tz=UTC`,
       )
       .set('Authorization', `Bearer ${ownerToken}`);
 
     expect(res.status).toBe(200);
     expect(spy).toHaveBeenCalledTimes(1);
-    const [calledRestaurantId, calledStart, calledEnd] = spy.mock.calls[0]!;
+    const [calledRestaurantId, calledStart, calledEnd, calledTimeZone] = spy.mock.calls[0]!;
     expect(calledRestaurantId).toBe(restaurantId);
     expect(calledStart.toISOString()).toContain('2026-10-01T00:00:00');
     expect(calledEnd.toISOString()).toContain('2026-10-15T23:59:59');
+    expect(calledTimeZone).toBe('UTC');
+  });
+
+  it('GET /api/v1/admin/restaurants/:restaurantId/analytics uses 12:00 AM local timezone boundaries so post-midnight IST scans count under Today', async () => {
+    const spy = vi
+      .spyOn(analyticsRepository, 'getAnalytics')
+      .mockResolvedValueOnce(mockAnalyticsData);
+
+    const res = await request(app)
+      .get(
+        `/api/v1/admin/restaurants/${restaurantId}/analytics?startDate=2026-11-28&endDate=2026-11-28&tz=Asia/Kolkata`,
+      )
+      .set('Authorization', `Bearer ${ownerToken}`);
+
+    expect(res.status).toBe(200);
+    expect(spy).toHaveBeenCalledTimes(1);
+    const [calledRestaurantId, calledStart, calledEnd, calledTimeZone] = spy.mock.calls[0]!;
+    expect(calledRestaurantId).toBe(restaurantId);
+    expect(calledStart.toISOString()).toBe('2026-11-27T18:30:00.000Z');
+    expect(calledEnd.toISOString()).toBe('2026-11-28T18:29:59.999Z');
+    expect(calledTimeZone).toBe('Asia/Kolkata');
+
+    // A scan at 02:08 AM IST (2026-11-27T20:38:00.000Z) falls inside the IST Today window
+    const afterMidnightIstScan = new Date('2026-11-27T20:38:00.000Z');
+    expect(afterMidnightIstScan.getTime()).toBeGreaterThanOrEqual(calledStart.getTime());
+    expect(afterMidnightIstScan.getTime()).toBeLessThanOrEqual(calledEnd.getTime());
   });
 
   it('GET /api/v1/admin/restaurants/:restaurantId/analytics rejects invalid date strings with 422', async () => {

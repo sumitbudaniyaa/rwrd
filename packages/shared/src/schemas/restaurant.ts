@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { TIP_BOUNDS, DEFAULT_TIP_PRESETS } from '../constants/limits.js';
 
+export const AdminLayoutSchema = z.enum(['pill', 'sidebar']);
+export type AdminLayout = z.infer<typeof AdminLayoutSchema>;
+
 export const RestaurantPublicSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(255),
@@ -93,6 +96,7 @@ export const UpdateRestaurantSettingsSchema = z
     maxTipInr: z.number().int().positive().optional(),
     tippingEnabled: z.boolean().optional(),
     reviewsEnabled: z.boolean().optional(),
+    adminLayout: AdminLayoutSchema.optional(),
   })
   .refine(
     (data) => {

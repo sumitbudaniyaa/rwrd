@@ -128,7 +128,7 @@ const monthVariants = {
 };
 
 const iconClass =
-  'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:pointer-events-none disabled:opacity-30';
+  'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-stone-500 dark:text-stone-400 transition-colors hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:pointer-events-none disabled:opacity-30';
 
 /** State shared by built-in parts and custom date range controls. */
 export function useDateRangePicker() {
@@ -188,7 +188,7 @@ export function DateRangePickerCalendar({
       {...props}
       aria-label={props['aria-label'] ?? ctx.label}
       className={cn(
-        'w-80 max-w-full rounded-2xl border border-stone-200 bg-white p-3.5',
+        'w-80 max-w-full rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3.5 text-stone-900 dark:text-stone-100',
         className,
       )}
     >
@@ -225,24 +225,33 @@ export function DateRangePickerSummary({ className, ...props }: DateRangePickerS
     <div
       {...props}
       className={cn(
-        'mb-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/80 px-3 py-2',
+        'mb-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50/80 dark:bg-stone-800/60 px-3 py-2',
         className,
       )}
     >
       <div className="min-w-0">
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-stone-500">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400">
           Start date
         </p>
-        <p className="text-[13px] font-medium tabular-nums">
+        <p className="text-[13px] font-medium tabular-nums text-stone-900 dark:text-stone-100">
           {value ? shortFormat.format(parse(value.from)) : 'Select date'}
         </p>
       </div>
-      <ArrowRight size={14} className="text-stone-500/60" aria-hidden="true" />
+      <ArrowRight
+        size={14}
+        className="text-stone-500/60 dark:text-stone-400/60"
+        aria-hidden="true"
+      />
       <div className="min-w-0">
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-stone-500">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400">
           End date
         </p>
-        <p className={cn('text-[13px] font-medium tabular-nums', !value?.to && 'text-stone-500')}>
+        <p
+          className={cn(
+            'text-[13px] font-medium tabular-nums text-stone-900 dark:text-stone-100',
+            !value?.to && 'text-stone-500 dark:text-stone-400',
+          )}
+        >
           {value?.to ? shortFormat.format(parse(value.to)) : 'Select date'}
         </p>
       </div>
@@ -280,7 +289,7 @@ export function DateRangePickerHeader({ className, ...props }: DateRangePickerHe
           disabled={disabled}
           onClick={() => openChoices('months')}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:opacity-40',
+            'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold transition-colors hover:bg-stone-100 dark:hover:bg-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:cursor-not-allowed disabled:opacity-40',
             view === 'years' && 'hidden',
           )}
         >
@@ -288,7 +297,7 @@ export function DateRangePickerHeader({ className, ...props }: DateRangePickerHe
           <ChevronDown
             size={12}
             aria-hidden="true"
-            className={cn('text-stone-500', view === 'months' && 'rotate-180')}
+            className={cn('text-stone-500 dark:text-stone-400', view === 'months' && 'rotate-180')}
           />
         </button>
         <button
@@ -299,7 +308,7 @@ export function DateRangePickerHeader({ className, ...props }: DateRangePickerHe
           aria-controls={view === 'years' ? choicesId : undefined}
           disabled={disabled}
           onClick={() => openChoices('years')}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium tabular-nums text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:opacity-40"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium tabular-nums text-stone-500 dark:text-stone-400 transition-colors hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {view === 'years' ? `${yearPage}–${yearPageEnd}` : year}
           <ChevronDown
@@ -441,7 +450,7 @@ export function DateRangePickerGrid({
                           key={day}
                           scope="col"
                           abbr={day}
-                          className="h-6 pb-1.5 text-center text-[11px] font-medium text-stone-500"
+                          className="h-6 pb-1.5 text-center text-[11px] font-medium text-stone-500 dark:text-stone-400"
                         >
                           {new Intl.DateTimeFormat(locale, {
                             weekday: 'short',
@@ -505,7 +514,7 @@ export function DateRangePickerGrid({
                                 // Range scrubbing follows immediately: independent cell
                                 // fades leave stale highlights behind a moving pointer.
                                 className={cn(
-                                  'pointer-events-none absolute inset-y-0 rounded-[inherit] bg-[#FFE862]/45',
+                                  'pointer-events-none absolute inset-y-0 rounded-[inherit] bg-[#FFE862]/45 dark:bg-[#FFE862]/25',
                                   inRange ? 'opacity-100' : 'opacity-0',
                                 )}
                                 style={{
@@ -538,12 +547,14 @@ export function DateRangePickerGrid({
                                 }}
                                 onKeyDown={(event) => onKey(event, date)}
                                 className={cn(
-                                  'relative mx-auto flex h-8 w-full max-w-8 items-center justify-center rounded-full text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2 disabled:opacity-30',
+                                  'relative mx-auto flex h-8 w-full max-w-8 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-30',
                                   endpoint
                                     ? 'bg-[#FFE862] font-bold text-stone-950 shadow-xs border border-amber-300 z-10'
                                     : inRange
-                                      ? 'text-stone-900 font-semibold z-10'
-                                      : canHover && !unavailable(date) && 'hover:bg-stone-100',
+                                      ? 'text-stone-900 dark:text-amber-100 font-semibold z-10'
+                                      : canHover &&
+                                        !unavailable(date) &&
+                                        'hover:bg-stone-100 dark:hover:bg-stone-800',
                                   date === today &&
                                     !endpoint &&
                                     'font-semibold after:absolute after:bottom-1 after:size-0.75 after:rounded-full after:bg-current',
@@ -575,7 +586,7 @@ export function DateRangePickerSelection({
 }: DateRangePickerSelectionProps) {
   const { value, dayCount } = useDateRangePickerContext('DateRangePickerSelection');
   return (
-    <p {...props} className={cn('text-xs text-stone-500', className)}>
+    <p {...props} className={cn('text-xs text-stone-500 dark:text-stone-400', className)}>
       {children ??
         (dayCount
           ? `${dayCount} ${dayCount === 1 ? 'day' : 'days'} selected`
@@ -602,7 +613,7 @@ export function DateRangePickerClear({
       aria-label={props['aria-label'] ?? 'Clear date range'}
       disabled={disabled || ctx.disabled || !ctx.value}
       className={cn(
-        'rounded-md px-1.5 py-1 text-xs text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:opacity-30',
+        'cursor-pointer rounded-md px-1.5 py-1 text-xs text-stone-500 dark:text-stone-400 transition-colors hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:cursor-not-allowed disabled:opacity-30',
         className,
       )}
       onClick={(event) => {
@@ -622,7 +633,10 @@ export function DateRangePickerFooter({
   ...props
 }: DateRangePickerFooterProps) {
   return (
-    <div {...props} className={cn('mt-2.5 border-t border-stone-200 pt-2.5', className)}>
+    <div
+      {...props}
+      className={cn('mt-2.5 border-t border-stone-200 dark:border-stone-800 pt-2.5', className)}
+    >
       {children === undefined ? (
         <>
           <div className="flex items-center justify-between gap-2">
@@ -683,10 +697,10 @@ export function DateRangePickerPreset({
       aria-pressed={selected}
       disabled={disabled || !ctx.rangeAvailable(value)}
       className={cn(
-        'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:opacity-40',
+        'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:cursor-not-allowed disabled:opacity-40',
         selected
           ? 'bg-[#FFE862] text-stone-950 font-bold shadow-xs border border-amber-300'
-          : 'bg-stone-100/60 text-stone-500 hover:bg-stone-100 hover:text-stone-900',
+          : 'bg-stone-100/60 dark:bg-stone-800/70 text-stone-500 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white',
         className,
       )}
       onClick={(event) => {
@@ -742,7 +756,7 @@ export function DateRangePickerTrigger({
         disabled={disabled || ctx.disabled}
         aria-label={props['aria-label'] ?? `${ctx.label}: ${summary}`}
         className={cn(
-          'inline-flex h-9 w-fit max-w-full items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-[13px] font-medium text-stone-900 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:opacity-40',
+          'inline-flex h-9 w-fit max-w-full cursor-pointer items-center gap-2 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-3 text-[13px] font-medium text-stone-900 dark:text-stone-100 transition-colors hover:bg-stone-50 dark:hover:bg-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 disabled:cursor-not-allowed disabled:opacity-40',
           className,
         )}
       >
@@ -759,7 +773,7 @@ export function DateRangePickerTrigger({
             <motion.span
               layout={ctx.reduce ? false : 'position'}
               transition={{ layout: SPRING_LAYOUT }}
-              className="shrink-0 text-stone-500"
+              className="shrink-0 text-stone-500 dark:text-stone-400"
               aria-hidden="true"
             >
               <CalendarDays size={15} />
@@ -774,7 +788,7 @@ export function DateRangePickerTrigger({
             <motion.span
               layout={ctx.reduce ? false : 'position'}
               transition={{ layout: SPRING_LAYOUT }}
-              className="shrink-0 text-stone-500"
+              className="shrink-0 text-stone-500 dark:text-stone-400"
               aria-hidden="true"
             >
               <ChevronDown size={13} className={cn(ctx.open && 'rotate-180')} />
@@ -954,10 +968,10 @@ function CalendarChoices({
           {...(reduce ? {} : { whileTap: { scale: 0.96 } })}
           transition={SPRING_PRESS}
           className={cn(
-            'flex h-13 items-center justify-center rounded-xl px-1 text-[13px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2 disabled:opacity-25',
+            'flex h-13 cursor-pointer items-center justify-center rounded-xl px-1 text-[13px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-25',
             choice.id === selected
               ? 'bg-[#FFE862] font-bold text-stone-950 shadow-xs border border-amber-300'
-              : 'bg-stone-50 hover:bg-stone-100',
+              : 'bg-stone-50 dark:bg-stone-800/70 text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700',
           )}
         >
           {choice.label}

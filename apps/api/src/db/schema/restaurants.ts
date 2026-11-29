@@ -26,6 +26,7 @@ export const restaurants = pgTable(
     maxTipInr: integer('max_tip_inr').default(10000).notNull(),
     tippingEnabled: boolean('tipping_enabled').default(true).notNull(),
     reviewsEnabled: boolean('reviews_enabled').default(true).notNull(),
+    adminLayout: varchar('admin_layout', { length: 20 }).default('pill').notNull(),
     isActive: boolean('is_active').default(true).notNull(),
     isSuspended: boolean('is_suspended').default(false).notNull(),
     suspensionReason: text('suspension_reason'),

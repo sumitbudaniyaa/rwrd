@@ -1,6 +1,13 @@
 import { gte, eq, sql, and } from 'drizzle-orm';
 import { db, type Database } from '../db/index.js';
 import { withSystemContext } from '../db/rls.js';
+import { env } from '../config/env.js';
+import {
+  formatDateInTimeZone,
+  getDayStartUtc,
+  isValidTimeZone,
+  shiftYmd,
+} from '../utils/timezone.js';
 import {
   restaurants,
   subscriptions,
@@ -56,12 +63,19 @@ export class PlatformMetricsRepository {
   /**
    * Aggregates platform-wide telemetry, billing estimates, and 30-day activity trends via SQL.
    */
-  async getGlobalMetrics(): Promise<PlatformMetricsResponse> {
+  async getGlobalMetrics(timeZone: string = env.APP_TIMEZONE): Promise<PlatformMetricsResponse> {
+    const safeTz = isValidTimeZone(timeZone) ? timeZone : env.APP_TIMEZONE;
+    const tzLiteral = sql.raw(`'${safeTz}'`);
     const now = new Date();
-    const startOfToday = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-    );
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const todayStr = formatDateInTimeZone(now, safeTz);
+    const startOfToday = getDayStartUtc(todayStr, safeTz);
+    const windowStartStr = shiftYmd(todayStr, -29);
+    const windowStartUtc = getDayStartUtc(windowStartStr, safeTz);
+    const rolling30dAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    // Serialize boundary timestamps explicitly as ISO strings for raw Drizzle sql`` filters so
+    // postgres.js never receives unserialized JS Date instances during parameter binding.
+    const startOfTodayIso = startOfToday.toISOString();
+    const rolling30dAgoIso = rolling30dAgo.toISOString();
 
     const [
       restaurantStatsRows,
@@ -80,7 +94,7 @@ export class PlatformMetricsRepository {
             suspendedRestaurants: sql<number>`count(*) filter (where ${restaurants.isSuspended} = true)::int`,
             churnedRestaurants: sql<number>`count(*) filter (where ${subscriptions.status} = 'cancelled')::int`,
             activeRestaurants: sql<number>`count(*) filter (where ${restaurants.isSuspended} = false and ${restaurants.isActive} = true and coalesce(${subscriptions.status}, 'unpaid') not in ('unpaid', 'cancelled'))::int`,
-            newRestaurants30d: sql<number>`count(*) filter (where ${restaurants.createdAt} >= ${thirtyDaysAgo})::int`,
+            newRestaurants30d: sql<number>`count(*) filter (where ${restaurants.createdAt} >= ${rolling30dAgoIso}::timestamptz)::int`,
             estimatedMrrInr: sql<number>`coalesce(sum(${billingPlans.monthlyFeeInr}) filter (where ${restaurants.isSuspended} = false and ${restaurants.isActive} = true and coalesce(${subscriptions.status}, 'unpaid') not in ('unpaid', 'cancelled')), 0)::int`,
           })
           .from(restaurants)
@@ -90,54 +104,56 @@ export class PlatformMetricsRepository {
         executor
           .select({
             scansAllTime: sql<number>`count(*)::int`,
-            scansToday: sql<number>`count(*) filter (where ${pageEvents.createdAt} >= ${startOfToday})::int`,
+            scansToday: sql<number>`count(*) filter (where ${pageEvents.createdAt} >= ${startOfTodayIso}::timestamptz)::int`,
           })
           .from(pageEvents)
           .where(eq(pageEvents.eventType, 'qr_scan')),
 
         executor
           .select({
-            date: sql<string>`to_char(${pageEvents.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`,
+            date: sql<string>`to_char(${pageEvents.createdAt} at time zone ${tzLiteral}, 'YYYY-MM-DD')`,
             scans: sql<number>`count(*)::int`,
           })
           .from(pageEvents)
-          .where(and(eq(pageEvents.eventType, 'qr_scan'), gte(pageEvents.createdAt, thirtyDaysAgo)))
-          .groupBy(sql`to_char(${pageEvents.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`),
+          .where(
+            and(eq(pageEvents.eventType, 'qr_scan'), gte(pageEvents.createdAt, windowStartUtc)),
+          )
+          .groupBy(sql`to_char(${pageEvents.createdAt} at time zone ${tzLiteral}, 'YYYY-MM-DD')`),
 
         executor
           .select({
             tipsAllTimeCount: sql<number>`count(*)::int`,
             tipsAllTimeVolumeInr: sql<number>`coalesce(sum(${tipIntents.amountInr}), 0)::int`,
-            tipsTodayCount: sql<number>`count(*) filter (where ${tipIntents.createdAt} >= ${startOfToday})::int`,
-            tipsTodayVolumeInr: sql<number>`coalesce(sum(${tipIntents.amountInr}) filter (where ${tipIntents.createdAt} >= ${startOfToday}), 0)::int`,
+            tipsTodayCount: sql<number>`count(*) filter (where ${tipIntents.createdAt} >= ${startOfTodayIso}::timestamptz)::int`,
+            tipsTodayVolumeInr: sql<number>`coalesce(sum(${tipIntents.amountInr}) filter (where ${tipIntents.createdAt} >= ${startOfTodayIso}::timestamptz), 0)::int`,
           })
           .from(tipIntents),
 
         executor
           .select({
-            date: sql<string>`to_char(${tipIntents.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`,
+            date: sql<string>`to_char(${tipIntents.createdAt} at time zone ${tzLiteral}, 'YYYY-MM-DD')`,
             count: sql<number>`count(*)::int`,
             volume: sql<number>`coalesce(sum(${tipIntents.amountInr}), 0)::int`,
           })
           .from(tipIntents)
-          .where(gte(tipIntents.createdAt, thirtyDaysAgo))
-          .groupBy(sql`to_char(${tipIntents.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`),
+          .where(gte(tipIntents.createdAt, windowStartUtc))
+          .groupBy(sql`to_char(${tipIntents.createdAt} at time zone ${tzLiteral}, 'YYYY-MM-DD')`),
 
         executor
           .select({
             reviewTapsAllTime: sql<number>`count(*)::int`,
-            reviewTapsToday: sql<number>`count(*) filter (where ${reviewTaps.createdAt} >= ${startOfToday})::int`,
+            reviewTapsToday: sql<number>`count(*) filter (where ${reviewTaps.createdAt} >= ${startOfTodayIso}::timestamptz)::int`,
           })
           .from(reviewTaps),
 
         executor
           .select({
-            date: sql<string>`to_char(${reviewTaps.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`,
+            date: sql<string>`to_char(${reviewTaps.createdAt} at time zone ${tzLiteral}, 'YYYY-MM-DD')`,
             count: sql<number>`count(*)::int`,
           })
           .from(reviewTaps)
-          .where(gte(reviewTaps.createdAt, thirtyDaysAgo))
-          .groupBy(sql`to_char(${reviewTaps.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`),
+          .where(gte(reviewTaps.createdAt, windowStartUtc))
+          .groupBy(sql`to_char(${reviewTaps.createdAt} at time zone ${tzLiteral}, 'YYYY-MM-DD')`),
 
         executor
           .select({
@@ -166,8 +182,7 @@ export class PlatformMetricsRepository {
 
     const timeline30d: DailyPlatformMetric[] = [];
     for (let i = 29; i >= 0; i--) {
-      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const dateStr = d.toISOString().slice(0, 10);
+      const dateStr = shiftYmd(todayStr, -i);
       const tipsData = tipsDailyMap.get(dateStr) || { count: 0, volume: 0 };
 
       timeline30d.push({

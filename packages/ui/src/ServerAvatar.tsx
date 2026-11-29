@@ -109,7 +109,7 @@ export const ServerAvatar: React.FC<ServerAvatarProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden flex items-center justify-center flex-shrink-0 bg-stone-100 border border-stone-200/60 shadow-2xs select-none',
+        'relative overflow-hidden flex items-center justify-center flex-shrink-0 bg-stone-100 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700/80 shadow-2xs select-none',
         sizeClasses[size],
         containerShape,
         className,

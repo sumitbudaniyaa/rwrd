@@ -37,7 +37,7 @@
     "opening": "Opening your UPI app...",
     "sending": "Sending ₹{{amount}} to {{name}}",
     "fallback_title": "UPI App Didn't Open?",
-    "fallback_desc": "You can reopen your UPI app or copy the recipient's UPI ID to pay manually from Google Pay, PhonePe, Paytm, or BHIM.",
+    "save_qr": "Save QR to Pay",
     "recipient_id": "Recipient UPI ID",
     "copy_id": "Copy ID",
     "copied": "✓ Copied",

@@ -211,15 +211,15 @@ export const MotionButton = React.forwardRef<HTMLButtonElement, MotionButtonProp
 
     const variantClasses = {
       primary:
-        'bg-stone-900 text-white hover:bg-stone-800 focus-visible:ring-stone-900 border border-transparent shadow-sm',
+        'bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-stone-100 focus-visible:ring-stone-900 dark:focus-visible:ring-stone-100 border border-transparent shadow-sm',
       secondary:
-        'bg-stone-100 text-stone-800 hover:bg-stone-200 focus-visible:ring-stone-400 border border-transparent',
+        'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-100 hover:bg-stone-200 dark:hover:bg-stone-700 focus-visible:ring-stone-400 border border-transparent',
       outline:
-        'bg-white text-stone-800 border border-stone-200 hover:bg-stone-50 hover:border-stone-300 focus-visible:ring-stone-400 shadow-sm',
+        'bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 hover:border-stone-300 dark:hover:border-stone-600 focus-visible:ring-stone-400 shadow-sm',
       ghost:
-        'bg-transparent text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:ring-stone-400',
+        'bg-transparent text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100 focus-visible:ring-stone-400',
       danger:
-        'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 focus-visible:ring-rose-500',
+        'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 hover:bg-rose-100 dark:hover:bg-rose-900/60 focus-visible:ring-rose-500',
     }[variant];
 
     return (
@@ -257,8 +257,9 @@ export const MotionCard: React.FC<MotionCardProps> = ({
   return (
     <div
       className={cn(
-        'bg-white border border-stone-200 rounded-2xl p-6 transition-all duration-150',
-        hoverable && 'hover:border-stone-300 hover:shadow-sm active:scale-[0.995]',
+        'bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 transition-all duration-150',
+        hoverable &&
+          'hover:border-stone-300 dark:hover:border-stone-700 hover:shadow-sm active:scale-[0.995]',
         className,
       )}
       {...props}
@@ -282,11 +283,16 @@ export const Badge: React.FC<BadgeProps> = ({
   ...props
 }) => {
   const variantClasses = {
-    neutral: 'bg-stone-100 text-stone-700 border-stone-200',
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    warning: 'bg-amber-50 text-amber-700 border-amber-200',
-    danger: 'bg-rose-50 text-rose-700 border-rose-200',
-    accent: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    neutral:
+      'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700',
+    success:
+      'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80',
+    warning:
+      'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/80',
+    danger:
+      'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80',
+    accent:
+      'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/80',
   }[variant];
 
   return (

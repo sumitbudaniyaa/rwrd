@@ -75,9 +75,9 @@ export const StaffScreen: React.FC = () => {
   };
 
   return (
-    <main className="flex-1 flex flex-col p-6 max-w-[420px] mx-auto w-full">
+    <main className="flex-1 flex flex-col px-5 sm:px-6 customer-page-shell max-w-[420px] mx-auto w-full">
       {/* Top Bar with Back Button */}
-      <div className="flex items-center justify-between pb-4">
+      <div className="flex items-center justify-between pb-2 shrink-0">
         <button
           type="button"
           onClick={handleBack}
@@ -92,22 +92,28 @@ export const StaffScreen: React.FC = () => {
           <span>{t('common.back')}</span>
         </button>
 
-        <div className="flex items-center">
+        <div className="flex items-center shrink-0">
           <span className="sr-only">rwrd</span>
-          <img src={rwrdLogo} alt="rwrd" className="h-6 sm:h-7 w-auto object-contain select-none" />
+          <img
+            src={rwrdLogo}
+            alt="rwrd"
+            className="h-6 sm:h-7 w-auto object-contain select-none shrink-0"
+            loading="eager"
+            decoding="sync"
+          />
         </div>
       </div>
 
       {/* Title & Prompt */}
-      <header className="pt-2 pb-5">
-        <h1 className="font-serif text-3xl font-normal text-stone-900 tracking-tight leading-tight">
+      <header className="pt-0.5 pb-3 shrink-0">
+        <h1 className="font-serif text-2xl sm:text-3xl font-normal text-stone-900 tracking-tight leading-tight">
           {t('staff.title')}
         </h1>
-        <p className="mt-1 text-xs text-stone-500 font-sans">{t('staff.subtitle')}</p>
+        <p className="mt-0.5 text-xs text-stone-500 font-sans">{t('staff.subtitle')}</p>
       </header>
 
       {/* Search Input */}
-      <div className="relative mb-6">
+      <div className="relative mb-3.5 sm:mb-4 shrink-0">
         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
           <HugeiconsIcon icon={Search01Icon} className="w-4 h-4 text-stone-400" strokeWidth={1.5} />
         </div>
@@ -137,10 +143,7 @@ export const StaffScreen: React.FC = () => {
 
       {/* Staff Roster: 2-Column Grid */}
       {filteredStaff.length > 0 ? (
-        <section
-          aria-label="Staff directory"
-          className="grid grid-cols-2 gap-3.5 pb-8 overflow-y-auto"
-        >
+        <section aria-label="Staff directory" className="grid grid-cols-2 gap-3 pb-2">
           {filteredStaff.map((staff) => (
             <button
               key={staff.id}

@@ -65,15 +65,18 @@ export const AuditLogScreen: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                 audit trail & history
               </h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-stone-100 text-stone-600 border border-stone-200/70 shadow-2xs">
-                <HugeiconsIcon icon={Shield01Icon} className="w-3 h-3 text-stone-500" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/70 dark:border-stone-700 shadow-2xs">
+                <HugeiconsIcon
+                  icon={Shield01Icon}
+                  className="w-3 h-3 text-stone-500 dark:text-stone-400"
+                />
                 Immutable
               </span>
             </div>
-            <p className="mt-1.5 text-xs sm:text-sm text-stone-500 font-sans tracking-tight">
+            <p className="mt-1.5 text-xs sm:text-sm text-stone-500 dark:text-stone-400 font-sans tracking-tight">
               Tamper-evident record of configuration changes, QR rotations, and waitstaff actions.
             </p>
           </div>
@@ -86,7 +89,10 @@ export const AuditLogScreen: React.FC = () => {
               className="px-3.5 py-2 flex items-center gap-2"
               aria-label="Refresh audit logs"
             >
-              <HugeiconsIcon icon={RefreshIcon} className="w-4 h-4 text-stone-600" />
+              <HugeiconsIcon
+                icon={RefreshIcon}
+                className="w-4 h-4 text-stone-600 dark:text-stone-300"
+              />
               <span>Refresh</span>
             </MotionButton>
           </div>
@@ -95,9 +101,9 @@ export const AuditLogScreen: React.FC = () => {
 
       {/* Filter Tabs */}
       <SlideUp delay={50}>
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-white/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800 shadow-2xs">
           <motion.div layoutRoot className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-stone-400 uppercase tracking-wider mr-2 flex items-center gap-1 select-none">
+            <span className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mr-2 flex items-center gap-1 select-none">
               <HugeiconsIcon icon={FilterIcon} className="w-3.5 h-3.5" />
               Filter By:
             </span>
@@ -121,14 +127,14 @@ export const AuditLogScreen: React.FC = () => {
                   }}
                   className={`relative px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer select-none outline-none focus:outline-none ${
                     isSelected
-                      ? 'text-stone-50'
-                      : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100/70'
+                      ? 'text-stone-50 dark:text-stone-950'
+                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100/70 dark:hover:bg-stone-800/70'
                   }`}
                 >
                   {isSelected && (
                     <motion.span
                       layoutId="audit-entity-filter-active-pill"
-                      className="absolute inset-0 bg-stone-900 rounded-xl shadow-2xs -z-0"
+                      className="absolute inset-0 bg-stone-900 dark:bg-[#FFE862] rounded-xl shadow-2xs -z-0"
                       transition={{
                         type: 'spring',
                         stiffness: 245,
@@ -143,22 +149,24 @@ export const AuditLogScreen: React.FC = () => {
             })}
           </motion.div>
 
-          <div className="text-xs text-stone-500">Showing page {page + 1}</div>
+          <div className="text-xs text-stone-500 dark:text-stone-400">Showing page {page + 1}</div>
         </div>
       </SlideUp>
 
       {/* Loading State */}
       {isLoading && (
-        <div className="p-16 text-center text-stone-400 text-sm flex flex-col items-center justify-center">
-          <div className="w-6 h-6 border-2 border-stone-900 border-t-transparent rounded-full animate-spin mb-2" />
+        <div className="p-16 text-center text-stone-400 dark:text-stone-500 text-sm flex flex-col items-center justify-center">
+          <div className="w-6 h-6 border-2 border-stone-900 dark:border-stone-200 border-t-transparent rounded-full animate-spin mb-2" />
           <span>Loading audit logs...</span>
         </div>
       )}
 
       {/* Error State */}
       {isError && (
-        <div className="p-8 text-center bg-white/90 backdrop-blur-xs border border-rose-200/80 rounded-2xl shadow-2xs">
-          <p className="text-sm font-medium text-rose-700">Failed to load audit logs.</p>
+        <div className="p-8 text-center bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs border border-rose-200/80 dark:border-rose-900 rounded-2xl shadow-2xs">
+          <p className="text-sm font-medium text-rose-700 dark:text-rose-400">
+            Failed to load audit logs.
+          </p>
           <MotionButton variant="outline" size="sm" onClick={() => refetch()} className="mt-4">
             Retry
           </MotionButton>
@@ -168,15 +176,15 @@ export const AuditLogScreen: React.FC = () => {
       {/* Audit Logs Table */}
       {auditData && (
         <SlideUp delay={100}>
-          <div className="rounded-2xl border border-stone-200/70 bg-white/90 backdrop-blur-xs shadow-2xs overflow-hidden">
+          <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs overflow-hidden">
             {auditData.logs.length === 0 ? (
-              <div className="p-16 text-center text-xs text-stone-400">
+              <div className="p-16 text-center text-xs text-stone-400 dark:text-stone-500">
                 No audit events recorded for the selected filter.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-stone-50/60 text-stone-500 border-b border-stone-100 font-semibold uppercase tracking-wider text-[10px]">
+                  <thead className="bg-stone-50/60 dark:bg-stone-800/80 text-stone-500 dark:text-stone-400 border-b border-stone-100 dark:border-stone-800 font-semibold uppercase tracking-wider text-[10px]">
                     <tr>
                       <th className="py-3.5 px-6 font-semibold">Timestamp</th>
                       <th className="py-3.5 px-6 font-semibold">Action</th>
@@ -184,12 +192,15 @@ export const AuditLogScreen: React.FC = () => {
                       <th className="py-3.5 px-6 font-semibold">Entity</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100">
+                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
                     {auditData.logs.map((log) => {
                       const ActorIcon = getActorIcon(log.actorType);
                       return (
-                        <tr key={log.id} className="hover:bg-stone-50/60 transition-colors">
-                          <td className="py-3.5 px-6 text-stone-600 font-mono whitespace-nowrap">
+                        <tr
+                          key={log.id}
+                          className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors"
+                        >
+                          <td className="py-3.5 px-6 text-stone-600 dark:text-stone-400 font-mono whitespace-nowrap">
                             {new Date(log.createdAt).toLocaleString('en-IN', {
                               dateStyle: 'short',
                               timeStyle: 'medium',
@@ -200,15 +211,15 @@ export const AuditLogScreen: React.FC = () => {
                           </td>
                           <td className="py-3.5 px-6">
                             <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-lg bg-stone-100 border border-stone-200/60 flex items-center justify-center text-stone-600 shrink-0 shadow-2xs">
+                              <div className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shrink-0 shadow-2xs">
                                 <HugeiconsIcon icon={ActorIcon} className="w-3.5 h-3.5" />
                               </div>
                               <div>
-                                <span className="font-medium text-stone-900 block text-xs tracking-tight">
+                                <span className="font-medium text-stone-900 dark:text-stone-100 block text-xs tracking-tight">
                                   {log.actorName}
                                 </span>
                                 {log.actorEmail && (
-                                  <span className="text-[11px] text-stone-400 font-mono">
+                                  <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                                     {log.actorEmail}
                                   </span>
                                 )}
@@ -216,10 +227,10 @@ export const AuditLogScreen: React.FC = () => {
                             </div>
                           </td>
                           <td className="py-3.5 px-6">
-                            <span className="capitalize font-medium text-stone-800">
+                            <span className="capitalize font-medium text-stone-800 dark:text-stone-200">
                               {log.entityType}
                             </span>
-                            <span className="text-[11px] text-stone-400 block font-mono">
+                            <span className="text-[11px] text-stone-400 dark:text-stone-500 block font-mono">
                               {log.entityId.slice(0, 8)}...
                             </span>
                           </td>
@@ -232,7 +243,7 @@ export const AuditLogScreen: React.FC = () => {
             )}
 
             {/* Pagination Controls */}
-            <div className="p-4 border-t border-stone-100 bg-stone-50/50 flex items-center justify-between text-xs text-stone-500">
+            <div className="p-4 border-t border-stone-100 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/60 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
               <div>
                 Showing {auditData.logs.length} of {auditData.pagination.count} events on page
               </div>

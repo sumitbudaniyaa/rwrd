@@ -275,24 +275,28 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-stone-200 shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-md bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-stone-100">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-stone-100 dark:border-stone-800">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
               <HugeiconsIcon icon={QrCodeIcon} className="w-4 h-4" strokeWidth={1.5} />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-stone-900">scan waiter's UPI QR</h3>
-              <p className="text-[10px] text-stone-500">Auto-capture VPA directly without typos</p>
+              <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                scan waiter's UPI QR
+              </h3>
+              <p className="text-[10px] text-stone-500 dark:text-stone-400">
+                Auto-capture VPA directly without typos
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close scanner"
-            className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+            className="cursor-pointer p-1 rounded-lg text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
           >
             <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
           </button>
@@ -300,10 +304,10 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
 
         {/* Tab Controls */}
         {!decodedResult && (
-          <div className="border-b border-stone-100 bg-stone-50/50 px-4 py-2">
+          <div className="border-b border-stone-100 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/50 px-4 py-2">
             <motion.div
               layoutRoot
-              className="flex items-center gap-1.5 p-1 bg-stone-100/80 rounded-xl border border-stone-200/60 shadow-2xs"
+              className="flex items-center gap-1.5 p-1 bg-stone-100/80 dark:bg-stone-800/80 rounded-xl border border-stone-200/60 dark:border-stone-700 shadow-2xs"
             >
               {(
                 [
@@ -323,14 +327,14 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
                     }}
                     className={`relative flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer select-none outline-none focus:outline-none ${
                       isSelected
-                        ? 'text-stone-900 font-semibold'
-                        : 'text-stone-500 hover:text-stone-800'
+                        ? 'text-stone-900 dark:text-stone-100 font-semibold'
+                        : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                     }`}
                   >
                     {isSelected && (
                       <motion.span
                         layoutId="scanner-mode-active-pill"
-                        className="absolute inset-0 bg-white rounded-lg shadow-xs -z-0"
+                        className="absolute inset-0 bg-white dark:bg-stone-900 rounded-lg shadow-xs -z-0"
                         transition={{
                           type: 'spring',
                           stiffness: 245,
@@ -355,13 +359,13 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
         {/* Modal Body */}
         <div className="p-5 space-y-4">
           {/* Typo Safeguard Warning Banner */}
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 flex items-start gap-2.5">
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/70 flex items-start gap-2.5">
             <HugeiconsIcon
               icon={Alert01Icon}
-              className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"
+              className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5"
               strokeWidth={1.5}
             />
-            <p className="text-[11px] text-amber-800 leading-relaxed font-medium">
+            <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
               Double-check the VPA. A wrong VPA sends diner tips directly to the wrong person. rwrd
               does not hold or mediate funds.
             </p>
@@ -370,11 +374,11 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
           {/* Success Decoded View */}
           {decodedResult ? (
             <div className="space-y-4 animate-scale-in">
-              <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
-                <div className="flex items-center gap-2 text-emerald-800">
+              <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900/70 space-y-2">
+                <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
                   <HugeiconsIcon
                     icon={CheckmarkCircle02Icon}
-                    className="w-5 h-5 text-emerald-600"
+                    className="w-5 h-5 text-emerald-600 dark:text-emerald-400"
                     strokeWidth={1.5}
                   />
                   <span className="text-xs font-semibold uppercase tracking-wider">
@@ -382,15 +386,19 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
                   </span>
                 </div>
 
-                <div className="bg-white p-3 rounded-lg border border-emerald-100 space-y-1">
-                  <div className="text-[10px] text-stone-400 font-medium">Captured VPA</div>
-                  <div className="font-mono text-sm font-semibold text-stone-900 break-all select-all">
+                <div className="bg-white dark:bg-stone-900 p-3 rounded-lg border border-emerald-100 dark:border-emerald-900/60 space-y-1">
+                  <div className="text-[10px] text-stone-400 dark:text-stone-500 font-medium">
+                    Captured VPA
+                  </div>
+                  <div className="font-mono text-sm font-semibold text-stone-900 dark:text-stone-100 break-all select-all">
                     {decodedResult.vpa}
                   </div>
                   {decodedResult.payeeName && (
-                    <div className="text-[11px] text-stone-600 pt-1 border-t border-stone-100 flex items-center justify-between">
+                    <div className="text-[11px] text-stone-600 dark:text-stone-400 pt-1 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
                       <span>Payee Name:</span>
-                      <strong className="text-stone-800">{decodedResult.payeeName}</strong>
+                      <strong className="text-stone-800 dark:text-stone-200">
+                        {decodedResult.payeeName}
+                      </strong>
                     </div>
                   )}
                 </div>
@@ -404,7 +412,7 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
                   variant="primary"
                   size="sm"
                   onClick={handleApplyVpa}
-                  className="bg-indigo-600 hover:bg-indigo-700"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white"
                 >
                   Use This VPA
                 </MotionButton>
@@ -415,7 +423,7 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
               {/* Camera Scanner View */}
               {mode === 'camera' && (
                 <div className="space-y-3">
-                  <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-stone-900 flex items-center justify-center border border-stone-200">
+                  <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-stone-900 flex items-center justify-center border border-stone-200 dark:border-stone-800">
                     <video
                       ref={videoRef}
                       playsInline
@@ -445,7 +453,7 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
                   </div>
 
                   {cameraError && (
-                    <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                    <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
                       {cameraError}
                     </div>
                   )}
@@ -455,7 +463,7 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
               {/* Upload Image Scanner View */}
               {mode === 'upload' && (
                 <div className="space-y-3">
-                  <label className="block border-2 border-dashed border-stone-300 hover:border-indigo-400 rounded-xl p-8 text-center cursor-pointer transition-colors bg-stone-50/50 hover:bg-indigo-50/20">
+                  <label className="block border-2 border-dashed border-stone-300 dark:border-stone-700 hover:border-indigo-400 dark:hover:border-indigo-400 rounded-xl p-8 text-center cursor-pointer transition-colors bg-stone-50/50 dark:bg-stone-800/40 hover:bg-indigo-50/20 dark:hover:bg-indigo-950/20">
                     <input
                       type="file"
                       accept="image/*"
@@ -465,19 +473,19 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
                         if (file) handleImageFile(file);
                       }}
                     />
-                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 mx-auto mb-2 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 mx-auto mb-2 flex items-center justify-center">
                       <HugeiconsIcon icon={Upload01Icon} className="w-5 h-5" strokeWidth={1.5} />
                     </div>
-                    <p className="text-xs font-medium text-stone-800">
+                    <p className="text-xs font-medium text-stone-800 dark:text-stone-200">
                       Upload QR screenshot or photo
                     </p>
-                    <p className="text-[10px] text-stone-500 mt-1">
+                    <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-1">
                       PNG, JPG, or WebP exported from GPay, Paytm, or PhonePe
                     </p>
                   </label>
 
                   {isProcessing && (
-                    <div className="py-2 text-center text-xs text-indigo-600 font-medium animate-pulse">
+                    <div className="py-2 text-center text-xs text-indigo-600 dark:text-indigo-400 font-medium animate-pulse">
                       Analyzing QR code image...
                     </div>
                   )}
@@ -486,7 +494,7 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
 
               {/* Scan Error Message */}
               {scanError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 leading-relaxed">
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 leading-relaxed">
                   {scanError}
                 </div>
               )}

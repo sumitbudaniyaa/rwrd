@@ -16,30 +16,54 @@ export interface BuildUpiDeepLinkOptions {
 }
 
 /**
- * Builds standard UPI deep link for mobile payment apps.
+ * Normalizes payee names and transaction notes for strict NPCI/PSP UPI URI parsing.
+ * Removes characters known to cause intent rejection in BHIM and strict bank PSP apps.
+ */
+function sanitizeUpiText(value: string, maxLength: number): string {
+  return value
+    .replace(/[^A-Za-z0-9 .,-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength)
+    .trim();
+}
+
+/**
+ * Builds an NPCI-compliant UPI deep link for Android, iOS, and UPI QR codes.
  * Format: upi://pay?pa=<VPA>&pn=<name>&am=<amount>&cu=INR&tn=<note>
+ * Uses strict RFC 3986 percent-encoding (%20 spaces) and preserves literal '@' in VPA
+ * so strict parsers like BHIM and OS native app choosers parse parameters reliably.
  */
 export function buildUpiDeepLink(options: BuildUpiDeepLinkOptions): string {
   const { vpa, payeeName, amountInr, transactionNote } = options;
 
   // Validate VPA format before constructing URI
-  VpaSchema.parse(vpa);
+  const normalizedVpa = VpaSchema.parse(vpa);
 
-  if (amountInr <= 0) {
+  if (!Number.isFinite(amountInr) || amountInr <= 0) {
     throw new Error('Tip amount must be greater than zero.');
   }
 
-  const queryParams = new URLSearchParams();
-  queryParams.set('pa', vpa.trim());
-  queryParams.set('pn', payeeName.trim());
-  queryParams.set('am', amountInr.toString());
-  queryParams.set('cu', CURRENCY);
+  const safePayeeName = sanitizeUpiText(payeeName, 64) || 'Waitstaff';
+  const safeAmount = Number.isInteger(amountInr) ? String(amountInr) : amountInr.toFixed(2);
+  // Preserves '@' verbatim inside validated VPA while encoding unexpected characters cleanly
+  const encodedPa = encodeURIComponent(normalizedVpa).replace(/%40/g, '@');
+
+  const queryParts = [
+    `pa=${encodedPa}`,
+    `pn=${encodeURIComponent(safePayeeName)}`,
+    `am=${safeAmount}`,
+    `cu=${CURRENCY}`,
+  ];
 
   if (transactionNote && transactionNote.trim().length > 0) {
-    queryParams.set('tn', transactionNote.trim().slice(0, 80));
+    const safeNote = sanitizeUpiText(transactionNote, 50);
+    if (safeNote.length > 0) {
+      queryParts.push(`tn=${encodeURIComponent(safeNote)}`);
+    }
   }
 
-  return `upi://pay?${queryParams.toString()}`;
+  return `upi://pay?${queryParts.join('&')}`;
 }
 
 /**

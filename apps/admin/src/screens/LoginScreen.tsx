@@ -17,6 +17,7 @@ import {
 import { Input } from '../components/motion/input.js';
 import { StatefulButton, type ButtonState } from '../components/motion/button.js';
 import { SharedLayoutBg } from '../components/motion/shared-layout-bg.js';
+import { ThemeToggle } from '../components/motion/theme-toggle.js';
 import { useAuth } from '../context/AuthContext.js';
 import { ApiError } from '../services/api.js';
 import bgImage from '../assets/bg.png';
@@ -200,31 +201,32 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex bg-white text-stone-900 overflow-hidden font-sans antialiased selection:bg-stone-900 selection:text-white">
+    <div className="min-h-screen w-full flex bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 overflow-hidden font-sans antialiased selection:bg-stone-900 selection:text-white dark:selection:bg-[#FFE862] dark:selection:text-stone-950 transition-colors duration-200">
       {/* LEFT HALF: Clean, Minimal, Editorial Form / Multi-step Onboarding */}
-      <div className="w-full lg:w-1/2 h-screen max-h-screen flex flex-col justify-between p-6 sm:p-8 lg:p-8 z-10 bg-white overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="w-full lg:w-1/2 h-screen max-h-screen flex flex-col justify-between p-6 sm:p-8 lg:p-8 z-10 bg-white dark:bg-stone-950 overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-colors duration-200">
         {/* Top-Left Logo & Top-Right Toggle */}
         <div className="flex items-center justify-between w-full shrink-0">
           {/* Top-Left: rwrd brand logo */}
-          <Link to="/" className="flex items-center gap-2 outline-none group">
+          <Link to="/" className="cursor-pointer flex items-center gap-2 outline-none group">
             <span className="sr-only">rwrd</span>
             <img
               src={logoImage}
               alt="rwrd"
               className="h-8 sm:h-9 w-auto object-contain select-none transition-transform group-hover:scale-[1.02]"
             />
-            <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold tracking-wider text-stone-500 bg-stone-100 uppercase border border-stone-200/60">
+            <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold tracking-wider text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-900 uppercase border border-stone-200/60 dark:border-stone-800">
               Admin
             </span>
           </Link>
 
-          {/* Top-Right: Sign up / Sign in toggle link */}
-          <div className="flex items-center">
+          {/* Top-Right: Theme Toggle & Sign up / Sign in link */}
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle variant="circle-blur" start="top-right" />
             {mode !== 'forgot' && (
               <button
                 type="button"
                 onClick={() => toggleMode(mode === 'login' ? 'register' : 'login')}
-                className="text-xs text-stone-500 hover:text-stone-900 transition-colors inline-flex items-center gap-1 font-medium pl-1 cursor-pointer"
+                className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors inline-flex items-center gap-1 font-medium pl-1 cursor-pointer"
               >
                 {mode === 'login' ? (
                   <>
@@ -254,7 +256,7 @@ export const LoginScreen: React.FC = () => {
                 className="flex flex-col gap-6"
               >
                 <div>
-                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                     welcome back
                   </h1>
                   <span className="sr-only">Sign in to rwrd Admin</span>
@@ -265,7 +267,7 @@ export const LoginScreen: React.FC = () => {
                     role="alert"
                     initial={{ opacity: 0, y: -2 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs text-rose-800 font-medium"
+                    className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-300 font-medium"
                   >
                     {errorMessage}
                   </motion.div>
@@ -295,7 +297,7 @@ export const LoginScreen: React.FC = () => {
                     <div className="flex items-center justify-between mb-0.5">
                       <label
                         htmlFor="password"
-                        className="text-[11px] font-medium tracking-wide text-stone-600 select-none cursor-pointer"
+                        className="text-[11px] font-medium tracking-wide text-stone-600 dark:text-stone-400 select-none cursor-pointer"
                       >
                         Password
                       </label>
@@ -303,7 +305,7 @@ export const LoginScreen: React.FC = () => {
                         type="button"
                         tabIndex={-1}
                         onClick={() => toggleMode('forgot')}
-                        className="text-[11px] text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+                        className="text-[11px] text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors cursor-pointer"
                       >
                         Forgot?
                       </button>
@@ -319,7 +321,7 @@ export const LoginScreen: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setRevealPassword(!revealPassword)}
-                          className="text-stone-400 hover:text-stone-700 transition-colors p-0.5 flex items-center justify-center cursor-pointer"
+                          className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 transition-colors p-0.5 flex items-center justify-center cursor-pointer"
                           aria-label={revealPassword ? 'Hide password' : 'Show password'}
                         >
                           {revealPassword ? (
@@ -366,10 +368,10 @@ export const LoginScreen: React.FC = () => {
                 className="flex flex-col gap-6"
               >
                 <div>
-                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                     reset password
                   </h1>
-                  <p className="text-xs text-stone-500 mt-2 text-left">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-2 text-left">
                     Enter your email and we'll send you instructions to reset your password.
                   </p>
                 </div>
@@ -377,7 +379,7 @@ export const LoginScreen: React.FC = () => {
                 {errorMessage && (
                   <motion.div
                     role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs text-rose-800 font-medium"
+                    className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-300 font-medium"
                   >
                     {errorMessage}
                   </motion.div>
@@ -386,7 +388,7 @@ export const LoginScreen: React.FC = () => {
                 {successMessage && (
                   <motion.div
                     role="status"
-                    className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs text-emerald-800 font-medium"
+                    className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-emerald-950/50 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-300 font-medium"
                   >
                     {successMessage}
                   </motion.div>
@@ -424,7 +426,7 @@ export const LoginScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => toggleMode('login')}
-                      className="text-xs text-stone-500 hover:text-stone-900 transition-colors inline-flex items-center gap-1 font-medium cursor-pointer"
+                      className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors inline-flex items-center gap-1 font-medium cursor-pointer"
                     >
                       <HugeiconsIcon icon={ArrowLeft01Icon} className="w-3 h-3" /> Back to sign in
                     </button>
@@ -443,7 +445,7 @@ export const LoginScreen: React.FC = () => {
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                 className="flex flex-col gap-8"
               >
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                   let&apos;s onboard you
                 </h1>
 
@@ -471,7 +473,7 @@ export const LoginScreen: React.FC = () => {
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                 className="flex flex-col gap-6"
               >
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                   i am a...
                 </h1>
 
@@ -480,7 +482,7 @@ export const LoginScreen: React.FC = () => {
                   <SharedLayoutBg
                     inset={12}
                     activeId={selectedType}
-                    pillClassName="bg-stone-100 rounded-xl"
+                    pillClassName="bg-stone-100 dark:bg-stone-800 rounded-xl"
                     className="flex flex-col gap-1.5 w-full"
                   >
                     {establishmentTypes.map((type) => {
@@ -494,8 +496,8 @@ export const LoginScreen: React.FC = () => {
                           <span
                             className={`relative z-10 text-base sm:text-lg tracking-tight transition-colors duration-150 ${
                               isSelected
-                                ? 'text-stone-950 font-semibold'
-                                : 'text-stone-700 group-hover:text-stone-950 font-normal'
+                                ? 'text-stone-950 dark:text-stone-100 font-semibold'
+                                : 'text-stone-700 dark:text-stone-400 group-hover:text-stone-950 dark:group-hover:text-stone-100 font-normal'
                             }`}
                           >
                             {type.label}
@@ -531,7 +533,7 @@ export const LoginScreen: React.FC = () => {
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                 className="flex flex-col gap-3.5"
               >
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif tracking-tight text-stone-900 font-normal leading-[1.08] text-left">
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                   your restaurant
                 </h1>
 
@@ -540,7 +542,7 @@ export const LoginScreen: React.FC = () => {
                     role="alert"
                     initial={{ opacity: 0, y: -2 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2 text-xs text-rose-800 font-medium"
+                    className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/50 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-300 font-medium"
                   >
                     {errorMessage}
                   </motion.div>
@@ -656,7 +658,7 @@ export const LoginScreen: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setRevealPassword(!revealPassword)}
-                          className="text-stone-400 hover:text-stone-700 transition-colors p-0.5 flex items-center justify-center cursor-pointer outline-none focus:outline-none"
+                          className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 transition-colors p-0.5 flex items-center justify-center cursor-pointer outline-none focus:outline-none"
                           aria-label={revealPassword ? 'Hide password' : 'Show password'}
                         >
                           {revealPassword ? (
@@ -687,7 +689,7 @@ export const LoginScreen: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setRevealConfirmPassword(!revealConfirmPassword)}
-                          className="text-stone-400 hover:text-stone-700 transition-colors p-0.5 flex items-center justify-center cursor-pointer outline-none focus:outline-none"
+                          className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 transition-colors p-0.5 flex items-center justify-center cursor-pointer outline-none focus:outline-none"
                           aria-label={
                             revealConfirmPassword
                               ? 'Hide confirm password visibility'
@@ -745,14 +747,14 @@ export const LoginScreen: React.FC = () => {
         </div>
 
         {/* Bottom Bar: © 2026 rwrd flush at bottom left */}
-        <div className="flex items-center justify-start text-xs text-stone-400 select-none shrink-0">
+        <div className="flex items-center justify-start text-xs text-stone-400 dark:text-stone-500 select-none shrink-0">
           © 2026 rwrd
         </div>
       </div>
 
       {/* RIGHT HALF: Pure artwork image with object-[80%_35%] ensuring right tree is visible */}
-      <div className="hidden lg:block lg:w-1/2 p-3 bg-white select-none">
-        <div className="w-full h-full relative rounded-2xl overflow-hidden border border-stone-200/60 bg-stone-50">
+      <div className="hidden lg:block lg:w-1/2 p-3 bg-white dark:bg-stone-950 select-none transition-colors duration-200">
+        <div className="w-full h-full relative rounded-2xl overflow-hidden border border-stone-200/60 dark:border-stone-800 bg-stone-50 dark:bg-stone-900">
           <img
             src={bgImage}
             alt="rwrd Admin Hero Artwork"
