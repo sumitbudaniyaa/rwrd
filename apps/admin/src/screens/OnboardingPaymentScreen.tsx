@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -37,31 +37,53 @@ export const OnboardingPaymentScreen: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<ButtonState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const manualSelectionRef = useRef(false);
 
-  const loadPlans = React.useCallback(async (isMountedCheck?: () => boolean) => {
-    setIsLoadingPlans(true);
-    setPlansLoadError(null);
-    try {
-      const res = await api.getBillingPlans();
-      if (isMountedCheck && !isMountedCheck()) return;
-      if (res.plans && res.plans.length > 0) {
-        setPlans(res.plans);
-        const defaultPick = res.plans.find((p) => p.durationMonths === 6) || res.plans[0];
-        if (defaultPick) setSelectedPlanId(defaultPick.id);
-      } else {
+  const isReactivation = Boolean(
+    !user?.hasActivePlan &&
+    (user?.subscriptionStatus === 'past_due' ||
+      user?.subscriptionStatus === 'cancelled' ||
+      user?.lastPlanId),
+  );
+
+  const handleSelectPlan = (planId: string) => {
+    manualSelectionRef.current = true;
+    setSelectedPlanId(planId);
+  };
+
+  const loadPlans = React.useCallback(
+    async (isMountedCheck?: () => boolean) => {
+      setIsLoadingPlans(true);
+      setPlansLoadError(null);
+      try {
+        const res = await api.getBillingPlans();
+        if (isMountedCheck && !isMountedCheck()) return;
+        if (res.plans && res.plans.length > 0) {
+          setPlans(res.plans);
+          if (!manualSelectionRef.current) {
+            const lastChosenPlan = user?.lastPlanId
+              ? res.plans.find((p) => p.id === user.lastPlanId)
+              : undefined;
+            const defaultPick =
+              lastChosenPlan || res.plans.find((p) => p.durationMonths === 6) || res.plans[0];
+            if (defaultPick) setSelectedPlanId(defaultPick.id);
+          }
+        } else {
+          setPlans([]);
+          setPlansLoadError('No active subscription plans are available right now.');
+        }
+      } catch {
+        if (isMountedCheck && !isMountedCheck()) return;
         setPlans([]);
-        setPlansLoadError('No active subscription plans are available right now.');
+        setPlansLoadError('Could not load subscription plans. Please retry.');
+      } finally {
+        if (!isMountedCheck || isMountedCheck()) {
+          setIsLoadingPlans(false);
+        }
       }
-    } catch {
-      if (isMountedCheck && !isMountedCheck()) return;
-      setPlans([]);
-      setPlansLoadError('Could not load subscription plans. Please retry.');
-    } finally {
-      if (!isMountedCheck || isMountedCheck()) {
-        setIsLoadingPlans(false);
-      }
-    }
-  }, []);
+    },
+    [user?.lastPlanId],
+  );
 
   // Fetch active SaaS tiers from backend
   useEffect(() => {
@@ -71,6 +93,16 @@ export const OnboardingPaymentScreen: React.FC = () => {
       mounted = false;
     };
   }, [loadPlans]);
+
+  // Pre-select the last chosen plan once user metadata arrives if the user hasn't picked one yet
+  useEffect(() => {
+    if (!manualSelectionRef.current && user?.lastPlanId && plans.length > 0) {
+      const matched = plans.find((p) => p.id === user.lastPlanId);
+      if (matched) {
+        setSelectedPlanId(matched.id);
+      }
+    }
+  }, [plans, user?.lastPlanId]);
 
   const activePlanList = plans;
   const currentPlan = activePlanList.find((p) => p.id === selectedPlanId) || activePlanList[0];
@@ -93,8 +125,8 @@ export const OnboardingPaymentScreen: React.FC = () => {
       await refreshUser?.();
       setPaymentStatus('success');
       toast.success(
-        'Subscription Activated',
-        `Your ${currentPlan.name} plan is now active! Welcome aboard.`,
+        isReactivation ? 'Subscription Reactivated' : 'Subscription Activated',
+        `Your ${currentPlan.name} plan is now active! ${isReactivation ? 'Welcome back.' : 'Welcome aboard.'}`,
       );
       setTimeout(() => {
         setIsModalOpen(false);
@@ -107,7 +139,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
           ? err.problem.detail || err.problem.title
           : 'Failed to complete plan payment. Please try again.';
       setErrorMessage(msg);
-      toast.error('Activation Failed', msg);
+      toast.error(isReactivation ? 'Reactivation Failed' : 'Activation Failed', msg);
     }
   };
 
@@ -119,7 +151,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
           <img src={logoImage} alt="rwrd logo" className="h-7 w-auto object-contain" />
           <div className="h-4 w-px bg-stone-200 dark:bg-stone-800" />
           <span className="text-xs font-medium text-stone-500 dark:text-stone-400 tracking-tight">
-            Establishment Onboarding
+            {isReactivation ? 'Subscription Reactivation' : 'Establishment Onboarding'}
           </span>
         </div>
 
@@ -150,8 +182,14 @@ export const OnboardingPaymentScreen: React.FC = () => {
         <FadeIn>
           <div className="text-center max-w-xl mx-auto">
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
-              activate your establishment
+              {isReactivation ? 'reactivate your subscription' : 'activate your establishment'}
             </h1>
+            {isReactivation && (
+              <p className="mt-2.5 text-sm text-stone-600 dark:text-stone-400">
+                Your subscription has ended. Reactivate a plan to restore your table QR codes and
+                staff tipping.
+              </p>
+            )}
           </div>
         </FadeIn>
 
@@ -182,6 +220,8 @@ export const OnboardingPaymentScreen: React.FC = () => {
                   const isSelected = selectedPlanId === plan.id;
                   const isYearly = plan.durationMonths === 12;
                   const isSemi = plan.durationMonths === 6;
+                  const isLastChosen =
+                    isReactivation && Boolean(user?.lastPlanId) && plan.id === user?.lastPlanId;
 
                   return (
                     <button
@@ -189,7 +229,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
                       type="button"
                       role="tab"
                       aria-selected={isSelected}
-                      onClick={() => setSelectedPlanId(plan.id)}
+                      onClick={() => handleSelectPlan(plan.id)}
                       className={`relative px-4 py-2 rounded-xl text-xs font-semibold transition-colors duration-150 cursor-pointer select-none outline-none focus:outline-none whitespace-nowrap ${
                         isSelected
                           ? 'text-stone-900 dark:text-stone-100'
@@ -205,12 +245,17 @@ export const OnboardingPaymentScreen: React.FC = () => {
                       )}
                       <span className="relative z-10 flex items-center gap-1.5">
                         <span>{plan.name}</span>
-                        {isSemi && (
+                        {isLastChosen && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-[#FFE862] text-stone-900 border border-amber-300">
+                            Last Chosen
+                          </span>
+                        )}
+                        {!isReactivation && isSemi && (
                           <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-[#FFE862] text-stone-900 border border-amber-300">
                             Popular
                           </span>
                         )}
-                        {isYearly && (
+                        {isYearly && !isLastChosen && (
                           <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-stone-900 dark:bg-white text-white dark:text-stone-900">
                             Save 15%
                           </span>
@@ -238,11 +283,13 @@ export const OnboardingPaymentScreen: React.FC = () => {
                   const monthlyEquivalent = Math.round(plan.priceInr / plan.durationMonths);
                   const isYearly = plan.durationMonths === 12;
                   const isSemi = plan.durationMonths === 6;
+                  const isLastChosen =
+                    isReactivation && Boolean(user?.lastPlanId) && plan.id === user?.lastPlanId;
 
                   return (
                     <div
                       key={plan.id}
-                      onClick={() => setSelectedPlanId(plan.id)}
+                      onClick={() => handleSelectPlan(plan.id)}
                       className={`relative flex flex-col justify-between p-6 sm:p-7 rounded-2xl border transition-all duration-300 ease-out cursor-pointer ${
                         isSelected
                           ? 'bg-white dark:bg-stone-900 border-stone-900 dark:border-[#FFE862] shadow-lg scale-[1.01]'
@@ -262,16 +309,22 @@ export const OnboardingPaymentScreen: React.FC = () => {
                         )}
                       </AnimatePresence>
 
-                      {/* Badge if Popular or Best Value */}
-                      {(isYearly || isSemi) && (
+                      {/* Badge if Last Chosen, Best Value, or Popular */}
+                      {(isLastChosen || isYearly || (!isReactivation && isSemi)) && (
                         <div
                           className={`absolute -top-3 right-5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-tight shadow-2xs z-20 ${
-                            isYearly
-                              ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900'
-                              : 'bg-[#FFE862] text-stone-900 border border-amber-300'
+                            isLastChosen
+                              ? 'bg-[#FFE862] text-stone-900 border border-amber-300'
+                              : isYearly
+                                ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900'
+                                : 'bg-[#FFE862] text-stone-900 border border-amber-300'
                           }`}
                         >
-                          {isYearly ? 'Best Value (15% Off)' : 'Popular (6 Mos)'}
+                          {isLastChosen
+                            ? 'Last Chosen Plan'
+                            : isYearly
+                              ? 'Best Value (15% Off)'
+                              : 'Popular (6 Mos)'}
                         </div>
                       )}
 
@@ -402,7 +455,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                        Complete Plan Payment
+                        {isReactivation ? 'Reactivate Plan Payment' : 'Complete Plan Payment'}
                       </h3>
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">
                         {currentPlan.name} Subscription Tier
@@ -473,7 +526,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
                     onClick={handleConfirmPayment}
                     className="px-4 py-2 text-xs font-semibold text-white dark:text-stone-950 bg-stone-900 hover:bg-black dark:bg-[#FFE862] dark:hover:bg-[#F5DE53] rounded-xl shadow-2xs transition-all"
                   >
-                    Confirm & Activate
+                    {isReactivation ? 'Confirm & Reactivate' : 'Confirm & Activate'}
                   </StatefulButton>
                 </div>
               </div>

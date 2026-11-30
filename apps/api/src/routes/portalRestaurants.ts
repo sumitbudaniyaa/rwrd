@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { eq, and, ilike, isNull, desc, sql, or, type SQL } from 'drizzle-orm';
+import { eq, and, ilike, isNull, desc, sql, or, gte, lt, type SQL } from 'drizzle-orm';
 import { isValidGoogleReviewUrl } from '@tiptable/shared';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
 import {
@@ -33,6 +33,10 @@ import {
   BadRequestError,
 } from '../errors/appError.js';
 import { accountLifecycleService } from '../services/accountLifecycleService.js';
+import {
+  evaluateSubscriptionLifecycle,
+  PLAN_GRACE_PERIOD_MS,
+} from '../utils/subscriptionStatus.js';
 
 export const portalRestaurantsRouter = Router();
 
@@ -97,6 +101,9 @@ portalRestaurantsRouter.get(
 
       const conditions: (SQL<unknown> | undefined)[] = [];
 
+      const now = new Date();
+      const graceCutoff = new Date(now.getTime() - PLAN_GRACE_PERIOD_MS);
+
       // Status filtering
       if (status === 'active') {
         conditions.push(
@@ -104,6 +111,42 @@ portalRestaurantsRouter.get(
             eq(restaurants.isActive, true),
             eq(restaurants.isSuspended, false),
             or(eq(subscriptions.status, 'active'), eq(subscriptions.status, 'trial')),
+            or(
+              isNull(subscriptions.currentPeriodEnd),
+              gte(subscriptions.currentPeriodEnd, graceCutoff),
+            ),
+          ),
+        );
+      } else if (status === 'grace_period') {
+        conditions.push(
+          and(
+            eq(restaurants.isActive, true),
+            eq(restaurants.isSuspended, false),
+            or(eq(subscriptions.status, 'active'), eq(subscriptions.status, 'trial')),
+            lt(subscriptions.currentPeriodEnd, now),
+            gte(subscriptions.currentPeriodEnd, graceCutoff),
+          ),
+        );
+      } else if (status === 'past_due') {
+        conditions.push(
+          and(
+            eq(restaurants.isActive, true),
+            eq(restaurants.isSuspended, false),
+            or(
+              eq(subscriptions.status, 'past_due'),
+              and(
+                or(eq(subscriptions.status, 'active'), eq(subscriptions.status, 'trial')),
+                lt(subscriptions.currentPeriodEnd, graceCutoff),
+              ),
+            ),
+          ),
+        );
+      } else if (status === 'cancelled') {
+        conditions.push(
+          and(
+            eq(restaurants.isActive, true),
+            eq(restaurants.isSuspended, false),
+            eq(subscriptions.status, 'cancelled'),
           ),
         );
       } else if (status === 'unpaid') {
@@ -168,11 +211,26 @@ portalRestaurantsRouter.get(
           .offset(offset),
       );
 
+      const nowMs = now.getTime();
       const sanitizedRows = rows.map((r) => {
-        const isUnpaid = !r.subscriptionStatus || r.subscriptionStatus === 'unpaid' || !r.isActive;
+        const evaluated = evaluateSubscriptionLifecycle(
+          {
+            status: r.subscriptionStatus,
+            currentPeriodEnd: r.currentPeriodEnd,
+          },
+          {
+            isRestaurantActive: r.isActive,
+            isRestaurantSuspended: r.isSuspended,
+            nowMs,
+          },
+        );
+        const isUnpaid = evaluated.status === 'unpaid';
         return {
           ...r,
-          subscriptionStatus: isUnpaid ? 'unpaid' : r.subscriptionStatus,
+          subscriptionStatus: evaluated.status,
+          lifecycleStage: evaluated.lifecycleStage,
+          inGracePeriod: evaluated.inGracePeriod,
+          gracePeriodEndsAt: evaluated.gracePeriodEndsAt,
           currentPeriodEnd: isUnpaid ? null : r.currentPeriodEnd,
           planId: isUnpaid ? null : r.planId,
           planName: isUnpaid ? null : r.planName,
@@ -456,10 +514,32 @@ portalRestaurantsRouter.get(
           .from(invoices)
           .where(eq(invoices.restaurantId, id));
 
+        const evaluatedSub = evaluateSubscriptionLifecycle(subData, {
+          isRestaurantActive: restaurant.isActive,
+          isRestaurantSuspended: restaurant.isSuspended,
+        });
+        const isUnpaid = evaluatedSub.status === 'unpaid';
+        const effectiveSub = subData
+          ? {
+              ...subData,
+              status: evaluatedSub.status,
+              lifecycleStage: evaluatedSub.lifecycleStage,
+              inGracePeriod: evaluatedSub.inGracePeriod,
+              gracePeriodEndsAt: evaluatedSub.gracePeriodEndsAt,
+            }
+          : null;
+
         return {
-          restaurant,
+          restaurant: {
+            ...restaurant,
+            subscriptionStatus: evaluatedSub.status,
+            lifecycleStage: evaluatedSub.lifecycleStage,
+            inGracePeriod: evaluatedSub.inGracePeriod,
+            gracePeriodEndsAt: evaluatedSub.gracePeriodEndsAt,
+            currentPeriodEnd: isUnpaid ? null : evaluatedSub.currentPeriodEnd,
+          },
           owner: owner || null,
-          subscription: subData || null,
+          subscription: effectiveSub,
           stats: {
             staffCount: staffCountRes?.count ?? 0,
             tablesCount: tablesCountRes?.count ?? 0,

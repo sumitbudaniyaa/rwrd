@@ -6,6 +6,69 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-11-30 - Admin Mobile Viewport Overflow Fixes Across QR, Analytics, Audit Log & Support (`M7-T113`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **QR Management ([QrManagementScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/QrManagementScreen.tsx))**:
+    - Stacked the general QR card vertically on narrow screens (`flex-col sm:flex-row`), constrained nested flex columns with `min-w-0 flex-1`, wrapped heading + badge pills, scoped the `min-w-[200px]` URL width to `sm:`+ (`w-full sm:w-auto sm:flex-1 sm:min-w-[200px]`), wrapped the `table placards` header, added `min-w-0 whitespace-nowrap` on card action buttons, and tightened placard modal padding on `< sm`.
+  - **Analytics ([AnalyticsScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/AnalyticsScreen.tsx))**:
+    - Added `flex-wrap min-w-0 w-full sm:w-auto` and `whitespace-nowrap` to the `Period:` selector pill group, made the custom date picker trigger responsive (`w-full sm:w-auto`), and stacked/wrapped daily telemetry breakdown rows (`flex-col sm:flex-row`, `flex-wrap`) for `375px` mobile screens.
+  - **Audit Log ([AuditLogScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/AuditLogScreen.tsx))**:
+    - Added `flex-wrap min-w-0 w-full sm:w-auto` and `whitespace-nowrap` to the `Filter By:` pills bar, wrapped heading + `Immutable` pill, and stacked pagination summary/controls cleanly on `< sm`.
+  - **Support ([SupportScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/SupportScreen.tsx))**:
+    - Switched the support ticket status `tablist` from fixed `inline-flex` to mobile wrapping (`flex flex-wrap md:inline-flex md:flex-nowrap w-full md:w-auto min-w-0`) and updated the create-ticket Category/Priority grid to `grid-cols-1 sm:grid-cols-2`.
+  - **Tests & Docs**:
+    - Added regression checks across [`qrManagement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/qrManagement.test.tsx), [`analytics.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/analytics.test.tsx), [`auditLog.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/auditLog.test.tsx), and [`support.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/support.test.tsx), and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-30 - Remove Redundant Restaurant Row Details Button in Super Admin (`M7-T112`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Super Admin Directory Cleanup ([RestaurantManagementScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/RestaurantManagementScreen.tsx))**:
+    - Removed the redundant per-row `Details` button and unused `ArrowRight01Icon` import since clicking any row opens the restaurant details drawer.
+    - Added `tabIndex={0}` and `Enter`/`Space` keyboard handling on directory rows to keep drawer access keyboard-accessible.
+  - **Tests & Docs**:
+    - Updated [`restaurantManagement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/tests/restaurantManagement.test.tsx) to verify the `Details` button is absent while row clicking opens details, and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-30 - Explicit Suspended Account Login Message (`M7-T111`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Admin Suspension Login Response ([authService.ts](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/authService.ts))**:
+    - Separated `restaurant.isSuspended` from missing/inactive restaurant checks in `loginAdmin` and `verifyAdminMfa`: after password verification succeeds, suspended restaurants are rejected with `403 Forbidden` (`code: 'ACCOUNT_SUSPENDED'`, detail `'Suspended account. Please contact support.'`), while invalid passwords continue returning `401 Invalid email or password` to prevent account enumeration.
+  - **Tests & Docs**:
+    - Added API integration tests in [`adminAuth.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/adminAuth.test.ts) covering suspended login with valid (`403 ACCOUNT_SUSPENDED`) vs wrong (`401`) passwords, added Admin login UI assertion in [`auth.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/auth.test.tsx), and updated [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md), [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) (deduplicating prior `M7-T109`/`M7-T110` rows), and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-30 - Remove Unused Owner MFA Badge from Super Admin Restaurant Details (`M7-T110`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Super Admin Owner Card Cleanup ([RestaurantManagementScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/RestaurantManagementScreen.tsx#L1635-L1637))**:
+    - Removed the unused `MFA Enabled` / `MFA Inactive` conditional badge from the Primary Account Owner section of the restaurant details drawer so only active account metadata (`role`, email, user ID, joined date) is rendered while MFA enrollment is inactive.
+  - **Tests & Docs**:
+    - Updated [`restaurantManagement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/tests/restaurantManagement.test.tsx) to assert neither `MFA Inactive` nor `MFA Enabled` renders in the drawer, and updated [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
+### 2026-11-30 - Post-Grace Subscription Reactivation Experience & Live Super Admin Statuses (`M7-T109`)
+
+- **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Shared Subscription Lifecycle Evaluator ([subscriptionStatus.ts](file:///Users/Sumit/Desktop/rwrd/apps/api/src/utils/subscriptionStatus.ts))**:
+    - Extracted `evaluateSubscriptionLifecycle` and `PLAN_GRACE_PERIOD_MS` (48h) so auth, Super Admin directories, billing listings, and metrics classify `active`, `trial`, `grace_period`, `past_due`, `cancelled`, `unpaid`, and `suspended` consistently from live timestamps rather than waiting for background status sweeps.
+  - **Admin Auth & Reactivation Payment UX ([authService.ts](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/authService.ts), [authAdmin.ts](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/authAdmin.ts), [OnboardingPaymentScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/OnboardingPaymentScreen.tsx))**:
+    - Exposed `lastPlanId` from `/admin/auth/login`, `/admin/auth/mfa/verify`, and `/admin/auth/me` (returning `null` for first-time `unpaid` signups).
+    - Updated [`OnboardingPaymentScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/OnboardingPaymentScreen.tsx) to switch into **Subscription Reactivation** mode for lapsed/cancelled plans (`reactivate your subscription`, ended-plan guidance, `Reactivate Plan Payment`, `Confirm & Reactivate`), pre-select `lastPlanId`, and replace `"Popular"` / `"Popular (6 Mos)"` with **`"Last Chosen"` / `"Last Chosen Plan"`**.
+  - **Live Time-Aware Statuses in Super Admin ([portalRestaurants.ts](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/portalRestaurants.ts), [portalBilling.ts](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/portalBilling.ts), [platformMetricsRepository.ts](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/platformMetricsRepository.ts), [RestaurantManagementScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/RestaurantManagementScreen.tsx), [BillingManagementScreen.tsx](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/BillingManagementScreen.tsx))**:
+    - Added live grace/expiry SQL filters (`active`, `grace_period`, `past_due`, `cancelled`) and live row evaluation across `/portal/restaurants`, `/portal/restaurants/:id`, `/portal/billing/subscriptions`, and `getGlobalMetrics()` (`activeRestaurants` & `estimatedMrrInr` exclude post-grace expired plans).
+    - Fixed the details drawer header badge (which previously hardcoded `Active`), added `Grace Period` and `Past Due` tabs and row indicators (showing grace expiry / period end dates) across Restaurant Management and Billing & Subscriptions, and added `'Grace QR'` / `'Expired QR'` status badges.
+  - **Tests & Docs**:
+    - Added regression tests across [`adminAuth.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/adminAuth.test.ts), [`portalRestaurants.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/portalRestaurants.test.ts), [`portalBilling.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/portalBilling.test.ts), [`onboardingPayment.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/onboardingPayment.test.tsx), [`restaurantManagement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/tests/restaurantManagement.test.tsx), and [`billingManagement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/tests/billingManagement.test.tsx), and updated [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md), [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md), and [`CHANGELOG.md`](file:///Users/Sumit/Desktop/rwrd/docs/CHANGELOG.md).
+
 ### 2026-11-30 - Single Contextual Toast on Admin Settings Toggles & Review Link Save (`M7-T108`)
 
 - **Milestone**: Milestone 7 (Admin Dashboard & Design System Polish)

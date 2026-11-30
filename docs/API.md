@@ -217,30 +217,30 @@ The API supports three distinct authentication contexts:
 
 ## 4. Restaurant Admin Endpoints (`/api/v1/admin`)
 
-| Method   | Path                                                |      Auth      | Description                                                                                                                                                     |
-| :------- | :-------------------------------------------------- | :------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/admin/auth/login`                                 |      None      | Initial email + password authentication; triggers MFA if enabled.                                                                                               |
-| `POST`   | `/admin/auth/mfa/verify`                            |   Temp Token   | Verify 6-digit TOTP code and issue session cookies + JWT.                                                                                                       |
-| `POST`   | `/admin/auth/refresh`                               |     Cookie     | Rotate refresh token and issue new 15m access token.                                                                                                            |
-| `POST`   | `/admin/auth/logout`                                |     Bearer     | Revoke current session.                                                                                                                                         |
-| `POST`   | `/admin/auth/logout-all`                            |     Bearer     | Revoke all active sessions for this admin user.                                                                                                                 |
-| `GET`    | `/admin/auth/me`                                    |     Bearer     | Retrieve current admin session, restaurant profile (`adminLayout`), and subscription grace metadata (`inGracePeriod`, `gracePeriodEndsAt`, `currentPeriodEnd`). |
-| `GET`    | `/admin/restaurant`                                 |     Bearer     | Get current tenant profile and configurations.                                                                                                                  |
-| `PATCH`  | `/admin/restaurant`                                 | Bearer (Owner) | Update name, logo, Google review link, and tip presets.                                                                                                         |
-| `GET`    | `/admin/staff`                                      |     Bearer     | List all staff members (includes masked VPAs like `r***@okaxis`).                                                                                               |
-| `POST`   | `/admin/staff`                                      |     Bearer     | Add staff member (display name, role, photo upload, VPA).                                                                                                       |
-| `PATCH`  | `/admin/staff/:id`                                  |     Bearer     | Update staff details, active status, or VPA.                                                                                                                    |
-| `DELETE` | `/admin/staff/:id`                                  |     Bearer     | Soft delete staff member.                                                                                                                                       |
-| `GET`    | `/admin/tables`                                     |     Bearer     | List all physical tables and assigned QR tokens.                                                                                                                |
-| `POST`   | `/admin/tables`                                     |     Bearer     | Create a new table.                                                                                                                                             |
-| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                             |
-| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                             |
-| `POST`   | `/admin/qr/rotate`                                  | Bearer (Owner) | Invalidate current QR token and issue a new high-entropy token.                                                                                                 |
-| `GET`    | `/admin/restaurants/:restaurantId/settings`         |     Bearer     | Retrieve establishment settings (`adminLayout`, presets, toggles) and active SaaS subscription/plan details.                                                    |
-| `PUT`    | `/admin/restaurants/:restaurantId/settings`         | Bearer (Owner) | Field-wise partial updates to establishment settings, tip presets, experience toggles, and navigation layout (`pill` \| `sidebar`).                             |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics`        |     Bearer     | Aggregated metrics: scans, staff views, tips initiated, review taps, timeline.                                                                                  |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics/export` |     Bearer     | RFC 4180 CSV export of tip intents and telemetry.                                                                                                               |
-| `GET`    | `/admin/audit-logs`                                 | Bearer (Owner) | Query immutable audit logs for this restaurant.                                                                                                                 |
+| Method   | Path                                                |      Auth      | Description                                                                                                                                                                                |
+| :------- | :-------------------------------------------------- | :------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/admin/auth/login`                                 |      None      | Initial email + password authentication; triggers MFA if enabled, or returns `403 ACCOUNT_SUSPENDED` (`Suspended account. Please contact support.`) when suspended.                        |
+| `POST`   | `/admin/auth/mfa/verify`                            |   Temp Token   | Verify 6-digit TOTP code and issue session cookies + JWT.                                                                                                                                  |
+| `POST`   | `/admin/auth/refresh`                               |     Cookie     | Rotate refresh token and issue new 15m access token.                                                                                                                                       |
+| `POST`   | `/admin/auth/logout`                                |     Bearer     | Revoke current session.                                                                                                                                                                    |
+| `POST`   | `/admin/auth/logout-all`                            |     Bearer     | Revoke all active sessions for this admin user.                                                                                                                                            |
+| `GET`    | `/admin/auth/me`                                    |     Bearer     | Retrieve current admin session, restaurant profile (`adminLayout`), and subscription grace/reactivation metadata (`inGracePeriod`, `gracePeriodEndsAt`, `currentPeriodEnd`, `lastPlanId`). |
+| `GET`    | `/admin/restaurant`                                 |     Bearer     | Get current tenant profile and configurations.                                                                                                                                             |
+| `PATCH`  | `/admin/restaurant`                                 | Bearer (Owner) | Update name, logo, Google review link, and tip presets.                                                                                                                                    |
+| `GET`    | `/admin/staff`                                      |     Bearer     | List all staff members (includes masked VPAs like `r***@okaxis`).                                                                                                                          |
+| `POST`   | `/admin/staff`                                      |     Bearer     | Add staff member (display name, role, photo upload, VPA).                                                                                                                                  |
+| `PATCH`  | `/admin/staff/:id`                                  |     Bearer     | Update staff details, active status, or VPA.                                                                                                                                               |
+| `DELETE` | `/admin/staff/:id`                                  |     Bearer     | Soft delete staff member.                                                                                                                                                                  |
+| `GET`    | `/admin/tables`                                     |     Bearer     | List all physical tables and assigned QR tokens.                                                                                                                                           |
+| `POST`   | `/admin/tables`                                     |     Bearer     | Create a new table.                                                                                                                                                                        |
+| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                                                        |
+| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                                                        |
+| `POST`   | `/admin/qr/rotate`                                  | Bearer (Owner) | Invalidate current QR token and issue a new high-entropy token.                                                                                                                            |
+| `GET`    | `/admin/restaurants/:restaurantId/settings`         |     Bearer     | Retrieve establishment settings (`adminLayout`, presets, toggles) and active SaaS subscription/plan details.                                                                               |
+| `PUT`    | `/admin/restaurants/:restaurantId/settings`         | Bearer (Owner) | Field-wise partial updates to establishment settings, tip presets, experience toggles, and navigation layout (`pill` \| `sidebar`).                                                        |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics`        |     Bearer     | Aggregated metrics: scans, staff views, tips initiated, review taps, timeline.                                                                                                             |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics/export` |     Bearer     | RFC 4180 CSV export of tip intents and telemetry.                                                                                                                                          |
+| `GET`    | `/admin/audit-logs`                                 | Bearer (Owner) | Query immutable audit logs for this restaurant.                                                                                                                                            |
 
 ### Admin Analytics (`GET /api/v1/admin/restaurants/:restaurantId/analytics`)
 
@@ -374,7 +374,7 @@ The API supports three distinct authentication contexts:
 
 - **Query Parameters**:
   - `search` (optional string): Case-insensitive match on name or slug.
-  - `status` (optional): `all` (default), `active`, `unpaid`, `suspended`.
+  - `status` (optional): `all` (default), `active`, `grace_period`, `past_due`, `cancelled`, `unpaid`, `suspended`.
   - `limit` (optional integer, default 20, max 100).
   - `offset` (optional integer, default 0).
 - **Response `200 OK`**:
@@ -654,12 +654,12 @@ The API supports three distinct authentication contexts:
 
 - **Role Requirement**: `super_admin`, `support`, `finance`.
 - **Query Parameters**:
-  - `status`: `'all' | 'active' | 'unpaid' | 'suspended'` (defaults to `'all'`).
+  - `status`: `'all' | 'active' | 'grace_period' | 'past_due' | 'cancelled' | 'unpaid' | 'suspended'` (defaults to `'all'`).
   - `planId`: Specific billing plan ID or `'unpaid'` to filter restaurants by their active tier.
   - `search`: Keyword matching restaurant name or URL slug.
   - `limit`: Integer (1-100, default 50).
   - `offset`: Integer (default 0).
-- **Response `200 OK`**:
+- **Response `200 OK`**: Evaluates live status using `subscriptions.status` + `currentPeriodEnd` (+ 48h grace period) returning `subscriptionStatus` (`'active' | 'trial' | 'past_due' | 'cancelled' | 'unpaid'`), `lifecycleStage` (`'active' | 'trial' | 'grace_period' | 'past_due' | 'cancelled' | 'unpaid' | 'suspended'`), `inGracePeriod`, and `gracePeriodEndsAt`.
 
 ```json
 {
@@ -676,6 +676,9 @@ The API supports three distinct authentication contexts:
       "isActive": true,
       "isSuspended": false,
       "subscriptionStatus": "active",
+      "lifecycleStage": "grace_period",
+      "inGracePeriod": true,
+      "gracePeriodEndsAt": "2026-11-08T10:00:00.000Z",
       "planId": "22222222-2222-2222-2222-222222222222",
       "planName": "Quarterly Growth",
       "planCode": "quarterly",
@@ -774,10 +777,10 @@ The API supports three distinct authentication contexts:
 
 - **Role Requirement**: `super_admin`, `support`, `finance`.
 - **Query Parameters**:
-  - `status`: `'all' | 'active' | 'past_due' | 'unpaid' | 'trial' | 'cancelled'` (defaults to `'all'`).
+  - `status`: `'all' | 'active' | 'grace_period' | 'past_due' | 'unpaid' | 'trial' | 'cancelled'` (defaults to `'all'`).
   - `planId`: Specific billing plan ID.
   - `search`: Search string matching restaurant name or slug.
-- **Response `200 OK`**:
+- **Response `200 OK`**: Evaluates live subscription expiration (+ 48h grace window) so post-grace rows return `status: 'past_due'` and grace-window rows include `inGracePeriod: true`, `lifecycleStage: 'grace_period'`, and `gracePeriodEndsAt`.
 
 ```json
 {
@@ -794,6 +797,9 @@ The API supports three distinct authentication contexts:
       "planCode": "quarterly",
       "monthlyFeeInr": 899,
       "status": "active",
+      "lifecycleStage": "active",
+      "inGracePeriod": false,
+      "gracePeriodEndsAt": null,
       "currentPeriodStart": "2026-11-01T00:00:00.000Z",
       "currentPeriodEnd": "2027-02-01T00:00:00.000Z"
     }

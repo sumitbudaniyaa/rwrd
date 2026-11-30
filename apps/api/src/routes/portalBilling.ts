@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
-import { eq, and, desc, isNull, lte, ne, or, ilike, type SQL } from 'drizzle-orm';
+import { eq, and, desc, isNull, gte, lt, lte, ne, or, ilike, type SQL } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import { db } from '../db/index.js';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
@@ -11,6 +11,10 @@ import { portalIpAllowlist } from '../middleware/ipAllowlist.js';
 import { BadRequestError, NotFoundError, ValidationError } from '../errors/appError.js';
 import { logger } from '../utils/logger.js';
 import { accountLifecycleService } from '../services/accountLifecycleService.js';
+import {
+  evaluateSubscriptionLifecycle,
+  PLAN_GRACE_PERIOD_MS,
+} from '../utils/subscriptionStatus.js';
 
 export const portalBillingRouter = Router();
 
@@ -298,6 +302,8 @@ portalBillingRouter.get(
       const planId = (req.query.planId as string)?.trim();
       const search = (req.query.search as string)?.trim();
 
+      const now = new Date();
+      const graceCutoff = new Date(now.getTime() - PLAN_GRACE_PERIOD_MS);
       const conditions: (SQL<unknown> | undefined)[] = [];
 
       if (status === 'unpaid') {
@@ -314,6 +320,45 @@ portalBillingRouter.get(
             eq(subscriptions.status, 'active'),
             eq(restaurants.isActive, true),
             eq(restaurants.isSuspended, false),
+            or(
+              isNull(subscriptions.currentPeriodEnd),
+              gte(subscriptions.currentPeriodEnd, graceCutoff),
+            ),
+          ),
+        );
+      } else if (status === 'trial') {
+        conditions.push(
+          and(
+            eq(subscriptions.status, 'trial'),
+            eq(restaurants.isActive, true),
+            eq(restaurants.isSuspended, false),
+            or(
+              isNull(subscriptions.currentPeriodEnd),
+              gte(subscriptions.currentPeriodEnd, graceCutoff),
+            ),
+          ),
+        );
+      } else if (status === 'grace_period') {
+        conditions.push(
+          and(
+            eq(restaurants.isActive, true),
+            eq(restaurants.isSuspended, false),
+            or(eq(subscriptions.status, 'active'), eq(subscriptions.status, 'trial')),
+            lt(subscriptions.currentPeriodEnd, now),
+            gte(subscriptions.currentPeriodEnd, graceCutoff),
+          ),
+        );
+      } else if (status === 'past_due') {
+        conditions.push(
+          and(
+            eq(restaurants.isActive, true),
+            or(
+              eq(subscriptions.status, 'past_due'),
+              and(
+                or(eq(subscriptions.status, 'active'), eq(subscriptions.status, 'trial')),
+                lt(subscriptions.currentPeriodEnd, graceCutoff),
+              ),
+            ),
           ),
         );
       } else if (status !== 'all') {
@@ -369,8 +414,20 @@ portalBillingRouter.get(
           .orderBy(desc(restaurants.createdAt)),
       );
 
+      const nowMs = now.getTime();
       const mapped = rows.map((r) => {
-        const isUnpaid = !r.status || r.status === 'unpaid' || !r.isRestaurantActive;
+        const evaluated = evaluateSubscriptionLifecycle(
+          {
+            status: r.status,
+            currentPeriodEnd: r.currentPeriodEnd,
+          },
+          {
+            isRestaurantActive: r.isRestaurantActive,
+            isRestaurantSuspended: r.isRestaurantSuspended,
+            nowMs,
+          },
+        );
+        const isUnpaid = evaluated.status === 'unpaid';
         return {
           id: r.id || `unpaid-${r.restaurantId}`,
           restaurantId: r.restaurantId,
@@ -384,19 +441,17 @@ portalBillingRouter.get(
           monthlyFeeInr: isUnpaid ? null : (r.monthlyFeeInr ?? null),
           durationMonths: isUnpaid ? null : (r.durationMonths ?? null),
           priceInr: isUnpaid ? null : (r.priceInr ?? null),
-          status: (isUnpaid ? 'unpaid' : r.status || 'unpaid') as
-            'trial' | 'active' | 'past_due' | 'cancelled' | 'unpaid',
+          status: evaluated.status,
+          lifecycleStage: evaluated.lifecycleStage,
+          inGracePeriod: evaluated.inGracePeriod,
+          gracePeriodEndsAt: evaluated.gracePeriodEndsAt,
           trialEndsAt: isUnpaid ? null : r.trialEndsAt ? r.trialEndsAt.toISOString() : null,
           currentPeriodStart: isUnpaid
             ? null
             : r.currentPeriodStart
               ? r.currentPeriodStart.toISOString()
               : null,
-          currentPeriodEnd: isUnpaid
-            ? null
-            : r.currentPeriodEnd
-              ? r.currentPeriodEnd.toISOString()
-              : null,
+          currentPeriodEnd: isUnpaid ? null : evaluated.currentPeriodEnd,
           createdAt: r.createdAt ? r.createdAt.toISOString() : new Date().toISOString(),
           updatedAt: r.updatedAt ? r.updatedAt.toISOString() : new Date().toISOString(),
         };

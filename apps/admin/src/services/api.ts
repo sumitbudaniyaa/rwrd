@@ -44,6 +44,7 @@ export interface AdminUser {
   inGracePeriod?: boolean;
   currentPeriodEnd?: string | null;
   gracePeriodEndsAt?: string | null;
+  lastPlanId?: string | null;
 }
 
 export interface BillingPlanItem {

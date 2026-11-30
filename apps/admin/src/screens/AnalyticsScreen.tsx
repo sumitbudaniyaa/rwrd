@@ -155,9 +155,12 @@ export const AnalyticsScreen: React.FC = () => {
 
       {/* Date Range Selector Pills with beUI motion sliding pill */}
       <SlideUp delay={50}>
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800 shadow-2xs">
-          <motion.div layoutRoot className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mr-2 flex items-center gap-1 select-none">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800 shadow-2xs min-w-0">
+          <motion.div
+            layoutRoot
+            className="flex flex-wrap items-center gap-1.5 min-w-0 w-full sm:w-auto"
+          >
+            <span className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mr-1.5 flex items-center gap-1 select-none shrink-0">
               <HugeiconsIcon icon={Calendar01Icon} className="w-3.5 h-3.5" />
               Period:
             </span>
@@ -175,7 +178,7 @@ export const AnalyticsScreen: React.FC = () => {
                   key={opt.id}
                   type="button"
                   onClick={() => setFilterType(opt.id)}
-                  className={`relative px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer select-none outline-none focus:outline-none ${
+                  className={`relative px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer select-none outline-none focus:outline-none ${
                     isSelected
                       ? 'text-stone-50 dark:text-stone-950'
                       : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100/70 dark:hover:bg-stone-800/70'
@@ -200,7 +203,7 @@ export const AnalyticsScreen: React.FC = () => {
           </motion.div>
 
           {filterType === 'custom' && (
-            <SlideUp delay={20}>
+            <SlideUp delay={20} className="w-full sm:w-auto">
               <DateRangePickerDropdown
                 value={
                   customStart
@@ -219,7 +222,7 @@ export const AnalyticsScreen: React.FC = () => {
                 }}
                 placeholder="Select date range"
                 showSummary={true}
-                triggerClassName="text-xs h-8 px-2.5 rounded-xl border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700"
+                triggerClassName="w-full sm:w-auto justify-between text-xs h-8 px-2.5 rounded-xl border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700"
                 calendarClassName="rounded-2xl border-stone-200/80 dark:border-stone-800 shadow-lg bg-white dark:bg-stone-900"
               />
             </SlideUp>
@@ -375,12 +378,12 @@ export const AnalyticsScreen: React.FC = () => {
                   {analytics.dailyTimeline.map((day) => (
                     <div
                       key={day.date}
-                      className="py-3 flex items-center justify-between text-xs text-stone-600 dark:text-stone-400 hover:bg-stone-50/70 dark:hover:bg-stone-800/50 px-2.5 rounded-xl transition-colors"
+                      className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-xs text-stone-600 dark:text-stone-400 hover:bg-stone-50/70 dark:hover:bg-stone-800/50 px-2.5 rounded-xl transition-colors"
                     >
-                      <span className="font-mono font-medium text-stone-900 dark:text-stone-100">
+                      <span className="font-mono font-medium text-stone-900 dark:text-stone-100 shrink-0">
                         {day.date}
                       </span>
-                      <div className="flex items-center gap-6">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-6">
                         <span>
                           <strong className="text-stone-900 dark:text-stone-100">
                             {day.scans}

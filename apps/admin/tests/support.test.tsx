@@ -196,4 +196,19 @@ describe('SupportScreen', () => {
       expect(screen.getAllByText('Fixed network sync worker queue backlog.')).toHaveLength(2);
     });
   });
+
+  it('wraps status filter tablist cleanly inside card width on mobile viewports', async () => {
+    vi.spyOn(api, 'getSupportTickets').mockResolvedValue(mockTicketsResponse);
+
+    renderSupportScreen();
+
+    await waitFor(() => {
+      expect(screen.getByRole('tablist', { name: /Filter support tickets/i })).toBeInTheDocument();
+    });
+
+    const tablist = screen.getByRole('tablist', { name: /Filter support tickets/i });
+    expect(tablist.className).toContain('flex-wrap');
+    expect(tablist.className).toContain('w-full');
+    expect(tablist.className).toContain('min-w-0');
+  });
 });

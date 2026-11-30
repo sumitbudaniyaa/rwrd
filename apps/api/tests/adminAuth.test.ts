@@ -5,6 +5,7 @@ import { authService } from '../src/services/authService.js';
 import { auditService } from '../src/services/auditService.js';
 import { db } from '../src/db/index.js';
 import { UnauthorizedError } from '../src/errors/appError.js';
+import { hashPassword } from '../src/utils/authCrypto.js';
 
 function getSetCookies(res: request.Response): string[] {
   const raw = res.headers['set-cookie'];
@@ -344,5 +345,138 @@ describe('Restaurant Admin Authentication & MFA Endpoints', () => {
     expect(status.subscriptionStatus).toBe('past_due');
     expect(status.inGracePeriod).toBe(false);
     expect(status.gracePeriodEndsAt).toBeNull();
+    expect(status.lastPlanId).toBeNull();
+  });
+
+  it('exposes lastPlanId for expired subscriptions while keeping unpaid lastPlanId null', async () => {
+    const expiredThreeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    vi.spyOn(db, 'select').mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: () =>
+            Promise.resolve([
+              {
+                status: 'active',
+                currentPeriodEnd: expiredThreeDaysAgo,
+                planId: 'plan-last-chosen',
+              },
+            ]),
+        }),
+      }),
+    } as never);
+
+    const expiredStatus = await authService.getRestaurantSubscriptionStatus(
+      '11111111-1111-1111-1111-111111111111',
+    );
+    expect(expiredStatus.subscriptionStatus).toBe('past_due');
+    expect(expiredStatus.hasActivePlan).toBe(false);
+    expect(expiredStatus.lastPlanId).toBe('plan-last-chosen');
+
+    vi.spyOn(db, 'select').mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: () =>
+            Promise.resolve([{ status: 'unpaid', currentPeriodEnd: null, planId: 'plan-ignored' }]),
+        }),
+      }),
+    } as never);
+
+    const unpaidStatus = await authService.getRestaurantSubscriptionStatus(
+      '11111111-1111-1111-1111-111111111111',
+    );
+    expect(unpaidStatus.subscriptionStatus).toBe('unpaid');
+    expect(unpaidStatus.lastPlanId).toBeNull();
+  });
+
+  it('POST /api/v1/admin/auth/login returns 403 ACCOUNT_SUSPENDED when password matches on a suspended restaurant', async () => {
+    const passwordHash = await hashPassword('CorrectPassword123!');
+    vi.spyOn(db, 'select').mockReturnValueOnce({
+      from: () => ({
+        innerJoin: () => ({
+          where: () => ({
+            limit: () =>
+              Promise.resolve([
+                {
+                  user: {
+                    id: 'user-susp-1',
+                    email: 'owner@suspended.com',
+                    passwordHash,
+                    fullName: 'Rohan Sharma',
+                    role: 'admin',
+                    isActive: true,
+                    totpEnabled: false,
+                    failedLoginAttempts: 0,
+                    lockedUntil: null,
+                    deletedAt: null,
+                  },
+                  restaurant: {
+                    id: '11111111-1111-1111-1111-111111111333',
+                    isActive: true,
+                    isSuspended: true,
+                  },
+                },
+              ]),
+          }),
+        }),
+      }),
+    } as never);
+
+    const res = await request(app).post('/api/v1/admin/auth/login').send({
+      email: 'owner@suspended.com',
+      password: 'CorrectPassword123!',
+    });
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('ACCOUNT_SUSPENDED');
+    expect(res.body.detail).toBe('Suspended account. Please contact support.');
+  });
+
+  it('POST /api/v1/admin/auth/login returns 401 Invalid email or password for wrong password on a suspended restaurant', async () => {
+    const passwordHash = await hashPassword('CorrectPassword123!');
+    vi.spyOn(db, 'select').mockReturnValueOnce({
+      from: () => ({
+        innerJoin: () => ({
+          where: () => ({
+            limit: () =>
+              Promise.resolve([
+                {
+                  user: {
+                    id: 'user-susp-2',
+                    email: 'owner@suspended.com',
+                    passwordHash,
+                    fullName: 'Rohan Sharma',
+                    role: 'admin',
+                    isActive: true,
+                    totpEnabled: false,
+                    failedLoginAttempts: 0,
+                    lockedUntil: null,
+                    deletedAt: null,
+                  },
+                  restaurant: {
+                    id: '11111111-1111-1111-1111-111111111333',
+                    isActive: true,
+                    isSuspended: true,
+                  },
+                },
+              ]),
+          }),
+        }),
+      }),
+    } as never);
+
+    vi.spyOn(db, 'update').mockReturnValueOnce({
+      set: () => ({
+        where: () => Promise.resolve(),
+      }),
+    } as never);
+
+    const res = await request(app).post('/api/v1/admin/auth/login').send({
+      email: 'owner@suspended.com',
+      password: 'WrongPassword123!',
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('UNAUTHORIZED');
+    expect(res.body.detail).toBe('Invalid email or password');
   });
 });

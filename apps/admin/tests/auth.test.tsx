@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { App } from '../src/App.js';
-import { api, setAccessToken } from '../src/services/api.js';
+import { ApiError, api, setAccessToken } from '../src/services/api.js';
 
 describe('Admin Authentication Flow', () => {
   beforeEach(() => {
@@ -306,6 +306,41 @@ describe('Admin Authentication Flow', () => {
     // User is automatically logged out and redirected to login screen
     await waitFor(() => {
       expect(screen.getByText('Sign in to rwrd Admin')).toBeInTheDocument();
+    });
+  });
+
+  it('displays suspended account support message when a suspended restaurant tries to sign in', async () => {
+    vi.spyOn(api, 'refresh').mockRejectedValue(new Error('No session'));
+    vi.spyOn(api, 'login').mockRejectedValueOnce(
+      new ApiError(
+        {
+          type: 'https://tiptable.in/errors/account-suspended',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Suspended account. Please contact support.',
+          instance: '/admin/auth/login',
+          code: 'ACCOUNT_SUSPENDED',
+          requestId: 'req-susp-1',
+        },
+        403,
+      ),
+    );
+
+    window.history.pushState({}, 'Login', '/admin/login');
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/^email/i), {
+      target: { value: 'owner@suspended.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/^password/i), {
+      target: { value: 'ValidPassword123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Suspended account. Please contact support.',
+      );
     });
   });
 });

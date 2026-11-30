@@ -355,6 +355,9 @@ describe('RestaurantManagementScreen Component', () => {
       expect(screen.getByText('The Bombay Canteen')).toBeDefined();
     });
 
+    // Redundant Details button should not render; clicking the row opens the details drawer
+    expect(screen.queryByRole('button', { name: /Details/i })).toBeNull();
+
     // Click on the restaurant row
     const restaurantRow = screen.getByText('The Bombay Canteen').closest('tr')!;
     fireEvent.click(restaurantRow);
@@ -369,6 +372,7 @@ describe('RestaurantManagementScreen Component', () => {
       expect(screen.getByText('Sameer Seth')).toBeDefined();
       expect(screen.getByText('sameer@bombaycanteen.com')).toBeDefined();
       expect(screen.getByText('Quarterly Growth')).toBeDefined();
+      expect(screen.queryByText(/MFA/i)).toBeNull();
     });
 
     // Click Close button dismisses drawer
@@ -378,5 +382,106 @@ describe('RestaurantManagementScreen Component', () => {
     await waitFor(() => {
       expect(screen.queryByText('Operational & Telemetry Metrics')).toBeNull();
     });
+  });
+
+  it('displays Grace Period and Past Due live badges across rows, filter tabs, and drawer header', async () => {
+    vi.spyOn(api, 'getRestaurants').mockResolvedValueOnce({
+      restaurants: [
+        {
+          ...mockRestaurantsResponse.restaurants[0]!,
+          id: 'rest-grace',
+          name: 'Grace Bistro',
+          slug: 'grace-bistro',
+          subscriptionStatus: 'active',
+          lifecycleStage: 'grace_period',
+          inGracePeriod: true,
+          gracePeriodEndsAt: '2026-12-03T00:00:00.000Z',
+          planName: '6 Months',
+          planPriceInr: 549,
+        },
+        {
+          ...mockRestaurantsResponse.restaurants[0]!,
+          id: 'rest-pastdue',
+          name: 'Expired Masala',
+          slug: 'expired-masala',
+          subscriptionStatus: 'past_due',
+          lifecycleStage: 'past_due',
+          inGracePeriod: false,
+          currentPeriodEnd: '2026-11-20T00:00:00.000Z',
+          planName: '1 Month',
+          planPriceInr: 99,
+        },
+      ],
+      pagination: { limit: 50, offset: 0, count: 2 },
+    });
+
+    vi.spyOn(api, 'getRestaurantDetails').mockResolvedValueOnce({
+      restaurant: {
+        ...mockRestaurantsResponse.restaurants[0]!,
+        id: 'rest-pastdue',
+        name: 'Expired Masala',
+        slug: 'expired-masala',
+        subscriptionStatus: 'past_due',
+        lifecycleStage: 'past_due',
+        inGracePeriod: false,
+        currentPeriodEnd: '2026-11-20T00:00:00.000Z',
+      },
+      owner: {
+        id: 'usr-pastdue',
+        fullName: 'Rohan Sharma',
+        email: 'rohan@expiredmasala.com',
+        role: 'admin',
+        totpEnabled: false,
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      subscription: {
+        id: 'sub-pastdue',
+        status: 'past_due',
+        lifecycleStage: 'past_due',
+        inGracePeriod: false,
+        gracePeriodEndsAt: null,
+        currentPeriodStart: '2026-10-20T00:00:00.000Z',
+        currentPeriodEnd: '2026-11-20T00:00:00.000Z',
+        trialEndsAt: null,
+        planId: 'plan-1m',
+        planName: '1 Month',
+        planCode: 'monthly',
+        priceInr: 99,
+        monthlyFeeInr: 99,
+      },
+      stats: {
+        staffCount: 4,
+        tablesCount: 10,
+        qrTokensCount: 10,
+        rootQrToken: 'pastdue-token',
+        tipsCount: 20,
+        totalTipsAmountInr: 1200,
+        reviewClicksCount: 12,
+        invoicesCount: 1,
+        totalBilledInr: 99,
+      },
+    });
+
+    renderWithProviders(<RestaurantManagementScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Grace Bistro')).toBeInTheDocument();
+      expect(screen.getByText('Expired Masala')).toBeInTheDocument();
+    });
+
+    // Status filter tabs and row badges
+    expect(screen.getAllByText('Grace Period').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Past Due').length).toBeGreaterThanOrEqual(2);
+
+    // Open drawer for Expired Masala -> header and subscription section must show Past Due, not Active
+    fireEvent.click(screen.getByText('Expired Masala').closest('tr')!);
+
+    await waitFor(() => {
+      expect(screen.getByText('Subscription & Billing')).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('Past Due').length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText('MFA Inactive')).not.toBeInTheDocument();
+    expect(screen.queryByText('MFA Enabled')).not.toBeInTheDocument();
   });
 });

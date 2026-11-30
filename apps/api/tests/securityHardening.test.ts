@@ -93,6 +93,7 @@ describe('M7-T93 Security Hardening Regression Suite', () => {
         inGracePeriod: false,
         currentPeriodEnd: null,
         gracePeriodEndsAt: null,
+        lastPlanId: null,
       });
 
       const rotated = await authService.rotateRefreshToken('raw-token-123', 'admin');

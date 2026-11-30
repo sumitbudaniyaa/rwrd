@@ -320,4 +320,20 @@ describe('QrManagementScreen', () => {
       expect(deleteSpy).toHaveBeenCalledWith('rest-123', 'tbl-1');
     });
   });
+
+  it('uses mobile-safe wrapping and non-overflowing URL container classes for the general QR card', async () => {
+    vi.spyOn(api, 'getQrList').mockResolvedValueOnce(mockQrData);
+
+    renderWithProviders(<QrManagementScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('http://localhost:3000/r/root-token-xyz')).toBeInTheDocument();
+    });
+
+    const urlBox = screen.getByText('http://localhost:3000/r/root-token-xyz');
+    expect(urlBox.className).toContain('w-full');
+    expect(urlBox.className).toContain('min-w-0');
+    expect(urlBox.className).toContain('sm:min-w-[200px]');
+    expect(urlBox.className).not.toMatch(/(?:^|\s)min-w-\[200px\](?:\s|$)/);
+  });
 });

@@ -2,6 +2,7 @@ import { gte, eq, sql, and } from 'drizzle-orm';
 import { db, type Database } from '../db/index.js';
 import { withSystemContext } from '../db/rls.js';
 import { env } from '../config/env.js';
+import { PLAN_GRACE_PERIOD_MS } from '../utils/subscriptionStatus.js';
 import {
   formatDateInTimeZone,
   getDayStartUtc,
@@ -76,6 +77,7 @@ export class PlatformMetricsRepository {
     // postgres.js never receives unserialized JS Date instances during parameter binding.
     const startOfTodayIso = startOfToday.toISOString();
     const rolling30dAgoIso = rolling30dAgo.toISOString();
+    const graceCutoffIso = new Date(now.getTime() - PLAN_GRACE_PERIOD_MS).toISOString();
 
     const [
       restaurantStatsRows,
@@ -93,9 +95,9 @@ export class PlatformMetricsRepository {
             totalRestaurants: sql<number>`count(*)::int`,
             suspendedRestaurants: sql<number>`count(*) filter (where ${restaurants.isSuspended} = true)::int`,
             churnedRestaurants: sql<number>`count(*) filter (where ${subscriptions.status} = 'cancelled')::int`,
-            activeRestaurants: sql<number>`count(*) filter (where ${restaurants.isSuspended} = false and ${restaurants.isActive} = true and coalesce(${subscriptions.status}, 'unpaid') not in ('unpaid', 'cancelled'))::int`,
+            activeRestaurants: sql<number>`count(*) filter (where ${restaurants.isSuspended} = false and ${restaurants.isActive} = true and coalesce(${subscriptions.status}, 'unpaid') in ('active', 'trial') and (${subscriptions.currentPeriodEnd} is null or ${subscriptions.currentPeriodEnd} >= ${graceCutoffIso}::timestamptz))::int`,
             newRestaurants30d: sql<number>`count(*) filter (where ${restaurants.createdAt} >= ${rolling30dAgoIso}::timestamptz)::int`,
-            estimatedMrrInr: sql<number>`coalesce(sum(${billingPlans.monthlyFeeInr}) filter (where ${restaurants.isSuspended} = false and ${restaurants.isActive} = true and coalesce(${subscriptions.status}, 'unpaid') not in ('unpaid', 'cancelled')), 0)::int`,
+            estimatedMrrInr: sql<number>`coalesce(sum(${billingPlans.monthlyFeeInr}) filter (where ${restaurants.isSuspended} = false and ${restaurants.isActive} = true and coalesce(${subscriptions.status}, 'unpaid') in ('active', 'trial') and (${subscriptions.currentPeriodEnd} is null or ${subscriptions.currentPeriodEnd} >= ${graceCutoffIso}::timestamptz)), 0)::int`,
           })
           .from(restaurants)
           .leftJoin(subscriptions, eq(restaurants.id, subscriptions.restaurantId))

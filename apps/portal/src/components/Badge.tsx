@@ -1,8 +1,10 @@
 import React from 'react';
 import { cn } from '@tiptable/ui';
 
+export type BadgeVariant = 'neutral' | 'success' | 'warning' | 'danger' | 'accent';
+
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  variant?: 'neutral' | 'success' | 'warning' | 'danger' | 'accent';
+  variant?: BadgeVariant;
 }
 
 export const Badge: React.FC<BadgeProps> = ({

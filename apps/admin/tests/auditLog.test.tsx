@@ -156,4 +156,21 @@ describe('AuditLogScreen Component', () => {
     expect(screen.queryByText('Details')).toBeNull();
     expect(screen.queryByText('Inspect Diff')).toBeNull();
   });
+
+  it('wraps Filter By pills cleanly on narrow mobile viewports', async () => {
+    vi.spyOn(api, 'getAuditLogs').mockResolvedValueOnce(mockAuditLogsResponse);
+
+    renderWithProviders(<AuditLogScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Filter By:')).toBeDefined();
+    });
+
+    const filterContainer = screen.getByText('Filter By:').parentElement!;
+    expect(filterContainer.className).toContain('flex-wrap');
+    expect(filterContainer.className).toContain('min-w-0');
+    expect(screen.getByRole('button', { name: 'All Events' }).className).toContain(
+      'whitespace-nowrap',
+    );
+  });
 });

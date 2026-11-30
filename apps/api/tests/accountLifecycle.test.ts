@@ -289,6 +289,7 @@ describe('Account Lifecycle & Unpaid 14-Day Expiration Policy', () => {
         inGracePeriod: false,
         currentPeriodEnd: null,
         gracePeriodEndsAt: null,
+        lastPlanId: null,
       });
 
       // isRestaurantExpiredUnpaid returns true

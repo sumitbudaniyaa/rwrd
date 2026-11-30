@@ -14,15 +14,124 @@ import {
   Coins01Icon,
   StarIcon,
   Invoice01Icon,
-  ArrowRight01Icon,
 } from '@hugeicons/core-free-icons';
 import { SlideUp, FadeIn, MotionButton, useToast } from '@tiptable/ui';
-import { Badge } from '../components/Badge.js';
+import { Badge, type BadgeVariant } from '../components/Badge.js';
 import { useAuth } from '../context/AuthContext.js';
 import { portalEnv } from '../config/env.js';
-import { api, type PortalRestaurantItem, type OnboardRestaurantInput } from '../services/api.js';
+import {
+  api,
+  type PortalRestaurantItem,
+  type OnboardRestaurantInput,
+  type RestaurantSubscriptionDetails,
+} from '../services/api.js';
 
-type StatusFilter = 'all' | 'active' | 'unpaid' | 'suspended';
+type StatusFilter = 'all' | 'active' | 'grace_period' | 'past_due' | 'unpaid' | 'suspended';
+
+interface StatusMeta {
+  variant: BadgeVariant;
+  label: string;
+  detail?: string | undefined;
+}
+
+function resolveRestaurantStatusMeta(rest: {
+  isSuspended?: boolean | undefined;
+  isActive?: boolean | undefined;
+  suspensionReason?: string | null | undefined;
+  subscriptionStatus?: string | null | undefined;
+  lifecycleStage?: string | undefined;
+  inGracePeriod?: boolean | undefined;
+  gracePeriodEndsAt?: string | null | undefined;
+  currentPeriodEnd?: string | null | undefined;
+  planName?: string | null | undefined;
+  planPriceInr?: number | null | undefined;
+}): StatusMeta {
+  if (rest.isSuspended) {
+    return {
+      variant: 'danger',
+      label: 'Suspended',
+      detail: rest.suspensionReason || undefined,
+    };
+  }
+  if (
+    rest.subscriptionStatus === 'unpaid' ||
+    rest.lifecycleStage === 'unpaid' ||
+    rest.isActive === false
+  ) {
+    return {
+      variant: 'warning',
+      label: 'Unpaid',
+      detail: 'Pending Payment',
+    };
+  }
+  if (rest.subscriptionStatus === 'cancelled' || rest.lifecycleStage === 'cancelled') {
+    return {
+      variant: 'danger',
+      label: 'Cancelled',
+      detail: rest.planName || undefined,
+    };
+  }
+  if (rest.subscriptionStatus === 'past_due' || rest.lifecycleStage === 'past_due') {
+    const endedLabel = rest.currentPeriodEnd
+      ? `Ended ${new Date(rest.currentPeriodEnd).toLocaleDateString()}`
+      : 'Expired';
+    return {
+      variant: 'danger',
+      label: 'Past Due',
+      detail: rest.planName ? `${rest.planName} • ${endedLabel}` : endedLabel,
+    };
+  }
+  if (rest.inGracePeriod || rest.lifecycleStage === 'grace_period') {
+    const graceLabel = rest.gracePeriodEndsAt
+      ? `Grace ends ${new Date(rest.gracePeriodEndsAt).toLocaleDateString()}`
+      : 'Within 48h grace';
+    return {
+      variant: 'warning',
+      label: 'Grace Period',
+      detail: rest.planName ? `${rest.planName} • ${graceLabel}` : graceLabel,
+    };
+  }
+  if (rest.subscriptionStatus === 'trial' || rest.lifecycleStage === 'trial') {
+    return {
+      variant: 'accent',
+      label: 'Trial',
+      detail: rest.planName || undefined,
+    };
+  }
+  const activeDetail =
+    rest.planName && rest.planPriceInr != null
+      ? `${rest.planName} • ₹${rest.planPriceInr}`
+      : rest.planName || undefined;
+  return {
+    variant: 'success',
+    label: 'Active',
+    detail: activeDetail,
+  };
+}
+
+function resolveSubscriptionCardBadge(sub: RestaurantSubscriptionDetails | null): {
+  variant: BadgeVariant;
+  label: string;
+} {
+  if (!sub || sub.status === 'unpaid' || sub.lifecycleStage === 'unpaid') {
+    return { variant: 'warning', label: 'Unpaid' };
+  }
+  if (sub.inGracePeriod || sub.lifecycleStage === 'grace_period') {
+    return { variant: 'warning', label: 'Grace Period' };
+  }
+  switch (sub.status) {
+    case 'active':
+      return { variant: 'success', label: 'Active' };
+    case 'trial':
+      return { variant: 'accent', label: 'Trial' };
+    case 'past_due':
+      return { variant: 'danger', label: 'Past Due' };
+    case 'cancelled':
+      return { variant: 'danger', label: 'Cancelled' };
+    default:
+      return { variant: 'neutral', label: sub.status };
+  }
+}
 
 const establishmentTypes = [
   { id: 'casual_dining', label: 'Casual Dining' },
@@ -481,6 +590,8 @@ export const RestaurantManagementScreen: React.FC = () => {
                 [
                   { id: 'all', label: 'All' },
                   { id: 'active', label: 'Active' },
+                  { id: 'grace_period', label: 'Grace Period' },
+                  { id: 'past_due', label: 'Past Due' },
                   { id: 'unpaid', label: 'Unpaid' },
                   { id: 'suspended', label: 'Suspended' },
                 ] as const
@@ -565,8 +676,18 @@ export const RestaurantManagementScreen: React.FC = () => {
                     {restaurantsData.restaurants.map((rest) => (
                       <tr
                         key={rest.id}
+                        tabIndex={0}
                         onClick={() => setSelectedRestaurantId(rest.id)}
-                        className="hover:bg-stone-50/80 dark:hover:bg-stone-800/60 transition-colors cursor-pointer group"
+                        onKeyDown={(e) => {
+                          if (
+                            e.target === e.currentTarget &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                            e.preventDefault();
+                            setSelectedRestaurantId(rest.id);
+                          }
+                        }}
+                        className="hover:bg-stone-50/80 dark:hover:bg-stone-800/60 transition-colors cursor-pointer group focus:outline-none focus-visible:bg-stone-50/80 dark:focus-visible:bg-stone-800/60"
                         title="Click to view full restaurant details"
                       >
                         <td className="py-3 px-4 font-medium text-stone-900 dark:text-stone-100">
@@ -590,63 +711,34 @@ export const RestaurantManagementScreen: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          {rest.isSuspended ? (
-                            <div className="flex flex-col gap-0.5">
-                              <Badge variant="danger">Suspended</Badge>
-                              {rest.suspensionReason && (
-                                <span className="text-[10px] text-stone-400 dark:text-stone-500 truncate max-w-xs">
-                                  {rest.suspensionReason}
-                                </span>
-                              )}
-                            </div>
-                          ) : rest.subscriptionStatus === 'unpaid' || !rest.isActive ? (
-                            <div className="flex flex-col gap-0.5">
-                              <Badge variant="warning">Unpaid</Badge>
-                              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                                Pending Payment
-                              </span>
-                            </div>
-                          ) : rest.subscriptionStatus === 'past_due' ? (
-                            <div className="flex flex-col gap-0.5">
-                              <Badge variant="warning">Past Due</Badge>
-                              {rest.planName && (
-                                <span className="text-[10px] text-stone-400 dark:text-stone-500">
-                                  {rest.planName}
-                                </span>
-                              )}
-                            </div>
-                          ) : rest.subscriptionStatus === 'cancelled' ? (
-                            <Badge variant="danger">Cancelled</Badge>
-                          ) : (
-                            <div className="flex flex-col gap-0.5">
-                              <Badge variant="success">Active</Badge>
-                              {rest.planName && (
-                                <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">
-                                  {rest.planName} • ₹{rest.planPriceInr}
-                                </span>
-                              )}
-                            </div>
-                          )}
+                          {(() => {
+                            const statusMeta = resolveRestaurantStatusMeta(rest);
+                            return (
+                              <div className="flex flex-col gap-0.5">
+                                <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                                {statusMeta.detail && (
+                                  <span
+                                    className={`text-[10px] truncate max-w-xs ${
+                                      statusMeta.label === 'Unpaid' ||
+                                      statusMeta.label === 'Grace Period'
+                                        ? 'text-amber-600 dark:text-amber-400 font-medium'
+                                        : statusMeta.label === 'Past Due'
+                                          ? 'text-rose-600 dark:text-rose-400 font-medium'
+                                          : 'text-stone-400 dark:text-stone-500 font-mono'
+                                    }`}
+                                  >
+                                    {statusMeta.detail}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 px-4 text-stone-500 dark:text-stone-400 font-mono text-[11px]">
                           {new Date(rest.createdAt).toISOString().slice(0, 10)}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
-                            {/* View Details button */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedRestaurantId(rest.id);
-                              }}
-                              className="px-2 py-1 rounded-md text-[11px] font-medium bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 transition-colors flex items-center gap-1 cursor-pointer"
-                              title="View Full Details"
-                            >
-                              <HugeiconsIcon icon={ArrowRight01Icon} className="w-3 h-3" />
-                              <span>Details</span>
-                            </button>
-
                             {/* Impersonate button */}
                             <button
                               type="button"
@@ -1341,18 +1433,28 @@ export const RestaurantManagementScreen: React.FC = () => {
                       <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 leading-tight">
                         {detailsData?.restaurant.name || 'Restaurant Details'}
                       </h2>
-                      {detailsData?.restaurant && (
-                        <>
-                          {detailsData.restaurant.isSuspended ? (
-                            <Badge variant="danger">Suspended</Badge>
-                          ) : detailsData.restaurant.subscriptionStatus === 'unpaid' ||
-                            !detailsData.restaurant.isActive ? (
-                            <Badge variant="warning">Unpaid</Badge>
-                          ) : (
-                            <Badge variant="success">Active</Badge>
-                          )}
-                        </>
-                      )}
+                      {detailsData?.restaurant &&
+                        (() => {
+                          const headerStatus = resolveRestaurantStatusMeta({
+                            ...detailsData.restaurant,
+                            subscriptionStatus:
+                              detailsData.restaurant.subscriptionStatus ??
+                              detailsData.subscription?.status,
+                            lifecycleStage:
+                              detailsData.restaurant.lifecycleStage ??
+                              detailsData.subscription?.lifecycleStage,
+                            inGracePeriod:
+                              detailsData.restaurant.inGracePeriod ??
+                              detailsData.subscription?.inGracePeriod,
+                            gracePeriodEndsAt:
+                              detailsData.restaurant.gracePeriodEndsAt ??
+                              detailsData.subscription?.gracePeriodEndsAt,
+                            currentPeriodEnd:
+                              detailsData.restaurant.currentPeriodEnd ??
+                              detailsData.subscription?.currentPeriodEnd,
+                          });
+                          return <Badge variant={headerStatus.variant}>{headerStatus.label}</Badge>;
+                        })()}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="font-mono text-xs text-stone-500 dark:text-stone-400">
@@ -1527,11 +1629,6 @@ export const RestaurantManagementScreen: React.FC = () => {
                             </div>
                             <div className="flex items-center gap-2">
                               <Badge variant="neutral">{detailsData.owner.role}</Badge>
-                              {detailsData.owner.totpEnabled ? (
-                                <Badge variant="success">MFA Enabled</Badge>
-                              ) : (
-                                <Badge variant="warning">MFA Inactive</Badge>
-                              )}
                             </div>
                           </div>
                           <div className="text-[11px] text-stone-400 dark:text-stone-500 pt-2 border-t border-stone-200/50 dark:border-stone-700/50 flex justify-between">
@@ -1565,19 +1662,10 @@ export const RestaurantManagementScreen: React.FC = () => {
                               {detailsData.subscription?.priceInr ?? 0}
                             </span>
                           </div>
-                          <Badge
-                            variant={
-                              detailsData.subscription?.status === 'active'
-                                ? 'success'
-                                : detailsData.subscription?.status === 'past_due'
-                                  ? 'warning'
-                                  : detailsData.subscription?.status === 'cancelled'
-                                    ? 'danger'
-                                    : 'neutral'
-                            }
-                          >
-                            {detailsData.subscription?.status || 'unpaid'}
-                          </Badge>
+                          {(() => {
+                            const subBadge = resolveSubscriptionCardBadge(detailsData.subscription);
+                            return <Badge variant={subBadge.variant}>{subBadge.label}</Badge>;
+                          })()}
                         </div>
 
                         {detailsData.subscription && (
@@ -1602,6 +1690,15 @@ export const RestaurantManagementScreen: React.FC = () => {
                                 ).toLocaleDateString()}
                               </span>
                             </div>
+                            {detailsData.subscription.inGracePeriod &&
+                              detailsData.subscription.gracePeriodEndsAt && (
+                                <div className="col-span-2 pt-1 text-amber-600 dark:text-amber-400 font-medium">
+                                  Grace window ends{' '}
+                                  {new Date(
+                                    detailsData.subscription.gracePeriodEndsAt,
+                                  ).toLocaleString()}
+                                </div>
+                              )}
                           </div>
                         )}
                       </div>

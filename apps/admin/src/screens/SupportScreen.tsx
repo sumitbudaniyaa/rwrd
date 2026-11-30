@@ -156,12 +156,12 @@ export const SupportScreen: React.FC = () => {
 
       {/* Filter Tabs & Search Bar */}
       <SlideUp delay={0.05}>
-        <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
           {/* Status Tabs with beUI spring gliding active pill */}
           <div
             role="tablist"
             aria-label="Filter support tickets by status"
-            className="inline-flex items-center gap-1 bg-stone-100/90 dark:bg-stone-800/80 p-1 rounded-xl border border-stone-200/70 dark:border-stone-700 overflow-x-auto max-w-full"
+            className="flex flex-wrap md:inline-flex md:flex-nowrap items-center gap-1 bg-stone-100/90 dark:bg-stone-800/80 p-1 rounded-xl border border-stone-200/70 dark:border-stone-700 w-full md:w-auto min-w-0"
           >
             {(
               [
@@ -350,7 +350,7 @@ export const SupportScreen: React.FC = () => {
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                         Category

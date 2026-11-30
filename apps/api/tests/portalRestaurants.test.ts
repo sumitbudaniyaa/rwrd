@@ -119,6 +119,75 @@ describe('Portal Restaurant Management Routes', () => {
     expect(res.body.restaurants[0].subscriptionStatus).toBe('unpaid');
   });
 
+  it('GET /api/v1/portal/restaurants evaluates grace_period and post-grace past_due statuses live', async () => {
+    const expiredPostGrace = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    const expiredInGrace = new Date(Date.now() - 12 * 60 * 60 * 1000);
+
+    vi.spyOn(db, 'select').mockReturnValueOnce({
+      from: () => ({
+        leftJoin: () => ({
+          leftJoin: () => ({
+            where: () => ({
+              orderBy: () => ({
+                limit: () => ({
+                  offset: () => [
+                    {
+                      ...mockRestaurantRecord,
+                      id: 'rest-expired',
+                      name: 'Expired Post Grace Bistro',
+                      isActive: true,
+                      isSuspended: false,
+                      subscriptionStatus: 'active',
+                      currentPeriodEnd: expiredPostGrace,
+                      planId: 'plan-1m',
+                      planName: '1 Month',
+                      planCode: 'monthly',
+                      planPriceInr: 99,
+                      planDurationMonths: 1,
+                    },
+                    {
+                      ...mockRestaurantRecord,
+                      id: 'rest-grace',
+                      name: 'Grace Window Cafe',
+                      isActive: true,
+                      isSuspended: false,
+                      subscriptionStatus: 'active',
+                      currentPeriodEnd: expiredInGrace,
+                      planId: 'plan-6m',
+                      planName: '6 Months',
+                      planCode: 'semi_annual',
+                      planPriceInr: 549,
+                      planDurationMonths: 6,
+                    },
+                  ],
+                }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    } as any);
+
+    const res = await request(app)
+      .get('/api/v1/portal/restaurants')
+      .set('Authorization', `Bearer ${supportToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.restaurants).toHaveLength(2);
+
+    const expiredRow = res.body.restaurants[0];
+    expect(expiredRow.subscriptionStatus).toBe('past_due');
+    expect(expiredRow.lifecycleStage).toBe('past_due');
+    expect(expiredRow.inGracePeriod).toBe(false);
+    expect(expiredRow.planName).toBe('1 Month');
+
+    const graceRow = res.body.restaurants[1];
+    expect(graceRow.subscriptionStatus).toBe('active');
+    expect(graceRow.lifecycleStage).toBe('grace_period');
+    expect(graceRow.inGracePeriod).toBe(true);
+    expect(graceRow.gracePeriodEndsAt).toBeTruthy();
+  });
+
   it('POST /api/v1/portal/restaurants creates restaurant, root QR, and owner user with audit log', async () => {
     // Transaction mock (slug uniqueness returns [], defaultPlan lookup returns plan)
     vi.spyOn(db, 'transaction').mockImplementationOnce(async (cb: any) => {

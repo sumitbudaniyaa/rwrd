@@ -14,10 +14,10 @@ import { env } from '../config/env.js';
 import { verifyPassword, generateSecureToken, hashToken } from '../utils/authCrypto.js';
 import { mfaService } from './mfaService.js';
 import { decryptSecret } from './crypto.js';
-import { RateLimitError, UnauthorizedError } from '../errors/appError.js';
+import { ForbiddenError, RateLimitError, UnauthorizedError } from '../errors/appError.js';
 import { logger } from '../utils/logger.js';
 import { accountLifecycleService } from './accountLifecycleService.js';
-import { PLAN_GRACE_PERIOD_MS } from '../repositories/qrTokenRepository.js';
+import { evaluateSubscriptionLifecycle } from '../utils/subscriptionStatus.js';
 
 export type AuthRealm = 'admin' | 'portal';
 
@@ -81,6 +81,7 @@ export interface AuthenticatedUser {
   inGracePeriod?: boolean;
   currentPeriodEnd?: string | null;
   gracePeriodEndsAt?: string | null;
+  lastPlanId?: string | null;
 }
 
 export interface RestaurantSubscriptionStatusInfo {
@@ -89,6 +90,7 @@ export interface RestaurantSubscriptionStatusInfo {
   inGracePeriod: boolean;
   currentPeriodEnd: string | null;
   gracePeriodEndsAt: string | null;
+  lastPlanId: string | null;
 }
 
 export class AuthService {
@@ -144,48 +146,22 @@ export class AuthService {
         .select({
           status: subscriptions.status,
           currentPeriodEnd: subscriptions.currentPeriodEnd,
+          planId: subscriptions.planId,
         })
         .from(subscriptions)
         .where(eq(subscriptions.restaurantId, restaurantId))
         .limit(1),
     );
 
-    if (!sub) {
-      return {
-        hasActivePlan: false,
-        subscriptionStatus: 'unpaid',
-        inGracePeriod: false,
-        currentPeriodEnd: null,
-        gracePeriodEndsAt: null,
-      };
-    }
-
-    const periodEndIso = new Date(sub.currentPeriodEnd).toISOString();
-
-    if (sub.status === 'cancelled' || sub.status === 'unpaid') {
-      return {
-        hasActivePlan: false,
-        subscriptionStatus: sub.status,
-        inGracePeriod: false,
-        currentPeriodEnd: periodEndIso,
-        gracePeriodEndsAt: null,
-      };
-    }
-
-    const periodEndMs = new Date(sub.currentPeriodEnd).getTime();
-    const graceEndMs = periodEndMs + PLAN_GRACE_PERIOD_MS;
-    const nowMs = Date.now();
-    const isWithinGrace = nowMs <= graceEndMs;
-
-    const hasActivePlan = isWithinGrace && (sub.status === 'active' || sub.status === 'trial');
-    const inGracePeriod = hasActivePlan && nowMs > periodEndMs;
+    const evaluated = evaluateSubscriptionLifecycle(sub);
 
     return {
-      hasActivePlan,
-      subscriptionStatus: hasActivePlan ? sub.status : 'past_due',
-      inGracePeriod,
-      currentPeriodEnd: periodEndIso,
-      gracePeriodEndsAt: inGracePeriod ? new Date(graceEndMs).toISOString() : null,
+      hasActivePlan: evaluated.hasActivePlan,
+      subscriptionStatus: evaluated.status,
+      inGracePeriod: evaluated.inGracePeriod,
+      currentPeriodEnd: evaluated.currentPeriodEnd,
+      gracePeriodEndsAt: evaluated.gracePeriodEndsAt,
+      lastPlanId: sub && sub.status !== 'unpaid' ? (sub.planId ?? null) : null,
     };
   }
 
@@ -215,7 +191,7 @@ export class AuthService {
         .limit(1),
     );
 
-    if (!user || user.restaurant.isSuspended || !user.restaurant.isActive) {
+    if (!user || !user.restaurant.isActive) {
       throw new UnauthorizedError('Invalid email or password');
     }
 
@@ -262,6 +238,10 @@ export class AuthService {
           })
           .where(eq(restaurantUsers.id, user.user.id)),
       );
+    }
+
+    if (user.restaurant.isSuspended) {
+      throw new ForbiddenError('Suspended account. Please contact support.', 'ACCOUNT_SUSPENDED');
     }
 
     const planInfo = await this.getRestaurantSubscriptionStatus(user.restaurant.id);
@@ -311,6 +291,7 @@ export class AuthService {
           inGracePeriod: planInfo.inGracePeriod,
           currentPeriodEnd: planInfo.currentPeriodEnd,
           gracePeriodEndsAt: planInfo.gracePeriodEndsAt,
+          lastPlanId: planInfo.lastPlanId,
         },
       };
     }
@@ -362,6 +343,7 @@ export class AuthService {
         inGracePeriod: planInfo.inGracePeriod,
         currentPeriodEnd: planInfo.currentPeriodEnd,
         gracePeriodEndsAt: planInfo.gracePeriodEndsAt,
+        lastPlanId: planInfo.lastPlanId,
       },
     };
   }
@@ -407,8 +389,12 @@ export class AuthService {
         .limit(1),
     );
 
-    if (!record || record.restaurant.isSuspended || !record.restaurant.isActive) {
-      throw new UnauthorizedError('User account not found or suspended');
+    if (!record || !record.restaurant.isActive) {
+      throw new UnauthorizedError('User account not found or inactive');
+    }
+
+    if (record.restaurant.isSuspended) {
+      throw new ForbiddenError('Suspended account. Please contact support.', 'ACCOUNT_SUSPENDED');
     }
 
     if (isRecoveryCode) {
@@ -485,6 +471,7 @@ export class AuthService {
         inGracePeriod: planInfo.inGracePeriod,
         currentPeriodEnd: planInfo.currentPeriodEnd,
         gracePeriodEndsAt: planInfo.gracePeriodEndsAt,
+        lastPlanId: planInfo.lastPlanId,
       },
     };
   }

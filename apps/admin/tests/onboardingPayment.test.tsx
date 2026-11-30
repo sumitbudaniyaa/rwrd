@@ -58,13 +58,20 @@ const mockBillingPlans = [
   },
 ];
 
-const renderWithContext = (ui: React.ReactElement, refreshUserMock = vi.fn()) => {
+const renderWithContext = (
+  ui: React.ReactElement,
+  refreshUserMock = vi.fn(),
+  userOverrides?: Partial<typeof mockUnpaidUser> & {
+    subscriptionStatus?: string;
+    lastPlanId?: string | null;
+  },
+) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
 
   const authValue = {
-    user: mockUnpaidUser,
+    user: { ...mockUnpaidUser, ...userOverrides },
     restaurant: mockRestaurant,
     accessToken: 'mock.token',
     tempToken: null,
@@ -167,6 +174,57 @@ describe('Onboarding Payment Screen', () => {
     // Click Confirm & Activate
     const confirmBtn = screen.getByRole('button', { name: /confirm & activate/i });
     fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(paySpy).toHaveBeenCalledWith('plan-1');
+      expect(refreshUserMock).toHaveBeenCalled();
+    });
+  });
+
+  it('renders reactivation copy, replaces Popular with Last Chosen Plan, and pre-selects lastPlanId when subscription ended', async () => {
+    vi.spyOn(api, 'getBillingPlans').mockResolvedValueOnce({ plans: mockBillingPlans });
+    const paySpy = vi.spyOn(api, 'completeOnboardingPayment').mockResolvedValueOnce({
+      message: 'Plan "1 Month" successfully activated',
+      accessToken: 'fresh.reactivated.token',
+      subscription: {
+        planId: 'plan-1',
+        planName: '1 Month',
+        priceInr: 99,
+        durationMonths: 1,
+        status: 'active',
+        currentPeriodEnd: '2027-01-30T00:00:00Z',
+      },
+      hasActivePlan: true,
+    });
+    const refreshUserMock = vi.fn().mockResolvedValue(undefined);
+
+    renderWithContext(<OnboardingPaymentScreen />, refreshUserMock, {
+      hasActivePlan: false,
+      subscriptionStatus: 'past_due',
+      lastPlanId: 'plan-1',
+    });
+
+    expect(screen.getByText(/subscription reactivation/i)).toBeInTheDocument();
+    expect(screen.getByText(/reactivate your subscription/i)).toBeInTheDocument();
+    expect(screen.getByText(/your subscription has ended/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText('Last Chosen')).toBeInTheDocument();
+      expect(screen.getByText('Last Chosen Plan')).toBeInTheDocument();
+      expect(screen.getByText('1 Month Plan Selected')).toBeInTheDocument();
+      expect(screen.getByText('₹99 INR')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Popular')).not.toBeInTheDocument();
+    expect(screen.queryByText('Popular (6 Mos)')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /proceed to pay/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/reactivate plan payment/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /confirm & reactivate/i }));
 
     await waitFor(() => {
       expect(paySpy).toHaveBeenCalledWith('plan-1');

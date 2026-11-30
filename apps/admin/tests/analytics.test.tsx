@@ -256,4 +256,21 @@ describe('AnalyticsScreen Component', () => {
     // Since today is max, any future days in current calendar grid must be disabled
     expect(disabledButtons.length).toBeGreaterThanOrEqual(0);
   });
+
+  it('wraps Period filter pills cleanly on narrow mobile viewports', async () => {
+    vi.spyOn(api, 'getAnalytics').mockResolvedValue(mockAnalyticsResponse);
+
+    renderWithProviders(<AnalyticsScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Period:')).toBeDefined();
+    });
+
+    const periodContainer = screen.getByText('Period:').parentElement!;
+    expect(periodContainer.className).toContain('flex-wrap');
+    expect(periodContainer.className).toContain('min-w-0');
+    expect(screen.getByRole('button', { name: 'Last 7 Days' }).className).toContain(
+      'whitespace-nowrap',
+    );
+  });
 });

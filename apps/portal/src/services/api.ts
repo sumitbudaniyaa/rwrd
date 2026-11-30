@@ -45,6 +45,9 @@ export interface MeResponse {
   user: PlatformUser;
 }
 
+export type SubscriptionLifecycleStage =
+  'unpaid' | 'trial' | 'active' | 'grace_period' | 'past_due' | 'cancelled' | 'suspended';
+
 export interface PortalRestaurantItem {
   id: string;
   name: string;
@@ -63,6 +66,9 @@ export interface PortalRestaurantItem {
   updatedAt: string;
   subscriptionId?: string | null;
   subscriptionStatus?: 'unpaid' | 'trial' | 'active' | 'past_due' | 'cancelled' | null;
+  lifecycleStage?: SubscriptionLifecycleStage;
+  inGracePeriod?: boolean;
+  gracePeriodEndsAt?: string | null;
   currentPeriodEnd?: string | null;
   planId?: string | null;
   planName?: string | null;
@@ -93,6 +99,9 @@ export interface RestaurantOwnerDetails {
 export interface RestaurantSubscriptionDetails {
   id: string;
   status: 'unpaid' | 'trial' | 'active' | 'past_due' | 'cancelled';
+  lifecycleStage?: SubscriptionLifecycleStage;
+  inGracePeriod?: boolean;
+  gracePeriodEndsAt?: string | null;
   currentPeriodStart: string;
   currentPeriodEnd: string;
   trialEndsAt: string | null;
@@ -341,6 +350,9 @@ export interface SubscriptionItem {
   priceInr?: number | null;
   durationMonths?: number | null;
   status: 'trial' | 'active' | 'past_due' | 'cancelled' | 'unpaid';
+  lifecycleStage?: SubscriptionLifecycleStage;
+  inGracePeriod?: boolean;
+  gracePeriodEndsAt?: string | null;
   trialEndsAt?: string | null;
   currentPeriodStart?: string | null;
   currentPeriodEnd?: string | null;

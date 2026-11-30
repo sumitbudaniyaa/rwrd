@@ -440,6 +440,7 @@ authAdminRouter.get(
             inGracePeriod: false,
             currentPeriodEnd: null,
             gracePeriodEndsAt: null,
+            lastPlanId: null,
           };
 
       res.status(200).json({
@@ -450,6 +451,7 @@ authAdminRouter.get(
           inGracePeriod: req.user?.isImpersonated ? false : planInfo.inGracePeriod,
           currentPeriodEnd: req.user?.isImpersonated ? null : planInfo.currentPeriodEnd,
           gracePeriodEndsAt: req.user?.isImpersonated ? null : planInfo.gracePeriodEndsAt,
+          lastPlanId: req.user?.isImpersonated ? null : planInfo.lastPlanId,
         },
         restaurant: restaurantData,
         impersonation: req.user?.isImpersonated

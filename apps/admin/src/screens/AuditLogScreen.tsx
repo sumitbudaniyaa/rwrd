@@ -64,7 +64,7 @@ export const AuditLogScreen: React.FC = () => {
       <SlideUp>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                 audit trail & history
               </h1>
@@ -101,9 +101,12 @@ export const AuditLogScreen: React.FC = () => {
 
       {/* Filter Tabs */}
       <SlideUp delay={50}>
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800 shadow-2xs">
-          <motion.div layoutRoot className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mr-2 flex items-center gap-1 select-none">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800 shadow-2xs min-w-0">
+          <motion.div
+            layoutRoot
+            className="flex flex-wrap items-center gap-1.5 min-w-0 w-full sm:w-auto"
+          >
+            <span className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mr-1.5 flex items-center gap-1 select-none shrink-0">
               <HugeiconsIcon icon={FilterIcon} className="w-3.5 h-3.5" />
               Filter By:
             </span>
@@ -125,7 +128,7 @@ export const AuditLogScreen: React.FC = () => {
                     setEntityFilter(tab.id);
                     setPage(0);
                   }}
-                  className={`relative px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer select-none outline-none focus:outline-none ${
+                  className={`relative px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer select-none outline-none focus:outline-none ${
                     isSelected
                       ? 'text-stone-50 dark:text-stone-950'
                       : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100/70 dark:hover:bg-stone-800/70'
@@ -243,7 +246,7 @@ export const AuditLogScreen: React.FC = () => {
             )}
 
             {/* Pagination Controls */}
-            <div className="p-4 border-t border-stone-100 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/60 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
+            <div className="p-4 border-t border-stone-100 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
               <div>
                 Showing {auditData.logs.length} of {auditData.pagination.count} events on page
               </div>

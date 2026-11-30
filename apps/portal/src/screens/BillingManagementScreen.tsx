@@ -27,7 +27,8 @@ import {
 } from '../services/api.js';
 
 type Tab = 'subscriptions' | 'invoices' | 'plans';
-type SubStatusFilter = 'all' | 'active' | 'unpaid' | 'trial' | 'past_due' | 'cancelled';
+type SubStatusFilter =
+  'all' | 'active' | 'grace_period' | 'past_due' | 'trial' | 'cancelled' | 'unpaid';
 type InvoiceStatusFilter = 'all' | 'unpaid' | 'paid' | 'void';
 
 export const BillingManagementScreen: React.FC = () => {
@@ -222,14 +223,22 @@ export const BillingManagementScreen: React.FC = () => {
   });
 
   // Summary Metrics
-  const activeSubsCount = subscriptions.filter((s) => s.status === 'active').length;
+  const activeSubsCount = subscriptions.filter(
+    (s) => s.status === 'active' || s.status === 'trial',
+  ).length;
+  const graceSubsCount = subscriptions.filter(
+    (s) => Boolean(s.inGracePeriod) || s.lifecycleStage === 'grace_period',
+  ).length;
   const pastDueSubsCount = subscriptions.filter((s) => s.status === 'past_due').length;
   const unpaidInvoices = invoices.filter((i) => i.status === 'unpaid');
   const unpaidInvoicesCount = unpaidInvoices.length;
   const unpaidInvoicesSum = unpaidInvoices.reduce((acc, curr) => acc + curr.amountInr, 0);
 
-  const getSubStatusBadge = (status: SubscriptionItem['status']) => {
-    switch (status) {
+  const getSubStatusBadge = (sub: SubscriptionItem) => {
+    if (sub.inGracePeriod || sub.lifecycleStage === 'grace_period') {
+      return <Badge variant="warning">Grace Period</Badge>;
+    }
+    switch (sub.status) {
       case 'active':
         return <Badge variant="success">Active</Badge>;
       case 'unpaid':
@@ -241,7 +250,7 @@ export const BillingManagementScreen: React.FC = () => {
       case 'cancelled':
         return <Badge variant="neutral">Cancelled</Badge>;
       default:
-        return <Badge variant="neutral">{status}</Badge>;
+        return <Badge variant="neutral">{sub.status}</Badge>;
     }
   };
 
@@ -262,9 +271,23 @@ export const BillingManagementScreen: React.FC = () => {
     if (sub.status === 'past_due') {
       return (
         <div className="flex flex-col items-end gap-0.5">
-          <Badge variant="warning">Paused QR</Badge>
-          <span className="text-[10px] text-stone-400 dark:text-stone-500 font-medium">
-            Past Due
+          <Badge variant="danger">Expired QR</Badge>
+          <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">
+            {sub.currentPeriodEnd
+              ? `Ended ${new Date(sub.currentPeriodEnd).toLocaleDateString()}`
+              : 'Past Due'}
+          </span>
+        </div>
+      );
+    }
+    if (sub.inGracePeriod || sub.lifecycleStage === 'grace_period') {
+      return (
+        <div className="flex flex-col items-end gap-0.5">
+          <Badge variant="warning">Grace QR</Badge>
+          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+            {sub.gracePeriodEndsAt
+              ? `Ends ${new Date(sub.gracePeriodEndsAt).toLocaleDateString()}`
+              : '48h grace window'}
           </span>
         </div>
       );
@@ -363,7 +386,9 @@ export const BillingManagementScreen: React.FC = () => {
               {activeSubsCount}
             </p>
             <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5">
-              Recurring flat SaaS establishments
+              {graceSubsCount > 0
+                ? `${graceSubsCount} currently in 48h grace window`
+                : 'Recurring flat SaaS establishments'}
             </p>
           </div>
 
@@ -502,10 +527,11 @@ export const BillingManagementScreen: React.FC = () => {
                     [
                       { id: 'all', label: 'All' },
                       { id: 'active', label: 'Active' },
-                      { id: 'unpaid', label: 'Unpaid' },
+                      { id: 'grace_period', label: 'Grace Period' },
                       { id: 'past_due', label: 'Past Due' },
                       { id: 'trial', label: 'Trial' },
                       { id: 'cancelled', label: 'Cancelled' },
+                      { id: 'unpaid', label: 'Unpaid' },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -608,7 +634,7 @@ export const BillingManagementScreen: React.FC = () => {
                               </span>
                             )}
                           </td>
-                          <td className="py-2.5 px-4">{getSubStatusBadge(sub.status)}</td>
+                          <td className="py-2.5 px-4">{getSubStatusBadge(sub)}</td>
                           <td className="py-2.5 px-4 text-stone-500 dark:text-stone-400 font-mono text-[11px]">
                             {!isSubUnpaid && sub.currentPeriodStart && sub.currentPeriodEnd ? (
                               <>

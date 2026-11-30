@@ -360,6 +360,84 @@ describe('Portal Billing & Subscription Routes', () => {
       expect(unpaidSub.currentPeriodStart).toBeNull();
       expect(unpaidSub.currentPeriodEnd).toBeNull();
     });
+
+    it('evaluates post-grace expired rows as past_due and grace-window rows cleanly', async () => {
+      const now = Date.now();
+      const postGraceEnd = new Date(now - 72 * 60 * 60 * 1000);
+      const inGraceEnd = new Date(now - 6 * 60 * 60 * 1000);
+
+      const mockSubscriptions = [
+        {
+          id: 'sub-expired',
+          restaurantId: 'rest-expired',
+          restaurantName: 'Expired Diner',
+          restaurantSlug: 'expired-diner',
+          isRestaurantActive: true,
+          isRestaurantSuspended: false,
+          planId: 'plan-1m',
+          planName: '1 Month',
+          planCode: 'monthly',
+          monthlyFeeInr: 99,
+          durationMonths: 1,
+          priceInr: 99,
+          status: 'active',
+          trialEndsAt: null,
+          currentPeriodStart: new Date(now - 33 * 24 * 60 * 60 * 1000),
+          currentPeriodEnd: postGraceEnd,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          id: 'sub-grace',
+          restaurantId: 'rest-grace',
+          restaurantName: 'Grace Cafe',
+          restaurantSlug: 'grace-cafe',
+          isRestaurantActive: true,
+          isRestaurantSuspended: false,
+          planId: 'plan-6m',
+          planName: '6 Months',
+          planCode: 'semi_annual',
+          monthlyFeeInr: 91,
+          durationMonths: 6,
+          priceInr: 549,
+          status: 'active',
+          trialEndsAt: null,
+          currentPeriodStart: new Date(now - 180 * 24 * 60 * 60 * 1000),
+          currentPeriodEnd: inGraceEnd,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ];
+
+      vi.spyOn(db, 'select').mockReturnValueOnce({
+        from: () => ({
+          leftJoin: () => ({
+            leftJoin: () => ({
+              where: () => ({
+                orderBy: () => Promise.resolve(mockSubscriptions),
+              }),
+            }),
+          }),
+        }),
+      } as any);
+
+      const res = await request(app)
+        .get('/api/v1/portal/billing/subscriptions')
+        .set('Authorization', `Bearer ${financeToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.subscriptions).toHaveLength(2);
+      expect(res.body.subscriptions[0].status).toBe('past_due');
+      expect(res.body.subscriptions[0].lifecycleStage).toBe('past_due');
+      expect(res.body.subscriptions[0].inGracePeriod).toBe(false);
+
+      expect(res.body.subscriptions[1].status).toBe('active');
+      expect(res.body.subscriptions[1].lifecycleStage).toBe('grace_period');
+      expect(res.body.subscriptions[1].inGracePeriod).toBe(true);
+      expect(res.body.subscriptions[1].gracePeriodEndsAt).toBe(
+        new Date(inGraceEnd.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+      );
+    });
   });
 
   describe('GET /api/v1/portal/billing/invoices', () => {

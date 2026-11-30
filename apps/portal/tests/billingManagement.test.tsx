@@ -387,4 +387,70 @@ describe('BillingManagementScreen', () => {
       expect(deleteSpy).toHaveBeenCalledWith('plan-quarterly');
     });
   });
+
+  it('renders Grace Period and Past Due live badges and QR statuses cleanly', async () => {
+    vi.spyOn(api, 'getSubscriptions').mockResolvedValueOnce({
+      subscriptions: [
+        {
+          id: 'sub-grace',
+          restaurantId: 'rest-grace',
+          restaurantName: 'Grace Cafe',
+          restaurantSlug: 'grace-cafe',
+          isRestaurantActive: true,
+          isRestaurantSuspended: false,
+          planId: 'plan-6m',
+          planName: '6 Months',
+          planCode: 'semi_annual',
+          monthlyFeeInr: 91,
+          priceInr: 549,
+          durationMonths: 6,
+          status: 'active',
+          lifecycleStage: 'grace_period',
+          inGracePeriod: true,
+          gracePeriodEndsAt: '2026-12-02T00:00:00.000Z',
+          trialEndsAt: null,
+          currentPeriodStart: '2026-06-01T00:00:00.000Z',
+          currentPeriodEnd: '2026-11-30T00:00:00.000Z',
+          createdAt: '2026-06-01T00:00:00.000Z',
+          updatedAt: '2026-11-30T00:00:00.000Z',
+        },
+        {
+          id: 'sub-pastdue',
+          restaurantId: 'rest-pastdue',
+          restaurantName: 'Lapsed Bistro',
+          restaurantSlug: 'lapsed-bistro',
+          isRestaurantActive: true,
+          isRestaurantSuspended: false,
+          planId: 'plan-1m',
+          planName: '1 Month',
+          planCode: 'monthly',
+          monthlyFeeInr: 99,
+          priceInr: 99,
+          durationMonths: 1,
+          status: 'past_due',
+          lifecycleStage: 'past_due',
+          inGracePeriod: false,
+          gracePeriodEndsAt: null,
+          trialEndsAt: null,
+          currentPeriodStart: '2026-10-20T00:00:00.000Z',
+          currentPeriodEnd: '2026-11-20T00:00:00.000Z',
+          createdAt: '2026-10-20T00:00:00.000Z',
+          updatedAt: '2026-11-23T00:00:00.000Z',
+        },
+      ],
+    });
+
+    renderWithProviders(<BillingManagementScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Grace Cafe')).toBeInTheDocument();
+      expect(screen.getByText('Lapsed Bistro')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('1 currently in 48h grace window')).toBeInTheDocument();
+    expect(screen.getByText('Grace QR')).toBeInTheDocument();
+    expect(screen.getByText('Expired QR')).toBeInTheDocument();
+    expect(screen.getAllByText('Grace Period').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Past Due').length).toBeGreaterThanOrEqual(2);
+  });
 });
