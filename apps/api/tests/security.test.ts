@@ -54,7 +54,7 @@ describe('Security Suite: Rate Limiting, CSRF & Security Headers', () => {
       expect(res.status).toBe(429);
       expect(res.headers['retry-after']).toBeDefined();
       expect(res.body).toMatchObject({
-        type: 'https://tiptable.in/errors/rate-limited',
+        type: 'https://glup.in/errors/rate-limited',
         title: 'Too Many Requests',
         status: 429,
         code: 'RATE_LIMITED',

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TIP_BOUNDS, DEFAULT_TIP_PRESETS } from '../constants/limits.js';
+import { PlanModuleKeySchema } from './billing.js';
 
 export const AdminLayoutSchema = z.enum(['pill', 'sidebar']);
 export type AdminLayout = z.infer<typeof AdminLayoutSchema>;
@@ -19,6 +20,7 @@ export const RestaurantPublicSchema = z.object({
   maxTipInr: z.number().int().positive().default(TIP_BOUNDS.MAX_INR),
   tippingEnabled: z.boolean().optional(),
   reviewsEnabled: z.boolean().optional(),
+  enabledModules: z.array(PlanModuleKeySchema).optional(),
   hasActiveStaff: z.boolean().optional(),
 });
 

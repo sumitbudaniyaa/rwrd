@@ -23,6 +23,13 @@ import {
   ForbiddenError,
 } from '../errors/appError.js';
 import { hashPassword, generateSecureToken } from '../utils/authCrypto.js';
+import { entitlementService } from '../services/entitlementService.js';
+import {
+  normalizeEnabledModules,
+  OnboardingPayRequestSchema,
+  PlanDurationMonthsSchema,
+  CustomModulesArraySchema,
+} from '@tiptable/shared';
 
 export const authAdminRouter = Router();
 
@@ -340,6 +347,7 @@ authAdminRouter.get(
         googleReviewUrl: string;
         tippingEnabled: boolean;
         reviewsEnabled: boolean;
+        enabledModules?: ReturnType<typeof normalizeEnabledModules>;
         adminLayout: string;
         hasActiveStaff: boolean;
       };
@@ -406,7 +414,7 @@ authAdminRouter.get(
 
         userProfile = {
           id: req.user.id,
-          email: req.user.impersonatorEmail || 'support@rwrd.live',
+          email: req.user.impersonatorEmail || 'support@glup.in',
           fullName: 'Platform Support Staff',
           role: 'admin',
           restaurantId: targetRest.id,
@@ -436,6 +444,7 @@ authAdminRouter.get(
         ? await authService.getRestaurantSubscriptionStatus(userProfile.restaurantId)
         : {
             hasActivePlan: false,
+            enabledModules: [],
             subscriptionStatus: 'unpaid',
             inGracePeriod: false,
             currentPeriodEnd: null,
@@ -443,10 +452,22 @@ authAdminRouter.get(
             lastPlanId: null,
           };
 
+      if (restaurantData) {
+        const tippingAllowed = planInfo.enabledModules.includes('tipping');
+        const reviewsAllowed = planInfo.enabledModules.includes('reviews');
+        restaurantData = {
+          ...restaurantData,
+          tippingEnabled: tippingAllowed ? Boolean(restaurantData.tippingEnabled) : false,
+          reviewsEnabled: reviewsAllowed ? Boolean(restaurantData.reviewsEnabled) : false,
+          enabledModules: planInfo.enabledModules,
+        };
+      }
+
       res.status(200).json({
         user: {
           ...userProfile,
           hasActivePlan: req.user?.isImpersonated ? true : planInfo.hasActivePlan,
+          enabledModules: planInfo.enabledModules,
           subscriptionStatus: req.user?.isImpersonated ? 'active' : planInfo.subscriptionStatus,
           inGracePeriod: req.user?.isImpersonated ? false : planInfo.inGracePeriod,
           currentPeriodEnd: req.user?.isImpersonated ? null : planInfo.currentPeriodEnd,
@@ -468,38 +489,113 @@ authAdminRouter.get(
   },
 );
 
-const CompleteOnboardingPaymentSchema = z.object({
-  planId: z.string().uuid('Valid plan ID is required'),
+const QuoteCustomPlanSchema = z.object({
+  modules: CustomModulesArraySchema,
+  durationMonths: PlanDurationMonthsSchema,
 });
 
 /**
+ * GET /api/v1/admin/billing/modules
+ * Returns active module pricing catalog & duration discounts for onboarding/renewal plan builder.
+ */
+authAdminRouter.get(
+  '/admin/billing/modules',
+  requireAuth('admin'),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const catalog = await entitlementService.getModuleCatalogAndDiscounts();
+      res.status(200).json({
+        modules: catalog.modules.filter((m) => m.isActive),
+        durationDiscounts: catalog.durationDiscounts.filter((d) => d.isActive),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/admin/billing/quote
+ * Computes authoritative server-side pricing for a custom combination of modules and duration.
+ */
+authAdminRouter.post(
+  '/admin/billing/quote',
+  requireAuth('admin'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { modules, durationMonths } = QuoteCustomPlanSchema.parse(req.body);
+      const quote = await entitlementService.quoteCustomPlan(modules, durationMonths);
+      res.status(200).json({ quote });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
  * POST /api/v1/admin/billing/onboarding/pay
- * Completes mandatory onboarding plan selection & payment for the restaurant admin.
+ * Completes onboarding or renewal via either a preset billing planId OR custom module selection.
  */
 authAdminRouter.post(
   '/admin/billing/onboarding/pay',
   requireAuth('admin'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { planId } = CompleteOnboardingPaymentSchema.parse(req.body);
+      const parsedPayload = OnboardingPayRequestSchema.parse(req.body);
       const restaurantId = req.user!.restaurantId;
       if (!restaurantId) {
         throw new ForbiddenError('Restaurant context is required');
       }
 
-      const [plan] = await db
-        .select()
-        .from(billingPlans)
-        .where(and(eq(billingPlans.id, planId), eq(billingPlans.isActive, true)))
-        .limit(1);
+      let resolvedPlanId: string | null = null;
+      let resolvedPlanName: string;
+      let resolvedPriceInr: number;
+      let resolvedMonthlyFeeInr: number;
+      let resolvedDurationMonths: number;
+      let resolvedModules = normalizeEnabledModules([]);
+      let customPlanName: string | null = null;
+      let customPriceInr: number | null = null;
+      let customMonthlyFeeInr: number | null = null;
+      let customDurationMonths: number | null = null;
 
-      if (!plan) {
-        throw new NotFoundError('Selected billing plan is not found or inactive');
+      if ('planId' in parsedPayload) {
+        const [plan] = await db
+          .select()
+          .from(billingPlans)
+          .where(and(eq(billingPlans.id, parsedPayload.planId), eq(billingPlans.isActive, true)))
+          .limit(1);
+
+        if (!plan) {
+          throw new NotFoundError('Selected billing plan is not found or inactive');
+        }
+
+        resolvedPlanId = plan.id;
+        resolvedPlanName = plan.name;
+        resolvedPriceInr = plan.priceInr;
+        resolvedMonthlyFeeInr =
+          plan.monthlyFeeInr ?? Math.max(1, Math.round(plan.priceInr / (plan.durationMonths || 1)));
+        resolvedDurationMonths = plan.durationMonths;
+        resolvedModules = normalizeEnabledModules(plan.enabledModules ?? ['tipping', 'reviews']);
+      } else {
+        const quote = await entitlementService.quoteCustomPlan(
+          parsedPayload.modules,
+          parsedPayload.durationMonths,
+        );
+        resolvedPlanId = null;
+        resolvedPlanName = entitlementService.buildCustomPlanName(quote.modules);
+        resolvedPriceInr = quote.totalPriceInr;
+        resolvedMonthlyFeeInr = quote.effectiveMonthlyInr;
+        resolvedDurationMonths = quote.durationMonths;
+        resolvedModules = quote.modules;
+        customPlanName = resolvedPlanName;
+        customPriceInr = quote.totalPriceInr;
+        customMonthlyFeeInr = quote.effectiveMonthlyInr;
+        customDurationMonths = quote.durationMonths;
       }
 
       const now = new Date();
       const currentPeriodEnd = new Date(now);
-      currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + plan.durationMonths);
+      currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + resolvedDurationMonths);
 
       await withTenantContext(restaurantId, async (tx) => {
         const [existingSub] = await tx
@@ -514,7 +610,12 @@ authAdminRouter.post(
           await tx
             .update(subscriptions)
             .set({
-              planId: plan.id,
+              planId: resolvedPlanId,
+              enabledModules: resolvedModules,
+              customPlanName,
+              customPriceInr,
+              customMonthlyFeeInr,
+              customDurationMonths,
               status: 'active',
               currentPeriodStart: now,
               currentPeriodEnd,
@@ -526,7 +627,12 @@ authAdminRouter.post(
             .insert(subscriptions)
             .values({
               restaurantId,
-              planId: plan.id,
+              planId: resolvedPlanId,
+              enabledModules: resolvedModules,
+              customPlanName,
+              customPriceInr,
+              customMonthlyFeeInr,
+              customDurationMonths,
               status: 'active',
               currentPeriodStart: now,
               currentPeriodEnd,
@@ -535,21 +641,26 @@ authAdminRouter.post(
           subId = newSub!.id;
         }
 
-        // Activate restaurant tenant now that payment is confirmed
-        await tx
-          .update(restaurants)
-          .set({
-            isActive: true,
-            updatedAt: now,
-          })
-          .where(eq(restaurants.id, restaurantId));
+        // Activate restaurant tenant and ensure experience toggles respect contracted modules
+        const restaurantUpdate: Record<string, unknown> = {
+          isActive: true,
+          updatedAt: now,
+        };
+        if (!resolvedModules.includes('tipping')) {
+          restaurantUpdate.tippingEnabled = false;
+        }
+        if (!resolvedModules.includes('reviews')) {
+          restaurantUpdate.reviewsEnabled = false;
+        }
+
+        await tx.update(restaurants).set(restaurantUpdate).where(eq(restaurants.id, restaurantId));
 
         const invoiceNumber = `INV-${Date.now().toString().slice(-6)}-${generateSecureToken(4).toUpperCase()}`;
         await tx.insert(invoices).values({
           restaurantId,
           subscriptionId: subId,
           invoiceNumber,
-          amountInr: plan.priceInr,
+          amountInr: resolvedPriceInr,
           status: 'paid',
           dueDate: now.toISOString().slice(0, 10),
           paidAt: now,
@@ -563,16 +674,20 @@ authAdminRouter.post(
           entityType: 'subscription',
           entityId: subId,
           afterState: {
-            planId: plan.id,
-            planName: plan.name,
-            priceInr: plan.priceInr,
-            durationMonths: plan.durationMonths,
+            planId: resolvedPlanId,
+            planName: resolvedPlanName,
+            priceInr: resolvedPriceInr,
+            monthlyFeeInr: resolvedMonthlyFeeInr,
+            durationMonths: resolvedDurationMonths,
+            enabledModules: resolvedModules,
             currentPeriodEnd: currentPeriodEnd.toISOString(),
           },
           ipAddress: req.ip,
           userAgent: req.get('user-agent'),
         });
       });
+
+      await entitlementService.invalidate(restaurantId);
 
       const newAccessToken = authService.generateAccessToken({
         sub: req.user!.id,
@@ -583,17 +698,20 @@ authAdminRouter.post(
       });
 
       res.status(200).json({
-        message: `Plan "${plan.name}" successfully activated`,
+        message: `Plan "${resolvedPlanName}" successfully activated`,
         accessToken: newAccessToken,
         subscription: {
-          planId: plan.id,
-          planName: plan.name,
-          priceInr: plan.priceInr,
-          durationMonths: plan.durationMonths,
+          planId: resolvedPlanId,
+          planName: resolvedPlanName,
+          priceInr: resolvedPriceInr,
+          monthlyFeeInr: resolvedMonthlyFeeInr,
+          durationMonths: resolvedDurationMonths,
+          enabledModules: resolvedModules,
           status: 'active',
           currentPeriodEnd: currentPeriodEnd.toISOString(),
         },
         hasActivePlan: true,
+        enabledModules: resolvedModules,
       });
     } catch (error) {
       next(error);

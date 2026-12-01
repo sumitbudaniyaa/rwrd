@@ -11,6 +11,7 @@ import { QrTokenRepository } from '../src/repositories/qrTokenRepository.js';
 import { RestaurantRepository } from '../src/repositories/restaurantRepository.js';
 import { analyticsRepository } from '../src/repositories/analyticsRepository.js';
 import { impersonationSessionService } from '../src/services/impersonationSessionService.js';
+import { entitlementService } from '../src/services/entitlementService.js';
 import { env } from '../src/config/env.js';
 
 describe('M7-T93 Security Hardening Regression Suite', () => {
@@ -38,6 +39,7 @@ describe('M7-T93 Security Hardening Regression Suite', () => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
     impersonationSessionService.clearLocalRevocations();
+    vi.spyOn(entitlementService, 'getTenantEntitlements').mockResolvedValue(['tipping', 'reviews']);
   });
 
   describe('Subscription Gating Preserved Across Refresh Rotation', () => {
@@ -89,6 +91,7 @@ describe('M7-T93 Security Hardening Regression Suite', () => {
 
       vi.spyOn(authService, 'getRestaurantSubscriptionStatus').mockResolvedValueOnce({
         hasActivePlan: false,
+        enabledModules: [],
         subscriptionStatus: 'unpaid',
         inGracePeriod: false,
         currentPeriodEnd: null,
@@ -306,6 +309,7 @@ describe('M7-T93 Security Hardening Regression Suite', () => {
         name: 'Disabled Tips Bistro',
         tippingEnabled: false,
         reviewsEnabled: false,
+        enabledModules: ['tipping', 'reviews'],
       } as any);
 
       const staffRes = await request(app).get(`/api/v1/public/restaurants/${restaurantId}/staff`);
@@ -333,6 +337,7 @@ describe('M7-T93 Security Hardening Regression Suite', () => {
           maxTipInr: 500,
         } as any,
         table: null,
+        enabledModules: ['tipping', 'reviews'],
       });
 
       const intentRes = await request(app).post('/api/v1/public/tips/intent').send({

@@ -3,6 +3,7 @@ export * from './constants/limits.js';
 
 // Schemas & Types
 export * from './schemas/errors.js';
+export * from './schemas/billing.js';
 export * from './schemas/upi.js';
 export * from './schemas/restaurant.js';
 export * from './schemas/staff.js';

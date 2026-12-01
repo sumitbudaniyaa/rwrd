@@ -1,4 +1,5 @@
 import { eq, and, isNull } from 'drizzle-orm';
+import { normalizeEnabledModules, type PlanModuleKey } from '@tiptable/shared';
 import { db, type Database } from '../db/index.js';
 import { getActiveRlsContext, withSystemContext, withTenantContext } from '../db/rls.js';
 import {
@@ -17,6 +18,7 @@ export interface ResolvedQrToken {
   qrToken: QrToken;
   restaurant: Restaurant;
   table: Table | null;
+  enabledModules: PlanModuleKey[];
 }
 
 export class QrTokenRepository {
@@ -27,7 +29,7 @@ export class QrTokenRepository {
   }
 
   /**
-   * Resolves a public QR token string and returns the associated restaurant and table.
+   * Resolves a public QR token string and returns the associated restaurant, table, and plan modules.
    * Enforces 2-day plan grace period: tokens become inactive 2 days after plan expiration.
    */
   async findByToken(token: string): Promise<ResolvedQrToken | null> {
@@ -82,6 +84,7 @@ export class QrTokenRepository {
       qrToken: match.qrToken,
       restaurant: match.restaurant,
       table: match.table,
+      enabledModules: normalizeEnabledModules(match.subscription.enabledModules),
     };
   }
 

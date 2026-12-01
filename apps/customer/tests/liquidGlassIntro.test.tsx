@@ -19,7 +19,7 @@ describe('LiquidGlassIntro Component', () => {
 
     render(<LiquidGlassIntro />);
 
-    expect(screen.getByRole('banner', { name: /Welcome to rwrd/i })).toBeInTheDocument();
+    expect(screen.getByRole('banner', { name: /Welcome to glup/i })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Logo/i })).toBeInTheDocument();
     expect(document.querySelector('.liquid-glass-logo-fallback img')).not.toBeNull();
     expect(screen.getByText(/Tap anywhere to skip/i)).toBeInTheDocument();
@@ -34,7 +34,7 @@ describe('LiquidGlassIntro Component', () => {
 
     render(<LiquidGlassIntro onComplete={completeSpy} />);
 
-    const banner = screen.getByRole('banner', { name: /Welcome to rwrd/i });
+    const banner = screen.getByRole('banner', { name: /Welcome to glup/i });
     fireEvent.click(banner);
 
     // Fast-forward exit transition timer

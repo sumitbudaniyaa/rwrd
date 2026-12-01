@@ -30,7 +30,7 @@ healthRouter.get('/readyz', async (req: Request, res: Response) => {
       .status(503)
       .contentType('application/problem+json')
       .json({
-        type: 'https://tiptable.in/errors/service-unavailable',
+        type: 'https://glup.in/errors/service-unavailable',
         title: 'Service Unavailable',
         status: 503,
         detail: 'One or more backing services failed readiness probe.',

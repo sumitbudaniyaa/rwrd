@@ -11,9 +11,9 @@ import {
   Activity01Icon,
   Logout01Icon,
 } from '@hugeicons/core-free-icons';
+import { GlupLogo } from '@tiptable/ui';
 import { useAuth } from '../context/AuthContext.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
-import logoImage from '../assets/logo.png';
 
 interface NavItem {
   name: string;
@@ -48,8 +48,7 @@ export const PortalLayout: React.FC = () => {
         {/* Brand Header */}
         <div className="p-4 border-b border-stone-200/70 dark:border-stone-800 shrink-0">
           <div className="flex items-center justify-between">
-            <img src={logoImage} alt="rwrd" className="h-6 w-auto object-contain" />
-            <span className="sr-only">rwrd</span>
+            <GlupLogo size="sm" />
             <span className="text-[10px] font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-wider">
               Control Plane
             </span>

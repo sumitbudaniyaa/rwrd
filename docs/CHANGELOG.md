@@ -1,10 +1,55 @@
-# TipTable Changelog
+# glup Changelog
 
 All completed development tasks are recorded in this file in reverse chronological order. Each entry details the milestone, task ID, date, agent, and specific changes made across code, tests, and documentation.
 
 ---
 
 ## [Unreleased] - Documentation & Monorepo Foundation
+
+### 2026-12-01 - Modular Custom Plans & Feature Entitlements (`M8-T02`)
+
+- **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Shared Contracts & Deterministic Pricing (`@tiptable/shared`)**:
+    - Added [`billing.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/billing.ts) defining the 3 standalone commercial modules (`tipping`, `reviews`, and unified `ordering` covering QR self-ordering, Waiter Portal, Kitchen KDS, Menu & Inventory, Loyalty, and Razorpay online payments), `normalizeEnabledModules`, server/client `calculateCustomPlanPricing`, Zod request schemas, and `enabledModules` on [`RestaurantPublicSchema`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/restaurant.ts).
+  - **Database Schema & Migration (`apps/api`)**:
+    - Authored [`0009_modular_custom_plans.sql`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/migrations/0009_modular_custom_plans.sql) and updated [`billing.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/billing.ts) & [`seed.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/seed.ts): added `module_catalog` (`tipping` ₹99/mo, `reviews` ₹99/mo, `ordering` ₹799/mo), `billing_duration_discounts` (`1m` 0%, `3m` 10%, `6m` 12%, `12m` 15%), extended `billing_plans` (`enabled_modules`, `is_custom`), added custom subscription columns + nullable `plan_id` on `subscriptions`, executed `pnpm db:migrate && pnpm db:seed`, and verified PostgreSQL tables.
+  - **Fail-Closed Entitlements & Backend APIs (`apps/api`)**:
+    - Built [`entitlementService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/entitlementService.ts) with 15s local + Redis caching, explicit cache invalidation, authoritative custom plan quoting, and fail-closed `403 MODULE_NOT_INCLUDED` ([`ModuleNotIncludedError`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/errors/appError.ts)) enforced via [`requireModule`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/middleware/rbac.ts) across public tipping/review endpoints and admin staff/places/settings routes.
+    - Added public (`GET /public/billing/modules`), admin (`GET /admin/billing/modules`, `POST /admin/billing/quote`, dual preset/custom `POST /admin/billing/onboarding/pay`), and portal (`GET /portal/billing/modules`, `PATCH /portal/billing/modules/:key`, `PATCH /portal/billing/discounts/:durationMonths`, `POST /portal/billing/plans`, `PUT /portal/restaurants/:id/entitlements`) routes with immutable audit logging.
+  - **Company Portal, Admin Dashboard & Customer App**:
+    - Expanded Company Portal [`BillingManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/BillingManagementScreen.tsx) (module catalog & discount rate editors, create/edit modular preset bundles) and [`RestaurantManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/screens/RestaurantManagementScreen.tsx) (`Customize Plan Modules` drawer dialog).
+    - Added interactive **Build Custom Plan** builder & live server quote flow in Admin [`OnboardingPaymentScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/OnboardingPaymentScreen.tsx) and [`RenewSubscriptionModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/RenewSubscriptionModal.tsx), nav filtering in [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx), `NOT IN PLAN` upgrade locks in [`SettingsScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/SettingsScreen.tsx), and `enabledModules` gating in Customer [`HomeScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/HomeScreen.tsx).
+  - **Verification & Docs**:
+    - Added [`billing.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/billing.test.ts), [`entitlements.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/entitlements.test.ts), Portal, Admin, and Customer test suites, and synced [`DATA_MODEL.md`](file:///Users/Sumit/Desktop/rwrd/docs/DATA_MODEL.md), [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md), [`ARCHITECTURE.md`](file:///Users/Sumit/Desktop/rwrd/docs/ARCHITECTURE.md), [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md), and `CHANGELOG.md`.
+
+### 2026-12-01 - Self-Hosted `Gulfs Display` Brand Wordmark & Vector SVG Rollout (`M8-T01`)
+
+- **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Shared Font & Component (`packages/ui`)**:
+    - Bundled self-hosted [`GulfsDisplay-Normal.ttf`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/fonts/GulfsDisplay-Normal.ttf) and created [`brand-font.css`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/styles/brand-font.css) (`@font-face` + `.font-glup`), exported via `./brand-font.css` in [`package.json`](file:///Users/Sumit/Desktop/rwrd/packages/ui/package.json).
+    - Updated [`GlupLogo.tsx`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/GlupLogo.tsx) to render the wordmark cleanly in `'Gulfs Display'` upright normal weight across Customer, Admin, Portal, and Landing UIs.
+  - **Vector Splash Mark & Frontend Wiring**:
+    - Replaced text fallback in [`glup-logo.svg`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/assets/glup-logo.svg) with exact outlined vector `<path>` glyphs extracted directly from `GulfsDisplay-Normal.ttf` so [`LiquidGlassIntro.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/LiquidGlassIntro.tsx) renders identically across `<img>` and WebGL surfaces.
+    - Imported `@tiptable/ui/brand-font.css` in [`apps/customer/src/main.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/main.tsx), [`apps/admin/src/main.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/main.tsx), [`apps/portal/src/main.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/portal/src/main.tsx), and [`apps/landing/src/main.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/landing/src/main.tsx), updated [`LandingLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/landing/src/layouts/LandingLayout.tsx) header/footer logos to `<GlupLogo />`, styled printable QR placard footers in [`QrManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/QrManagementScreen.tsx), and aligned [`.font-brand-logo`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/styles/index.css).
+
+### 2026-12-01 - Brand Alignment (`glup` / `glup.in`) & Milestones M8–M12 Roadmap (`M8-T01`)
+
+- **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)
+- **Author**: Senior Staff Engineer (AI Agent)
+- **Summary**:
+  - **Shared UI Branding ([`GlupLogo.tsx`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/GlupLogo.tsx))**:
+    - Created and exported the shared `GlupLogo` typographic wordmark component (`Newsreader` italic serif with `role="img"` and `aria-label="glup"`) and updated brand comments in [`ServerAvatar.tsx`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/ServerAvatar.tsx) and [`motion.tsx`](file:///Users/Sumit/Desktop/rwrd/packages/ui/src/motion.tsx).
+  - **Backend API & Seed Branding (`apps/api`)**:
+    - Updated root service identifier to `glup API`, RFC 7807 problem URIs to `https://glup.in/errors/...`, support/impersonation fallback email to `support@glup.in`, and seeded Super Admin account to `sumit@glup.in` while preserving internal workspace scopes, cookie/CSRF keys, JWT issuer (`tiptable-api`), and PostgreSQL RLS database role (`tiptable_app`).
+  - **Frontend Apps (`apps/customer`, `apps/admin`, `apps/portal`, `apps/landing`)**:
+    - Added vector wordmark [`glup-logo.svg`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/assets/glup-logo.svg) for [`LiquidGlassIntro.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/LiquidGlassIntro.tsx) and adopted `<GlupLogo />` across Customer screens (`HomeScreen`, `StaffScreen`, `AmountScreen`, `PayScreen`, `ThanksScreen`, `NoTokenScreen`).
+    - Rebranded HTML `<title>` tags, OpenGraph/Twitter/JSON-LD metadata, layouts, table placards (`Powered by glup`), legal/DPO contact (`grievance@glup.in`, `glup Hospitality Technologies Private Limited`), FAQ/pricing copy, and portal login strings (`operator@glup.in`) to `glup` / `glup.in`.
+  - **Documentation, Backlog & Test Suites**:
+    - Recorded the full **Milestones M8–M12** roadmap (`M8-T01` through `M12-T03`) in [`TODO.md`](file:///Users/Sumit/Desktop/rwrd/docs/TODO.md) (modular custom plan entitlements, multi-role restaurant auth, menu/inventory catalog, customer QR self-ordering, Razorpay checkout, Socket.IO real-time hub, dedicated Waiter Portal, Kitchen KDS Portal, and expanded Admin Dashboard), and aligned [`ARCHITECTURE.md`](file:///Users/Sumit/Desktop/rwrd/docs/ARCHITECTURE.md), [`API.md`](file:///Users/Sumit/Desktop/rwrd/docs/API.md), [`ENV.md`](file:///Users/Sumit/Desktop/rwrd/docs/ENV.md), [`RUNBOOK.md`](file:///Users/Sumit/Desktop/rwrd/docs/RUNBOOK.md), [`.env.example`](file:///Users/Sumit/Desktop/rwrd/.env.example), and test assertions across all workspace packages.
 
 ### 2026-11-30 - Admin Mobile Viewport Overflow Fixes Across QR, Analytics, Audit Log & Support (`M7-T113`)
 

@@ -176,7 +176,7 @@ export const StaggerList: React.FC<StaggerListProps> = ({
 };
 
 /**
- * MotionButton: minimal interactive button adhering to the TipTable minimal design standards.
+ * MotionButton: minimal interactive button adhering to the glup minimal design standards.
  * Pure white/solid surfaces, single accent focus ring, 48px accessible tap targets, micro scale tap.
  */
 export interface MotionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

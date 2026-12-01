@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
+import type { PlanModuleKey } from '@tiptable/shared';
 import { authService, type AuthRealm } from '../services/authService.js';
 import { impersonationSessionService } from '../services/impersonationSessionService.js';
+import { entitlementService } from '../services/entitlementService.js';
 import { UnauthorizedError, ForbiddenError, PaymentRequiredError } from '../errors/appError.js';
 
 export type AdminRole = 'admin';
@@ -163,5 +165,31 @@ export function requireActiveSubscription(): RequestHandler {
       throw new PaymentRequiredError();
     }
     next();
+  };
+}
+
+/**
+ * Enforces that the active restaurant tenant's subscription entitles access to the required module(s).
+ * Rejects missing entitlements with 403 MODULE_NOT_INCLUDED.
+ */
+export function requireModule(required: PlanModuleKey | readonly PlanModuleKey[]): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId =
+        (res.locals.restaurantId as string | undefined) ||
+        req.user?.restaurantId ||
+        req.params.restaurantId;
+
+      if (!restaurantId) {
+        throw new ForbiddenError(
+          'Restaurant tenant context is required for module entitlement check',
+        );
+      }
+
+      await entitlementService.assertModuleAccess(restaurantId, required);
+      next();
+    } catch (error) {
+      next(error);
+    }
   };
 }

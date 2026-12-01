@@ -63,8 +63,8 @@ describe('Customer Screen 2: Staff Directory', () => {
     // Initials fallback for Priya Sharma
     expect(screen.getByText('PS')).toBeInTheDocument();
 
-    // rwrd brand logo in top bar
-    expect(screen.getByAltText('rwrd')).toBeInTheDocument();
+    // glup brand logo in top bar
+    expect(screen.getByRole('img', { name: 'glup' })).toBeInTheDocument();
   });
 
   it('falls back to initials when photo fails to load via onError', async () => {

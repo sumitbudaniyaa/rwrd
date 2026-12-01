@@ -2,10 +2,26 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { z } from 'zod';
 import { eq, and, desc, isNull, gte, lt, lte, ne, or, ilike, type SQL } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
+import {
+  CreateBillingPlanSchema,
+  CustomModulesArraySchema,
+  normalizeEnabledModules,
+  PlanDurationMonthsSchema,
+  PlanModuleKeySchema,
+  UpdateModuleCatalogSchema,
+} from '@tiptable/shared';
 import { db } from '../db/index.js';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
-import { billingPlans, subscriptions, invoices, restaurants } from '../db/schema/index.js';
+import {
+  billingDurationDiscounts,
+  billingPlans,
+  invoices,
+  moduleCatalog,
+  restaurants,
+  subscriptions,
+} from '../db/schema/index.js';
 import { auditService } from '../services/auditService.js';
+import { entitlementService } from '../services/entitlementService.js';
 import { requireAuth, requireRole } from '../middleware/rbac.js';
 import { portalIpAllowlist } from '../middleware/ipAllowlist.js';
 import { BadRequestError, NotFoundError, ValidationError } from '../errors/appError.js';
@@ -50,10 +66,238 @@ const UpdateBillingPlanSchema = z.object({
     .int()
     .positive('Monthly fee must be a positive integer in INR')
     .optional(),
+  enabledModules: CustomModulesArraySchema.optional(),
   isActive: z.boolean().optional(),
   maxStaff: z.number().int().positive().optional(),
   maxTables: z.number().int().positive().optional(),
 });
+
+const UpdateDiscountSchema = z.object({
+  discountPercent: z.number().int().min(0).max(90),
+  isActive: z.boolean().optional(),
+});
+
+/**
+ * GET /api/v1/portal/billing/modules
+ * Lists configurable platform modules and duration discount tiers.
+ */
+portalBillingRouter.get(
+  '/portal/billing/modules',
+  requireAuth('portal'),
+  requireRole(['super_admin', 'support', 'finance']),
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const catalog = await entitlementService.getModuleCatalogAndDiscounts();
+      res.status(200).json(catalog);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * PATCH /api/v1/portal/billing/modules/:key
+ * Updates per-module monthly INR price, metadata, or active flag (Super Admin only).
+ */
+portalBillingRouter.patch(
+  '/portal/billing/modules/:key',
+  requireAuth('portal'),
+  requireRole(['super_admin']),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const keyParsed = PlanModuleKeySchema.safeParse(req.params.key);
+      if (!keyParsed.success) {
+        throw new BadRequestError('Invalid module key');
+      }
+      const key = keyParsed.data;
+
+      const parsed = UpdateModuleCatalogSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Invalid module catalog update payload', [
+          {
+            name: parsed.error.issues[0]?.path.join('.') || 'body',
+            reason: parsed.error.issues[0]?.message || 'Validation failed',
+          },
+        ]);
+      }
+
+      const [existing] = await db
+        .select()
+        .from(moduleCatalog)
+        .where(eq(moduleCatalog.key, key))
+        .limit(1);
+
+      if (!existing) {
+        throw new NotFoundError('Module catalog entry not found');
+      }
+
+      const updatePayload: Record<string, unknown> = {
+        updatedAt: new Date(),
+      };
+      if (parsed.data.name !== undefined) updatePayload.name = parsed.data.name;
+      if (parsed.data.description !== undefined)
+        updatePayload.description = parsed.data.description;
+      if (parsed.data.monthlyPriceInr !== undefined) {
+        updatePayload.monthlyPriceInr = parsed.data.monthlyPriceInr;
+      }
+      if (parsed.data.isActive !== undefined) updatePayload.isActive = parsed.data.isActive;
+
+      const [updated] = await db
+        .update(moduleCatalog)
+        .set(updatePayload)
+        .where(eq(moduleCatalog.key, key))
+        .returning();
+
+      await auditService.record({
+        actorId: req.user!.id,
+        actorType: 'platform_user',
+        action: 'MODULE_CATALOG_UPDATED',
+        entityType: 'module_catalog',
+        entityId: key,
+        beforeState: {
+          name: existing.name,
+          monthlyPriceInr: existing.monthlyPriceInr,
+          isActive: existing.isActive,
+        },
+        afterState: {
+          name: updated?.name,
+          monthlyPriceInr: updated?.monthlyPriceInr,
+          isActive: updated?.isActive,
+        },
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+
+      res.status(200).json({ module: updated });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * PATCH /api/v1/portal/billing/discounts/:durationMonths
+ * Updates multi-month discount percentage for a billing cycle (Super Admin only).
+ */
+portalBillingRouter.patch(
+  '/portal/billing/discounts/:durationMonths',
+  requireAuth('portal'),
+  requireRole(['super_admin']),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const durNum = Number(req.params.durationMonths);
+      const durParsed = PlanDurationMonthsSchema.safeParse(durNum);
+      if (!durParsed.success) {
+        throw new BadRequestError('Duration must be 1, 3, 6, or 12 months');
+      }
+      const durationMonths = durParsed.data;
+
+      const parsed = UpdateDiscountSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Invalid duration discount payload', [
+          {
+            name: parsed.error.issues[0]?.path.join('.') || 'body',
+            reason: parsed.error.issues[0]?.message || 'Validation failed',
+          },
+        ]);
+      }
+
+      const [updated] = await db
+        .update(billingDurationDiscounts)
+        .set({
+          discountPercent: parsed.data.discountPercent,
+          ...(parsed.data.isActive !== undefined ? { isActive: parsed.data.isActive } : {}),
+        })
+        .where(eq(billingDurationDiscounts.durationMonths, durationMonths))
+        .returning();
+
+      if (!updated) {
+        throw new NotFoundError('Duration discount entry not found');
+      }
+
+      await auditService.record({
+        actorId: req.user!.id,
+        actorType: 'platform_user',
+        action: 'DURATION_DISCOUNT_UPDATED',
+        entityType: 'billing_duration_discount',
+        entityId: String(durationMonths),
+        afterState: {
+          durationMonths,
+          discountPercent: updated.discountPercent,
+          isActive: updated.isActive,
+        },
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+
+      res.status(200).json({ discount: updated });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/portal/billing/plans
+ * Creates a reusable modular subscription bundle (Super Admin only).
+ */
+portalBillingRouter.post(
+  '/portal/billing/plans',
+  requireAuth('portal'),
+  requireRole(['super_admin']),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const parsed = CreateBillingPlanSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Invalid billing plan creation payload', [
+          {
+            name: parsed.error.issues[0]?.path.join('.') || 'body',
+            reason: parsed.error.issues[0]?.message || 'Validation failed',
+          },
+        ]);
+      }
+
+      const monthlyFeeInr =
+        parsed.data.monthlyFeeInr ??
+        Math.max(1, Math.round(parsed.data.priceInr / parsed.data.durationMonths));
+
+      const [created] = await db
+        .insert(billingPlans)
+        .values({
+          name: parsed.data.name,
+          code: parsed.data.code.toLowerCase(),
+          durationMonths: parsed.data.durationMonths,
+          priceInr: parsed.data.priceInr,
+          monthlyFeeInr,
+          enabledModules: parsed.data.enabledModules,
+          isCustom: false,
+          isActive: parsed.data.isActive,
+        })
+        .returning();
+
+      await auditService.record({
+        actorId: req.user!.id,
+        actorType: 'platform_user',
+        action: 'PLAN_CREATED',
+        entityType: 'billing_plan',
+        entityId: created!.id,
+        afterState: {
+          name: created!.name,
+          code: created!.code,
+          priceInr: created!.priceInr,
+          durationMonths: created!.durationMonths,
+          enabledModules: created!.enabledModules,
+        },
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+
+      res.status(201).json({ plan: created });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 /**
  * GET /api/v1/portal/billing/plans
@@ -126,6 +370,9 @@ portalBillingRouter.patch(
       if (parsed.data.monthlyFeeInr !== undefined) {
         updatePayload.monthlyFeeInr = parsed.data.monthlyFeeInr;
       }
+      if (parsed.data.enabledModules !== undefined) {
+        updatePayload.enabledModules = parsed.data.enabledModules;
+      }
       if (parsed.data.isActive !== undefined) updatePayload.isActive = parsed.data.isActive;
       if (parsed.data.maxStaff !== undefined) updatePayload.maxStaff = parsed.data.maxStaff;
       if (parsed.data.maxTables !== undefined) updatePayload.maxTables = parsed.data.maxTables;
@@ -150,12 +397,14 @@ portalBillingRouter.patch(
           name: existing.name,
           priceInr: existing.priceInr,
           monthlyFeeInr: existing.monthlyFeeInr,
+          enabledModules: existing.enabledModules,
           isActive: existing.isActive,
         },
         afterState: {
           name: updated.name,
           priceInr: updated.priceInr,
           monthlyFeeInr: updated.monthlyFeeInr,
+          enabledModules: updated.enabledModules,
           isActive: updated.isActive,
         },
         ipAddress: req.ip,
@@ -400,6 +649,12 @@ portalBillingRouter.get(
             monthlyFeeInr: billingPlans.monthlyFeeInr,
             durationMonths: billingPlans.durationMonths,
             priceInr: billingPlans.priceInr,
+            planEnabledModules: billingPlans.enabledModules,
+            enabledModules: subscriptions.enabledModules,
+            customPlanName: subscriptions.customPlanName,
+            customPriceInr: subscriptions.customPriceInr,
+            customMonthlyFeeInr: subscriptions.customMonthlyFeeInr,
+            customDurationMonths: subscriptions.customDurationMonths,
             status: subscriptions.status,
             trialEndsAt: subscriptions.trialEndsAt,
             currentPeriodStart: subscriptions.currentPeriodStart,
@@ -428,6 +683,9 @@ portalBillingRouter.get(
           },
         );
         const isUnpaid = evaluated.status === 'unpaid';
+        const effectiveModules = isUnpaid
+          ? []
+          : normalizeEnabledModules(r.enabledModules ?? r.planEnabledModules);
         return {
           id: r.id || `unpaid-${r.restaurantId}`,
           restaurantId: r.restaurantId,
@@ -436,11 +694,12 @@ portalBillingRouter.get(
           isRestaurantActive: r.isRestaurantActive,
           isRestaurantSuspended: r.isRestaurantSuspended,
           planId: isUnpaid ? null : r.planId || null,
-          planName: isUnpaid ? null : r.planName || null,
-          planCode: isUnpaid ? null : r.planCode || null,
-          monthlyFeeInr: isUnpaid ? null : (r.monthlyFeeInr ?? null),
-          durationMonths: isUnpaid ? null : (r.durationMonths ?? null),
-          priceInr: isUnpaid ? null : (r.priceInr ?? null),
+          planName: isUnpaid ? null : r.customPlanName || r.planName || 'Custom Plan',
+          planCode: isUnpaid ? null : r.planId ? r.planCode || null : 'custom',
+          monthlyFeeInr: isUnpaid ? null : (r.customMonthlyFeeInr ?? r.monthlyFeeInr ?? null),
+          durationMonths: isUnpaid ? null : (r.customDurationMonths ?? r.durationMonths ?? null),
+          priceInr: isUnpaid ? null : (r.customPriceInr ?? r.priceInr ?? null),
+          enabledModules: effectiveModules,
           status: evaluated.status,
           lifecycleStage: evaluated.lifecycleStage,
           inGracePeriod: evaluated.inGracePeriod,

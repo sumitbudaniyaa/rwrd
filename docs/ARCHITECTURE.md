@@ -1,12 +1,12 @@
-# TipTable System Architecture
+# glup System Architecture
 
-This document provides a comprehensive architectural blueprint for **TipTable**, a multi-tenant SaaS platform empowering restaurant diners in India to tip waitstaff directly via UPI deep links and leave Google reviews without platform intermediary custody of funds.
+This document provides a comprehensive architectural blueprint for **glup (`glup.in`)**, a multi-tenant hospitality SaaS platform empowering restaurants with zero-commission direct-to-waiter UPI tipping, un-gated Google reviews, and modular QR self-ordering, Waiter POS, and Kitchen Display (KDS) workflows.
 
 ---
 
 ## 1. System Overview
 
-TipTable is organized as a unified monorepo with 4 client applications, 1 core API service, and 3 shared internal packages.
+glup is organized as a unified monorepo with client applications (`apps/customer`, `apps/admin`, `apps/portal`, `apps/landing`, plus planned `apps/waiter` and `apps/kitchen` portals in Milestone 10), 1 core API service, and 3 shared internal packages.
 
 ```mermaid
 graph TD
@@ -226,9 +226,18 @@ To ensure strict separation of concerns, testability, and enterprise maintainabi
 ### 6.3 Motion & Floating Navigation Architecture
 
 - **Authentic Liquid-Morph Floating Menu** (`apps/admin/src/components/ui/liquid-morph-floating-menu.tsx`):
-  - Provides a tactile, fluid single-container morphing menu with TipTable's signature brand yellow (`#FFE862`) pill expanding into an editorial dark `#242424` panel.
+  - Provides a tactile, fluid single-container morphing menu with glup's signature brand yellow (`#FFE862`) pill expanding into an editorial dark `#242424` panel.
   - Features a balanced bottom bar with the action label (`Menu` / `Close`) on the leading (left) end and the morphing hamburger / close icon on the trailing (right) end.
   - Implements `SharedLayoutBg` gliding hover physics across navigation items with zero canvas or WebGL overhead.
 - **Spring-Physics Motion Components** (`apps/admin/src/components/motion/`):
   - Utilizes `beUI` spring physics (`stiffness: 245, damping: 36, mass: 1.2`) for seamless layout gliding across tabs (`SharedLayoutBg`) and menu items.
   - Houses the composable `DateRangePickerDropdown` calendar popover with smooth month slide transitions, keyboard navigation, and year jump grid for analytics telemetry filtering.
+
+### 6.4 Modular Custom Plans & Entitlement Architecture (`M8-T02`)
+
+- **Three Independently Billable Commercial Modules**:
+  1. `tipping`: Direct zero-commission peer-to-peer waitstaff UPI tipping, encrypted VPA management, and tip analytics.
+  2. `reviews`: Un-gated Google Maps review link generator and diner review tap attribution.
+  3. `ordering`: Unified dining operations suite encompassing Customer QR Self-Ordering, Waiter Portal, Kitchen KDS, Menu & Inventory, Loyalty, and Razorpay Online Payments.
+- **Server-Side Pricing Authority**: Custom plan checkouts (`POST /api/v1/admin/billing/quote` & `POST /api/v1/admin/billing/onboarding/pay`) and Super Admin assignments evaluate pricing strictly from PostgreSQL (`module_catalog` + `billing_duration_discounts`), never trusting client totals.
+- **Fail-Closed Runtime Enforcement**: `entitlementService` resolves tenant modules inside RLS (`withTenantContext`), caches active entitlements for 15 seconds across process memory and Redis, invalidates immediately on checkout or Portal entitlement changes, and rejects uncontracted endpoint access with RFC 7807 `403 MODULE_NOT_INCLUDED`.

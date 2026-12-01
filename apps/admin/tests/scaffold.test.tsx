@@ -70,7 +70,7 @@ describe('Admin App Scaffolding & Minimal Design System', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('rwrd')).toBeInTheDocument();
+      expect(screen.getByText('glup')).toBeInTheDocument();
     });
 
     // Brand and header
@@ -213,5 +213,34 @@ describe('Admin App Scaffolding & Minimal Design System', () => {
     expect(css).toContain('button:disabled,');
     expect(css).toContain("[aria-disabled='true']");
     expect(css).toContain('cursor: not-allowed;');
+  });
+
+  it('hides Staff Roster nav item when restaurant plan does not include tipping', async () => {
+    vi.spyOn(api, 'getMe').mockResolvedValueOnce({
+      user: {
+        id: 'usr-1',
+        email: 'owner@orderonly.in',
+        fullName: 'Vikram Rao',
+        role: 'owner',
+        hasActivePlan: true,
+        enabledModules: ['ordering'],
+      },
+      restaurant: {
+        id: 'rest-1',
+        name: 'Order Only Kitchen',
+        slug: 'order-only-kitchen',
+        adminLayout: 'sidebar',
+        enabledModules: ['ordering'],
+      },
+    });
+
+    window.history.pushState({}, 'Admin Overview', '/admin');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('QR Management')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Staff Roster')).not.toBeInTheDocument();
   });
 });

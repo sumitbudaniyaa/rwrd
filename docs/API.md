@@ -1,6 +1,6 @@
-# TipTable REST API Specification
+# glup REST API Specification
 
-This document defines the REST API architecture, authentication schemas, error envelopes, and endpoint contracts for the TipTable backend (`apps/api`). All versioned endpoints live under `/api/v1`.
+This document defines the REST API architecture, authentication schemas, error envelopes, and endpoint contracts for the glup backend (`apps/api`). All versioned endpoints live under `/api/v1`.
 
 ---
 
@@ -10,7 +10,7 @@ All error responses from the API strictly adhere to **RFC 7807 (`application/pro
 
 ```json
 {
-  "type": "https://tiptable.in/errors/validation-error",
+  "type": "https://glup.in/errors/validation-error",
   "title": "Unprocessable Entity",
   "status": 422,
   "detail": "The request body failed validation constraints.",
@@ -28,17 +28,18 @@ All error responses from the API strictly adhere to **RFC 7807 (`application/pro
 
 ### Standard Error Codes
 
-| HTTP Status | Code                    | Meaning                                                         |
-| :---------: | :---------------------- | :-------------------------------------------------------------- |
-|    `400`    | `BAD_REQUEST`           | Malformed JSON or invalid parameter syntax.                     |
-|    `401`    | `UNAUTHORIZED`          | Missing, expired, or invalid access token.                      |
-|    `403`    | `FORBIDDEN`             | Insufficient role permissions or cross-tenant access violation. |
-|    `404`    | `NOT_FOUND`             | Requested entity, restaurant token, or route does not exist.    |
-|    `409`    | `CONFLICT`              | Resource conflict (e.g. duplicate email or table number).       |
-|    `422`    | `VALIDATION_FAILED`     | Request schema validation failure (details in `invalidParams`). |
-|    `429`    | `RATE_LIMITED`          | Rate limit threshold exceeded. Includes `Retry-After` header.   |
-|    `500`    | `INTERNAL_SERVER_ERROR` | Unhandled internal exception (redacted in non-development).     |
-|    `503`    | `SERVICE_UNAVAILABLE`   | Database or Redis readiness probe failed.                       |
+| HTTP Status | Code                    | Meaning                                                                        |
+| :---------: | :---------------------- | :----------------------------------------------------------------------------- |
+|    `400`    | `BAD_REQUEST`           | Malformed JSON or invalid parameter syntax.                                    |
+|    `401`    | `UNAUTHORIZED`          | Missing, expired, or invalid access token.                                     |
+|    `403`    | `FORBIDDEN`             | Insufficient role permissions or cross-tenant access violation.                |
+|    `403`    | `MODULE_NOT_INCLUDED`   | Requested capability module is not active in the restaurant's contracted plan. |
+|    `404`    | `NOT_FOUND`             | Requested entity, restaurant token, or route does not exist.                   |
+|    `409`    | `CONFLICT`              | Resource conflict (e.g. duplicate email or table number).                      |
+|    `422`    | `VALIDATION_FAILED`     | Request schema validation failure (details in `invalidParams`).                |
+|    `429`    | `RATE_LIMITED`          | Rate limit threshold exceeded. Includes `Retry-After` header.                  |
+|    `500`    | `INTERNAL_SERVER_ERROR` | Unhandled internal exception (redacted in non-development).                    |
+|    `503`    | `SERVICE_UNAVAILABLE`   | Database or Redis readiness probe failed.                                      |
 
 ---
 
@@ -71,11 +72,12 @@ The API supports three distinct authentication contexts:
     "id": "018f2d5e-9a2c-7b1e-92b5-123456789abc",
     "name": "Bombay Brasserie",
     "slug": "bombay-brasserie",
-    "logoUrl": "https://media.tiptable.in/restaurants/logo.png",
+    "logoUrl": "https://media.glup.in/restaurants/logo.png",
     "googleReviewUrl": "https://g.page/r/Cb_example/review",
     "tipPresets": [20, 50, 100, 200],
     "minTipInr": 1,
-    "maxTipInr": 10000
+    "maxTipInr": 10000,
+    "enabledModules": ["tipping", "reviews"]
   },
   "table": {
     "id": "018f2d5e-9a2c-7b1e-92b5-987654321def",
@@ -99,7 +101,7 @@ The API supports three distinct authentication contexts:
       "id": "018f2d5e-9a2c-7b1e-92b5-333333333333",
       "displayName": "Ramesh Kumar",
       "roleLabel": "Senior Server",
-      "photoUrl": "https://media.tiptable.in/staff/ramesh.webp"
+      "photoUrl": "https://media.glup.in/staff/ramesh.webp"
     }
   ]
 }
@@ -167,11 +169,11 @@ The API supports three distinct authentication contexts:
 
 - **Response `201 Created`**
 
-### 3.6 List Subscription Pricing Plans
+### 3.6 List Subscription Pricing Plans & Modular Catalog
 
-- **Method**: `GET /api/v1/public/billing/plans`
+- **Method**: `GET /api/v1/public/billing/plans` & `GET /api/v1/public/billing/modules`
 - **Rate Limit**: 60 requests / minute / IP
-- **Description**: Returns all active subscription pricing tiers ordered by duration for onboarding and pricing transparency.
+- **Description**: `/public/billing/plans` returns active preset tiers including `enabledModules`. `/public/billing/modules` returns the standalone billable module catalog (`tipping`, `reviews`, `ordering`) and active multi-month discount tiers (`1m`, `3m`, `6m`, `12m`).
 - **Response `200 OK`**:
 
 ```json
@@ -217,30 +219,33 @@ The API supports three distinct authentication contexts:
 
 ## 4. Restaurant Admin Endpoints (`/api/v1/admin`)
 
-| Method   | Path                                                |      Auth      | Description                                                                                                                                                                                |
-| :------- | :-------------------------------------------------- | :------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/admin/auth/login`                                 |      None      | Initial email + password authentication; triggers MFA if enabled, or returns `403 ACCOUNT_SUSPENDED` (`Suspended account. Please contact support.`) when suspended.                        |
-| `POST`   | `/admin/auth/mfa/verify`                            |   Temp Token   | Verify 6-digit TOTP code and issue session cookies + JWT.                                                                                                                                  |
-| `POST`   | `/admin/auth/refresh`                               |     Cookie     | Rotate refresh token and issue new 15m access token.                                                                                                                                       |
-| `POST`   | `/admin/auth/logout`                                |     Bearer     | Revoke current session.                                                                                                                                                                    |
-| `POST`   | `/admin/auth/logout-all`                            |     Bearer     | Revoke all active sessions for this admin user.                                                                                                                                            |
-| `GET`    | `/admin/auth/me`                                    |     Bearer     | Retrieve current admin session, restaurant profile (`adminLayout`), and subscription grace/reactivation metadata (`inGracePeriod`, `gracePeriodEndsAt`, `currentPeriodEnd`, `lastPlanId`). |
-| `GET`    | `/admin/restaurant`                                 |     Bearer     | Get current tenant profile and configurations.                                                                                                                                             |
-| `PATCH`  | `/admin/restaurant`                                 | Bearer (Owner) | Update name, logo, Google review link, and tip presets.                                                                                                                                    |
-| `GET`    | `/admin/staff`                                      |     Bearer     | List all staff members (includes masked VPAs like `r***@okaxis`).                                                                                                                          |
-| `POST`   | `/admin/staff`                                      |     Bearer     | Add staff member (display name, role, photo upload, VPA).                                                                                                                                  |
-| `PATCH`  | `/admin/staff/:id`                                  |     Bearer     | Update staff details, active status, or VPA.                                                                                                                                               |
-| `DELETE` | `/admin/staff/:id`                                  |     Bearer     | Soft delete staff member.                                                                                                                                                                  |
-| `GET`    | `/admin/tables`                                     |     Bearer     | List all physical tables and assigned QR tokens.                                                                                                                                           |
-| `POST`   | `/admin/tables`                                     |     Bearer     | Create a new table.                                                                                                                                                                        |
-| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                                                        |
-| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                                                        |
-| `POST`   | `/admin/qr/rotate`                                  | Bearer (Owner) | Invalidate current QR token and issue a new high-entropy token.                                                                                                                            |
-| `GET`    | `/admin/restaurants/:restaurantId/settings`         |     Bearer     | Retrieve establishment settings (`adminLayout`, presets, toggles) and active SaaS subscription/plan details.                                                                               |
-| `PUT`    | `/admin/restaurants/:restaurantId/settings`         | Bearer (Owner) | Field-wise partial updates to establishment settings, tip presets, experience toggles, and navigation layout (`pill` \| `sidebar`).                                                        |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics`        |     Bearer     | Aggregated metrics: scans, staff views, tips initiated, review taps, timeline.                                                                                                             |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics/export` |     Bearer     | RFC 4180 CSV export of tip intents and telemetry.                                                                                                                                          |
-| `GET`    | `/admin/audit-logs`                                 | Bearer (Owner) | Query immutable audit logs for this restaurant.                                                                                                                                            |
+| Method   | Path                                                |      Auth      | Description                                                                                                                                                                                                  |
+| :------- | :-------------------------------------------------- | :------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/admin/auth/login`                                 |      None      | Initial email + password authentication; triggers MFA if enabled, or returns `403 ACCOUNT_SUSPENDED` (`Suspended account. Please contact support.`) when suspended.                                          |
+| `POST`   | `/admin/auth/mfa/verify`                            |   Temp Token   | Verify 6-digit TOTP code and issue session cookies + JWT.                                                                                                                                                    |
+| `POST`   | `/admin/auth/refresh`                               |     Cookie     | Rotate refresh token and issue new 15m access token.                                                                                                                                                         |
+| `POST`   | `/admin/auth/logout`                                |     Bearer     | Revoke current session.                                                                                                                                                                                      |
+| `POST`   | `/admin/auth/logout-all`                            |     Bearer     | Revoke all active sessions for this admin user.                                                                                                                                                              |
+| `GET`    | `/admin/auth/me`                                    |     Bearer     | Retrieve current admin session, restaurant profile (`adminLayout`), `enabledModules`, and subscription grace/reactivation metadata (`inGracePeriod`, `gracePeriodEndsAt`, `currentPeriodEnd`, `lastPlanId`). |
+| `GET`    | `/admin/billing/modules`                            |     Bearer     | Retrieve active standalone modules (`tipping`, `reviews`, `ordering`) and duration discount tiers.                                                                                                           |
+| `POST`   | `/admin/billing/quote`                              |     Bearer     | Compute authoritative server-side pricing quote (`{ modules, durationMonths }`) against PostgreSQL rates.                                                                                                    |
+| `POST`   | `/admin/billing/onboarding/pay`                     | Bearer (Owner) | Activate preset plan (`{ planId }`) or custom modular plan (`{ modules, durationMonths }`), issue paid invoice, sync experience toggles, and refresh access JWT.                                             |
+| `GET`    | `/admin/restaurant`                                 |     Bearer     | Get current tenant profile and configurations.                                                                                                                                                               |
+| `PATCH`  | `/admin/restaurant`                                 | Bearer (Owner) | Update name, logo, Google review link, and tip presets.                                                                                                                                                      |
+| `GET`    | `/admin/staff`                                      |     Bearer     | List all staff members (includes masked VPAs like `r***@okaxis`).                                                                                                                                            |
+| `POST`   | `/admin/staff`                                      |     Bearer     | Add staff member (display name, role, photo upload, VPA).                                                                                                                                                    |
+| `PATCH`  | `/admin/staff/:id`                                  |     Bearer     | Update staff details, active status, or VPA.                                                                                                                                                                 |
+| `DELETE` | `/admin/staff/:id`                                  |     Bearer     | Soft delete staff member.                                                                                                                                                                                    |
+| `GET`    | `/admin/tables`                                     |     Bearer     | List all physical tables and assigned QR tokens.                                                                                                                                                             |
+| `POST`   | `/admin/tables`                                     |     Bearer     | Create a new table.                                                                                                                                                                                          |
+| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                                                                          |
+| `DELETE` | `/admin/restaurants/:restaurantId/tables/:tableId`  |     Bearer     | Soft delete a dining table and deactivate all associated QR tokens.                                                                                                                                          |
+| `POST`   | `/admin/qr/rotate`                                  | Bearer (Owner) | Invalidate current QR token and issue a new high-entropy token.                                                                                                                                              |
+| `GET`    | `/admin/restaurants/:restaurantId/settings`         |     Bearer     | Retrieve establishment settings (`adminLayout`, presets, toggles) and active SaaS subscription/plan details.                                                                                                 |
+| `PUT`    | `/admin/restaurants/:restaurantId/settings`         | Bearer (Owner) | Field-wise partial updates to establishment settings, tip presets, experience toggles, and navigation layout (`pill` \| `sidebar`).                                                                          |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics`        |     Bearer     | Aggregated metrics: scans, staff views, tips initiated, review taps, timeline.                                                                                                                               |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics/export` |     Bearer     | RFC 4180 CSV export of tip intents and telemetry.                                                                                                                                                            |
+| `GET`    | `/admin/audit-logs`                                 | Bearer (Owner) | Query immutable audit logs for this restaurant.                                                                                                                                                              |
 
 ### Admin Analytics (`GET /api/v1/admin/restaurants/:restaurantId/analytics`)
 
@@ -335,38 +340,43 @@ The API supports three distinct authentication contexts:
 
 ## 5. Company Portal Endpoints (`/api/v1/portal`)
 
-| Method   | Path                                  |          Auth          | Description                                                        |
-| :------- | :------------------------------------ | :--------------------: | :----------------------------------------------------------------- |
-| `POST`   | `/portal/auth/login`                  |          None          | Platform staff email + password login (IP allowlist checked).      |
-| `POST`   | `/portal/auth/refresh`                |         Cookie         | Rotate portal refresh token and return new 15m access token.       |
-| `GET`    | `/portal/auth/me`                     |    Bearer (Portal)     | Retrieve currently authenticated platform staff profile.           |
-| `POST`   | `/portal/auth/logout`                 |    Bearer (Portal)     | Invalidate portal session and clear refresh cookie.                |
-| `POST`   | `/portal/auth/mfa/verify`             |       Temp Token       | Mandatory TOTP MFA challenge.                                      |
-| `GET`    | `/portal/restaurants`                 |    Bearer (Portal)     | Search and filter all restaurants across the platform.             |
-| `POST`   | `/portal/restaurants`                 |  Bearer (Super Admin)  | Onboard and provision a new restaurant tenant with owner & QR.     |
-| `GET`    | `/portal/restaurants/:id`             |    Bearer (Portal)     | Retrieve full restaurant profile with staff and tables count.      |
-| `PATCH`  | `/portal/restaurants/:id/status`      |  Bearer (Super Admin)  | Suspend or reactivate restaurant account with audit reason.        |
-| `DELETE` | `/portal/restaurants/:id`             |  Bearer (Super Admin)  | Soft-delete restaurant and invalidate access.                      |
-| `POST`   | `/portal/restaurants/:id/impersonate` |    Bearer (Support)    | Generate temporary support delegation token with full audit trail. |
-| `GET`    | `/portal/metrics`                     |         Bearer         | Global system metrics, MRR, active scans, and health aggregates.   |
-| `GET`    | `/portal/billing/plans`               |    Bearer (Portal)     | List active platform subscription plan tiers.                      |
-| `PATCH`  | `/portal/billing/plans/:id`           |  Bearer (Super Admin)  | Update plan pricing and monthly fee calculation with audit log.    |
-| `DELETE` | `/portal/billing/plans/:id`           |  Bearer (Super Admin)  | Delete or safely deactivate plan preserving grandfathered terms.   |
-| `GET`    | `/portal/billing/subscriptions`       |    Bearer (Portal)     | List restaurant subscriptions with joined plan and status.         |
-| `GET`    | `/portal/billing/invoices`            |    Bearer (Portal)     | Paginated invoices ledger with status/restaurant filtering.        |
-| `POST`   | `/portal/billing/invoices`            | Bearer (Finance/Admin) | Generate and issue an invoice for a dining establishment.          |
-| `PATCH`  | `/portal/billing/invoices/:id/status` | Bearer (Finance/Admin) | Update invoice payment state (`mark_paid`, `void`).                |
-| `POST`   | `/portal/billing/auto-suspend-check`  | Bearer (Finance/Admin) | Run 7-day grace period sweep to auto-suspend delinquent accounts.  |
-| `GET`    | `/portal/leads`                       |         Bearer         | Review incoming landing demo requests and update pipeline status.  |
-| `GET`    | `/portal/leads/:id`                   |         Bearer         | View single lead contact and discussion details.                   |
-| `PATCH`  | `/portal/leads/:id/status`            |    Bearer (Support)    | Update lead status (`contacted`, `demo_scheduled`, `won`, `lost`). |
-| `POST`   | `/public/leads`                       |          None          | Inbound landing page demo request form submission.                 |
-| `GET`    | `/portal/system/health`               |    Bearer (Portal)     | Live operational status of API, database, redis, and queues.       |
-| `GET`    | `/portal/system/feature-flags`        |    Bearer (Portal)     | List all tenant-specific feature flag overrides.                   |
-| `POST`   | `/portal/system/feature-flags`        |  Bearer (Super Admin)  | Create or upsert a per-restaurant feature flag override.           |
-| `PATCH`  | `/portal/system/feature-flags/:id`    |  Bearer (Super Admin)  | Toggle or update an existing feature flag override.                |
-| `DELETE` | `/portal/system/feature-flags/:id`    |  Bearer (Super Admin)  | Remove a per-restaurant feature flag override.                     |
-| `GET`    | `/portal/audit-logs`                  |  Bearer (Super Admin)  | Search immutable platform-wide audit log.                          |
+| Method   | Path                                        |          Auth          | Description                                                                                            |
+| :------- | :------------------------------------------ | :--------------------: | :----------------------------------------------------------------------------------------------------- |
+| `POST`   | `/portal/auth/login`                        |          None          | Platform staff email + password login (IP allowlist checked).                                          |
+| `POST`   | `/portal/auth/refresh`                      |         Cookie         | Rotate portal refresh token and return new 15m access token.                                           |
+| `GET`    | `/portal/auth/me`                           |    Bearer (Portal)     | Retrieve currently authenticated platform staff profile.                                               |
+| `POST`   | `/portal/auth/logout`                       |    Bearer (Portal)     | Invalidate portal session and clear refresh cookie.                                                    |
+| `POST`   | `/portal/auth/mfa/verify`                   |       Temp Token       | Mandatory TOTP MFA challenge.                                                                          |
+| `GET`    | `/portal/restaurants`                       |    Bearer (Portal)     | Search and filter all restaurants across the platform.                                                 |
+| `POST`   | `/portal/restaurants`                       |  Bearer (Super Admin)  | Onboard and provision a new restaurant tenant with owner & QR.                                         |
+| `GET`    | `/portal/restaurants/:id`                   |    Bearer (Portal)     | Retrieve full restaurant profile with staff, tables count, and `enabledModules`.                       |
+| `PUT`    | `/portal/restaurants/:id/entitlements`      |  Bearer (Super Admin)  | Customize contracted modules, duration, and optional override pricing for a tenant.                    |
+| `PATCH`  | `/portal/restaurants/:id/status`            |  Bearer (Super Admin)  | Suspend or reactivate restaurant account with audit reason.                                            |
+| `DELETE` | `/portal/restaurants/:id`                   |  Bearer (Super Admin)  | Soft-delete restaurant and invalidate access.                                                          |
+| `POST`   | `/portal/restaurants/:id/impersonate`       |    Bearer (Support)    | Generate temporary support delegation token with full audit trail.                                     |
+| `GET`    | `/portal/metrics`                           |         Bearer         | Global system metrics, MRR, active scans, and health aggregates.                                       |
+| `GET`    | `/portal/billing/modules`                   |    Bearer (Portal)     | Retrieve configurable module catalog prices & duration discount tiers.                                 |
+| `PATCH`  | `/portal/billing/modules/:key`              |  Bearer (Super Admin)  | Update base monthly price, label, or availability for a module (`tipping` \| `reviews` \| `ordering`). |
+| `PATCH`  | `/portal/billing/discounts/:durationMonths` |  Bearer (Super Admin)  | Update percentage discount or label for a commitment interval (`1`, `3`, `6`, `12`).                   |
+| `GET`    | `/portal/billing/plans`                     |    Bearer (Portal)     | List active platform subscription plan tiers and included modules.                                     |
+| `POST`   | `/portal/billing/plans`                     |  Bearer (Super Admin)  | Create a new preset plan bundle combining selected modules and duration.                               |
+| `PATCH`  | `/portal/billing/plans/:id`                 |  Bearer (Super Admin)  | Update plan pricing, included `enabledModules`, and active status with audit log.                      |
+| `DELETE` | `/portal/billing/plans/:id`                 |  Bearer (Super Admin)  | Delete or safely deactivate plan preserving grandfathered terms.                                       |
+| `GET`    | `/portal/billing/subscriptions`             |    Bearer (Portal)     | List restaurant subscriptions with joined plan and status.                                             |
+| `GET`    | `/portal/billing/invoices`                  |    Bearer (Portal)     | Paginated invoices ledger with status/restaurant filtering.                                            |
+| `POST`   | `/portal/billing/invoices`                  | Bearer (Finance/Admin) | Generate and issue an invoice for a dining establishment.                                              |
+| `PATCH`  | `/portal/billing/invoices/:id/status`       | Bearer (Finance/Admin) | Update invoice payment state (`mark_paid`, `void`).                                                    |
+| `POST`   | `/portal/billing/auto-suspend-check`        | Bearer (Finance/Admin) | Run 7-day grace period sweep to auto-suspend delinquent accounts.                                      |
+| `GET`    | `/portal/leads`                             |         Bearer         | Review incoming landing demo requests and update pipeline status.                                      |
+| `GET`    | `/portal/leads/:id`                         |         Bearer         | View single lead contact and discussion details.                                                       |
+| `PATCH`  | `/portal/leads/:id/status`                  |    Bearer (Support)    | Update lead status (`contacted`, `demo_scheduled`, `won`, `lost`).                                     |
+| `POST`   | `/public/leads`                             |          None          | Inbound landing page demo request form submission.                                                     |
+| `GET`    | `/portal/system/health`                     |    Bearer (Portal)     | Live operational status of API, database, redis, and queues.                                           |
+| `GET`    | `/portal/system/feature-flags`              |    Bearer (Portal)     | List all tenant-specific feature flag overrides.                                                       |
+| `POST`   | `/portal/system/feature-flags`              |  Bearer (Super Admin)  | Create or upsert a per-restaurant feature flag override.                                               |
+| `PATCH`  | `/portal/system/feature-flags/:id`          |  Bearer (Super Admin)  | Toggle or update an existing feature flag override.                                                    |
+| `DELETE` | `/portal/system/feature-flags/:id`          |  Bearer (Super Admin)  | Remove a per-restaurant feature flag override.                                                         |
+| `GET`    | `/portal/audit-logs`                        |  Bearer (Super Admin)  | Search immutable platform-wide audit log.                                                              |
 
 ### Platform Restaurant Management Contracts
 
@@ -506,7 +516,7 @@ The API supports three distinct authentication contexts:
   },
   "impersonator": {
     "id": "99999999-9999-9999-9999-999999999999",
-    "email": "support@tiptable.in",
+    "email": "support@glup.in",
     "role": "support"
   }
 }
@@ -576,14 +586,14 @@ The API supports three distinct authentication contexts:
 {
   "pendingRequest": {
     "id": "33333333-3333-3333-3333-333333333333",
-    "impersonatorEmail": "support@tiptable.in",
+    "impersonatorEmail": "support@glup.in",
     "reason": "Ticket #4021 - Staff onboarding assistance",
     "expiresAt": "2026-11-24T15:20:00.000Z",
     "createdAt": "2026-11-24T15:15:00.000Z"
   },
   "activeAccess": {
     "id": "33333333-3333-3333-3333-333333333333",
-    "impersonatorEmail": "support@tiptable.in",
+    "impersonatorEmail": "support@glup.in",
     "reason": "Ticket #4021 - Staff onboarding assistance",
     "respondedAt": "2026-11-24T15:18:00.000Z"
   }
@@ -835,7 +845,7 @@ Tamper-evident, immutable audit trail strictly tracking operational actions perf
       "actorId": "usr-portal-1",
       "actorType": "platform_user",
       "actorName": "Super Admin Sumit",
-      "actorEmail": "sumit@rwrd.live",
+      "actorEmail": "sumit@glup.in",
       "actorRole": "super_admin",
       "entityType": "billing_plan",
       "entityId": "plan-quarterly",

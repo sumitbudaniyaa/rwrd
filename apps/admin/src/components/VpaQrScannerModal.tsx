@@ -366,7 +366,7 @@ export const VpaQrScannerModal: React.FC<VpaQrScannerModalProps> = ({
               strokeWidth={1.5}
             />
             <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
-              Double-check the VPA. A wrong VPA sends diner tips directly to the wrong person. rwrd
+              Double-check the VPA. A wrong VPA sends diner tips directly to the wrong person. glup
               does not hold or mediate funds.
             </p>
           </div>

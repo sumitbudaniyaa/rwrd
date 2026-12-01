@@ -8,11 +8,10 @@ import {
   ViewIcon,
   ViewOffSlashIcon,
 } from '@hugeicons/core-free-icons';
-import { SlideUp, FadeIn } from '@tiptable/ui';
+import { SlideUp, FadeIn, GlupLogo } from '@tiptable/ui';
 import { Input } from '../components/Input.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { useAuth } from '../context/AuthContext.js';
-import logoImage from '../assets/logo.png';
 
 export const LoginScreen: React.FC = () => {
   const { login } = useAuth();
@@ -57,9 +56,9 @@ export const LoginScreen: React.FC = () => {
         <div className="w-full max-w-sm">
           {/* Brand header */}
           <div className="text-center mb-6">
-            <img src={logoImage} alt="rwrd" className="h-10 w-auto mx-auto mb-3 object-contain" />
+            <GlupLogo size="xl" className="mx-auto mb-2 justify-center" />
             <h1 className="text-sm font-medium text-stone-600 dark:text-stone-400 tracking-tight">
-              rwrd Control Plane
+              glup Control Plane
             </h1>
           </div>
 
@@ -84,7 +83,7 @@ export const LoginScreen: React.FC = () => {
                 required
                 value={email}
                 onChange={setEmail}
-                placeholder="operator@rwrd.live"
+                placeholder="operator@glup.in"
                 leftIcon={<HugeiconsIcon icon={Mail01Icon} className="w-4 h-4" strokeWidth={1.5} />}
               />
 

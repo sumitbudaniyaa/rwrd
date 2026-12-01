@@ -176,6 +176,41 @@ describe('BillingManagementScreen', () => {
     vi.spyOn(api, 'getSubscriptions').mockResolvedValue({ subscriptions: mockSubscriptions });
     vi.spyOn(api, 'getInvoices').mockResolvedValue(mockInvoicesResponse);
     vi.spyOn(api, 'getBillingPlans').mockResolvedValue({ plans: mockPlans });
+    vi.spyOn(api, 'getBillingModules').mockResolvedValue({
+      modules: [
+        {
+          key: 'tipping',
+          name: 'Direct UPI Tipping',
+          description: 'Direct P2P waitstaff UPI tipping',
+          monthlyPriceInr: 99,
+          includedCapabilities: [],
+          sortOrder: 1,
+          isActive: true,
+        },
+        {
+          key: 'reviews',
+          name: 'Google Reviews Booster',
+          description: '1-tap Google review links',
+          monthlyPriceInr: 99,
+          includedCapabilities: [],
+          sortOrder: 2,
+          isActive: true,
+        },
+        {
+          key: 'ordering',
+          name: 'Complete Ordering Suite',
+          description: 'QR self-ordering, Waiter Portal, KDS, Loyalty & Razorpay',
+          monthlyPriceInr: 799,
+          includedCapabilities: [],
+          sortOrder: 3,
+          isActive: true,
+        },
+      ],
+      durationDiscounts: [
+        { durationMonths: 1, label: 'Monthly', discountPercent: 0, isActive: true },
+        { durationMonths: 3, label: 'Quarterly', discountPercent: 10, isActive: true },
+      ],
+    });
   });
 
   it('renders billing header, stats overview, and subscriptions list', async () => {
@@ -452,5 +487,82 @@ describe('BillingManagementScreen', () => {
     expect(screen.getByText('Expired QR')).toBeInTheDocument();
     expect(screen.getAllByText('Grace Period').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('Past Due').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('allows super admin to edit module catalog pricing and create a modular bundle plan', async () => {
+    const updateModuleSpy = vi.spyOn(api, 'updateBillingModule').mockResolvedValueOnce({
+      module: {
+        key: 'ordering',
+        name: 'Complete Ordering Suite',
+        description: 'QR self-ordering, Waiter Portal, KDS, Loyalty & Razorpay',
+        monthlyPriceInr: 899,
+        includedCapabilities: [],
+        sortOrder: 3,
+        isActive: true,
+      },
+    });
+    const createPlanSpy = vi.spyOn(api, 'createBillingPlan').mockResolvedValueOnce({
+      id: 'plan-new-1',
+      code: 'ordering_tipping_monthly',
+      name: 'Ordering + Tipping Monthly',
+      priceInr: 898,
+      monthlyFeeInr: 898,
+      durationMonths: 1,
+      enabledModules: ['tipping', 'ordering'],
+      isActive: true,
+    } as any);
+
+    renderWithProviders(<BillingManagementScreen />, 'super_admin');
+
+    fireEvent.click(screen.getByRole('button', { name: /SaaS Plans Pricing/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Modular Capability Catalog')).toBeInTheDocument();
+      expect(screen.getByText('Complete Ordering Suite')).toBeInTheDocument();
+      expect(screen.getByText('₹799')).toBeInTheDocument();
+    });
+
+    const editRateBtns = screen.getAllByRole('button', { name: /^Edit Rate$/i });
+    fireEvent.click(editRateBtns[2]!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Edit Module Rate: Complete Ordering Suite/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/Base Monthly Price/i), {
+      target: { value: '899' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Module Rate/i }));
+
+    await waitFor(() => {
+      expect(updateModuleSpy).toHaveBeenCalledWith(
+        'ordering',
+        expect.objectContaining({ monthlyPriceInr: 899 }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Plan Bundle/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Create Preset Plan Bundle')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/Display Name/i), {
+      target: { value: 'Ordering + Tipping Monthly' },
+    });
+    fireEvent.change(screen.getByLabelText(/Plan Code/i), {
+      target: { value: 'ordering_tipping_monthly' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Create Plan Bundle$/i }).pop()!);
+
+    await waitFor(() => {
+      expect(createPlanSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Ordering + Tipping Monthly',
+          code: 'ordering_tipping_monthly',
+          enabledModules: ['tipping', 'ordering'],
+        }),
+      );
+    });
   });
 });

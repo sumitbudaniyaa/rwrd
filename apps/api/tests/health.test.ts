@@ -42,7 +42,7 @@ describe('Health & Readiness Endpoints', () => {
     expect(res.status).toBe(503);
     expect(res.headers['content-type']).toContain('application/problem+json');
     expect(res.body).toMatchObject({
-      type: 'https://tiptable.in/errors/service-unavailable',
+      type: 'https://glup.in/errors/service-unavailable',
       title: 'Service Unavailable',
       status: 503,
       code: 'SERVICE_UNAVAILABLE',

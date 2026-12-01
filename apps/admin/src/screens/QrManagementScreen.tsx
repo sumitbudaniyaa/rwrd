@@ -16,7 +16,7 @@ import {
   Copy01Icon,
   ArrowUpRight01Icon,
 } from '@hugeicons/core-free-icons';
-import { Badge, SlideUp, useToast } from '@tiptable/ui';
+import { Badge, GlupLogo, SlideUp, useToast } from '@tiptable/ui';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
 import { api, ApiError, type QrTokenItem } from '../services/api.js';
@@ -805,7 +805,8 @@ const PlacardModal: React.FC<{ data: PlacardModalData; onClose: () => void }> = 
               अपने वेटर को सीधे UPI द्वारा टिप देने के लिए स्कैन करें
             </p>
             <p className="text-[10px] text-stone-400 pt-2 border-t border-stone-100">
-              Powered by rwrd
+              Powered by{' '}
+              <GlupLogo size="sm" tone="dark" className="text-xs text-stone-700 ml-0.5" />
             </p>
           </div>
         </div>

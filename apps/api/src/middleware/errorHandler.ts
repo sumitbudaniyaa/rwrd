@@ -16,7 +16,7 @@ export function errorHandler(
   let title = 'Internal Server Error';
   let detail = 'An unexpected internal error occurred.';
   let code = 'INTERNAL_SERVER_ERROR';
-  let type = 'https://tiptable.in/errors/internal-server-error';
+  let type = 'https://glup.in/errors/internal-server-error';
   let invalidParams: { name: string; reason: string }[] | undefined;
 
   if (err instanceof ZodError) {
@@ -24,7 +24,7 @@ export function errorHandler(
     title = 'Unprocessable Entity';
     detail = 'The request payload failed validation constraints.';
     code = 'VALIDATION_FAILED';
-    type = 'https://tiptable.in/errors/validation-failed';
+    type = 'https://glup.in/errors/validation-failed';
     invalidParams = err.issues.map((issue) => ({
       name: issue.path.join('.'),
       reason: issue.message,
@@ -41,7 +41,7 @@ export function errorHandler(
     title = 'Bad Request';
     detail = 'Malformed JSON payload received in request body.';
     code = 'MALFORMED_JSON';
-    type = 'https://tiptable.in/errors/malformed-json';
+    type = 'https://glup.in/errors/malformed-json';
   } else {
     // Log unexpected errors
     req.log

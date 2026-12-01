@@ -152,7 +152,7 @@ portalImpersonationRouter.post(
             .where(eq(platformUsers.id, req.user!.id))
             .limit(1);
 
-          const staffEmail = platformStaff?.email || 'support@rwrd.live';
+          const staffEmail = platformStaff?.email || 'support@glup.in';
           const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5-minute approval window
 
           const [inserted] = await executor

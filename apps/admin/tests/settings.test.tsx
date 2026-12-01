@@ -533,4 +533,46 @@ describe('SettingsScreen', () => {
       expect(updateSpy).toHaveBeenCalledWith('rest-123', { adminLayout: 'sidebar' });
     });
   });
+
+  it('locks uncontracted Tipping & Reviews switches with NOT IN PLAN upgrade CTA for ordering-only plan', async () => {
+    vi.spyOn(api, 'getRestaurantSettings').mockResolvedValueOnce({
+      restaurant: {
+        ...mockRestaurantSettings,
+        tippingEnabled: false,
+        reviewsEnabled: false,
+        enabledModules: ['ordering'],
+      },
+      subscription: {
+        id: 'sub-order-1',
+        status: 'active',
+        planId: null,
+        planName: 'Custom Plan (Ordering)',
+        planCode: null,
+        priceInr: 799,
+        durationMonths: 1,
+        monthlyFeeInr: 799,
+        enabledModules: ['ordering'],
+        currentPeriodStart: '2026-12-01T00:00:00.000Z',
+        currentPeriodEnd: '2027-01-01T00:00:00.000Z',
+        trialEndsAt: null,
+      },
+    });
+
+    renderWithProviders(<SettingsScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Custom Plan (Ordering)')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Complete Ordering Suite')).toBeInTheDocument();
+    expect(screen.getAllByText('NOT IN PLAN')).toHaveLength(2);
+    expect(
+      screen.getByText(/Direct UPI Tipping is not included in your active plan/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Google Reviews Booster is not included in your active plan/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /Toggle waitstaff tipping option/i })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: /Toggle Google review option/i })).toBeDisabled();
+  });
 });

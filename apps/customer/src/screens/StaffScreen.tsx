@@ -8,7 +8,7 @@ import { useRestaurant } from '../context/RestaurantContext.js';
 import { api } from '../services/api.js';
 import { LoadingScreen } from './LoadingScreen.js';
 import { ErrorScreen } from './ErrorScreen.js';
-import rwrdLogo from '../assets/rwrd.png';
+import { GlupLogo } from '@tiptable/ui';
 import type { StaffPublic } from '@tiptable/shared';
 
 export const StaffScreen: React.FC = () => {
@@ -93,14 +93,7 @@ export const StaffScreen: React.FC = () => {
         </button>
 
         <div className="flex items-center shrink-0">
-          <span className="sr-only">rwrd</span>
-          <img
-            src={rwrdLogo}
-            alt="rwrd"
-            className="h-6 sm:h-7 w-auto object-contain select-none shrink-0"
-            loading="eager"
-            decoding="sync"
-          />
+          <GlupLogo size="sm" tone="dark" />
         </div>
       </div>
 

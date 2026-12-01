@@ -38,7 +38,7 @@ describe('Admin Authentication Flow', () => {
 
     render(<App />);
 
-    expect(screen.getByText('Sign in to rwrd Admin')).toBeInTheDocument();
+    expect(screen.getByText('Sign in to glup Admin')).toBeInTheDocument();
     expect(screen.getByText('welcome back')).toBeInTheDocument();
     expect(screen.getByLabelText(/^email/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe('Admin Authentication Flow', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sign in to rwrd Admin')).toBeInTheDocument();
+      expect(screen.getByText('Sign in to glup Admin')).toBeInTheDocument();
     });
   });
 
@@ -305,7 +305,7 @@ describe('Admin Authentication Flow', () => {
 
     // User is automatically logged out and redirected to login screen
     await waitFor(() => {
-      expect(screen.getByText('Sign in to rwrd Admin')).toBeInTheDocument();
+      expect(screen.getByText('Sign in to glup Admin')).toBeInTheDocument();
     });
   });
 
@@ -314,7 +314,7 @@ describe('Admin Authentication Flow', () => {
     vi.spyOn(api, 'login').mockRejectedValueOnce(
       new ApiError(
         {
-          type: 'https://tiptable.in/errors/account-suspended',
+          type: 'https://glup.in/errors/account-suspended',
           title: 'Forbidden',
           status: 403,
           detail: 'Suspended account. Please contact support.',

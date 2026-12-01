@@ -42,8 +42,8 @@ describe('Customer Screen 1: Home', () => {
     expect(screen.getByText('Make the people who fed you happy')).toBeInTheDocument();
     expect(screen.getByText('Review us')).toBeInTheDocument();
     expect(screen.queryByAltText('The Bombay Canteen')).not.toBeInTheDocument();
-    expect(screen.getByAltText('rwrd')).toBeInTheDocument();
-    expect(screen.queryByText(/Powered by rwrd/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'glup' })).toBeInTheDocument();
+    expect(screen.queryByText(/Powered by glup/i)).not.toBeInTheDocument();
   });
 
   it('displays friendly error screen when QR token resolution fails', async () => {
@@ -158,12 +158,34 @@ describe('Customer Screen 1: Home', () => {
     await waitFor(() => {
       expect(screen.getByText(/The Bombay Canteen is setting up/i)).toBeInTheDocument();
       expect(screen.getByText(/come back later/i)).toBeInTheDocument();
-      expect(screen.getByAltText('rwrd heart')).toBeInTheDocument();
+      expect(screen.getByAltText('glup heart')).toBeInTheDocument();
     });
     // Top standalone restaurant name header and bottom footer logo are removed
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
     expect(screen.queryByText('Make the people who fed you happy')).not.toBeInTheDocument();
     expect(screen.queryByText('Review us')).not.toBeInTheDocument();
+  });
+
+  it('respects restaurant enabledModules by hiding uncontracted tipping/review options', async () => {
+    vi.spyOn(api, 'resolveToken').mockResolvedValueOnce({
+      ...mockResolveData,
+      restaurant: {
+        ...mockResolveData.restaurant,
+        tippingEnabled: true,
+        reviewsEnabled: true,
+        hasActiveStaff: true,
+        googleReviewUrl: 'https://maps.app.goo.gl/exampleReview',
+        enabledModules: ['reviews'],
+      },
+    });
+    window.history.pushState({}, 'Home', '/t/token-reviews-only');
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Review us')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Make the people who fed you happy')).not.toBeInTheDocument();
   });
 });

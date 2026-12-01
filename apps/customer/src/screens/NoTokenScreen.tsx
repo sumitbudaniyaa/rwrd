@@ -1,7 +1,7 @@
 import React from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { QrCodeIcon } from '@hugeicons/core-free-icons';
-import rwrdLogo from '../assets/rwrd.png';
+import { GlupLogo } from '@tiptable/ui';
 
 export const NoTokenScreen: React.FC = () => {
   return (
@@ -36,14 +36,7 @@ export const NoTokenScreen: React.FC = () => {
       </div>
 
       <footer className="text-center pt-1 sm:pt-2 shrink-0">
-        <span className="sr-only">rwrd</span>
-        <img
-          src={rwrdLogo}
-          alt="rwrd"
-          className="h-6 sm:h-8 w-auto object-contain mx-auto select-none shrink-0"
-          loading="eager"
-          decoding="sync"
-        />
+        <GlupLogo size="md" tone="dark" className="mx-auto" />
       </footer>
     </main>
   );

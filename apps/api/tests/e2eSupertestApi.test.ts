@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { authService } from '../src/services/authService.js';
 import { staffRepository } from '../src/repositories/staffRepository.js';
+import { entitlementService } from '../src/services/entitlementService.js';
 import { clearRateLimitMemoryStore } from '../src/middleware/rateLimiter.js';
 import { db } from '../src/db/index.js';
 import type { Staff } from '../src/db/schema/index.js';
@@ -70,6 +71,7 @@ describe('End-to-End Supertest API Suite (M6-T01)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clearRateLimitMemoryStore();
+    vi.spyOn(entitlementService, 'getTenantEntitlements').mockResolvedValue(['tipping', 'reviews']);
   });
 
   // =========================================================================
@@ -82,7 +84,7 @@ describe('End-to-End Supertest API Suite (M6-T01)', () => {
         .set('Authorization', `Bearer ${tenantAlphaOwnerToken}`);
 
       expect(res.status).toBe(403);
-      expect(res.body.type).toBe('https://tiptable.in/errors/forbidden');
+      expect(res.body.type).toBe('https://glup.in/errors/forbidden');
       expect(res.body.title).toBe('Forbidden');
       expect(res.body.status).toBe(403);
       expect(res.body.detail).toMatch(/cross-tenant/i);
@@ -169,7 +171,7 @@ describe('End-to-End Supertest API Suite (M6-T01)', () => {
       const res = await request(app).get(`/api/v1/admin/restaurants/${tenantAlphaId}/staff`);
 
       expect(res.status).toBe(401);
-      expect(res.body.type).toBe('https://tiptable.in/errors/unauthorized');
+      expect(res.body.type).toBe('https://glup.in/errors/unauthorized');
       expect(res.body.title).toBe('Unauthorized');
       expect(res.body.status).toBe(401);
       expect(res.body.detail).toMatch(/missing or malformed/i);
@@ -206,7 +208,7 @@ describe('End-to-End Supertest API Suite (M6-T01)', () => {
 
       // Finance role is rejected by requireRole(['super_admin'])
       expect(res.status).toBe(403);
-      expect(res.body.type).toBe('https://tiptable.in/errors/forbidden');
+      expect(res.body.type).toBe('https://glup.in/errors/forbidden');
       expect(res.body.detail).toMatch(/not authorized to access this resource/i);
     });
 
@@ -250,7 +252,7 @@ describe('End-to-End Supertest API Suite (M6-T01)', () => {
       });
 
       expect(res.status).toBe(422);
-      expect(res.body.type).toBe('https://tiptable.in/errors/validation-failed');
+      expect(res.body.type).toBe('https://glup.in/errors/validation-failed');
       expect(res.body.title).toBe('Unprocessable Entity');
       expect(res.body.status).toBe(422);
       expect(res.body.invalidParams).toBeDefined();
@@ -266,7 +268,7 @@ describe('End-to-End Supertest API Suite (M6-T01)', () => {
       const res = await request(app).get('/api/v1/undefined-subsystem-endpoint');
 
       expect(res.status).toBe(404);
-      expect(res.body.type).toBe('https://tiptable.in/errors/not-found');
+      expect(res.body.type).toBe('https://glup.in/errors/not-found');
       expect(res.body.title).toBe('Not Found');
       expect(res.body.status).toBe(404);
       expect(res.body.detail).toContain('Route GET /api/v1/undefined-subsystem-endpoint not found');
@@ -284,7 +286,7 @@ describe('End-to-End Supertest API Suite (M6-T01)', () => {
       expect(res.headers['x-content-type-options']).toBe('nosniff');
       expect(res.headers['x-frame-options']).toBe('DENY');
       expect(res.headers['strict-transport-security']).toBeDefined();
-      expect(res.body.name).toBe('TipTable API');
+      expect(res.body.name).toBe('glup API');
       expect(res.body.status).toBe('operational');
     });
 

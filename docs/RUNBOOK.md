@@ -59,7 +59,7 @@ This runbook defines the verified, step-by-step procedures for local development
    pnpm db:seed
    ```
 
-   _Provisions standard SaaS billing tiers and the Super Admin account (`sumit@rwrd.live` / `12345678`) with zero tenant demo clutter._
+   _Provisions standard SaaS billing tiers and the Super Admin account (`sumit@glup.in` / `12345678`) with zero tenant demo clutter._
 
 6. **Start all services in development mode**:
    ```bash
@@ -249,19 +249,19 @@ When rotating the staff VPA encryption key (`VPA_ENCRYPTION_KEY`):
       - If rogue deployment: Roll back to previous Git SHA immediately.
       - If DB connection exhaustion: Increase pool or reboot read replica.
       - If UPI deep link generation failure: Check VPA encryption key integrity.
-[ ] 5. NOTIFY: Post public status update at status.tiptable.in ("Investigating QR link latency").
+[ ] 5. NOTIFY: Post public status update at status.glup.in ("Investigating QR link latency").
 [ ] 6. POST-INCIDENT: Draft Blameless RCA within 24 hours (root cause, timeline, action items).
 ```
 
 ### 7.3 Restaurant Partner Communication Template
 
-> **Subject**: [Resolved] TipTable Service Update - Table QR Placard Resolution
+> **Subject**: [Resolved] glup Service Update - Table QR Placard Resolution
 >
 > Dear Restaurant Partner,
 >
 > Between 19:42 IST and 19:54 IST today, our table QR resolution system experienced intermittent latency affecting diner scan redirects.
 >
-> **Impact on Funds**: Because TipTable is 100% non-custodial and never holds diner funds, no staff tips were held, diverted, or lost. All completed UPI transfers settled directly into your waitstaff's bank accounts.
+> **Impact on Funds**: Because glup is 100% non-custodial and never holds diner funds, no staff tips were held, diverted, or lost. All completed UPI transfers settled directly into your waitstaff's bank accounts.
 >
 > Our engineering team has resolved the underlying dependency issue and full performance has been restored.
 >

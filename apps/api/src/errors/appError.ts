@@ -20,7 +20,7 @@ export class AppError extends Error {
     this.statusCode = options.statusCode;
     this.code = options.code;
     this.type =
-      options.type ?? `https://tiptable.in/errors/${options.code.toLowerCase().replace(/_/g, '-')}`;
+      options.type ?? `https://glup.in/errors/${options.code.toLowerCase().replace(/_/g, '-')}`;
     this.invalidParams = options.invalidParams;
     Error.captureStackTrace(this, this.constructor);
   }
@@ -62,6 +62,15 @@ export class PaymentRequiredError extends AppError {
     code = 'PAYMENT_REQUIRED',
   ) {
     super({ statusCode: 402, message, code });
+  }
+}
+
+export class ModuleNotIncludedError extends AppError {
+  constructor(
+    moduleLabel: string,
+    message = `This feature requires the '${moduleLabel}' module on your active glup plan.`,
+  ) {
+    super({ statusCode: 403, message, code: 'MODULE_NOT_INCLUDED' });
   }
 }
 

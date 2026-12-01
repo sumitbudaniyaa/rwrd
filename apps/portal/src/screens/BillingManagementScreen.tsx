@@ -15,6 +15,16 @@ import {
   Delete02Icon,
 } from '@hugeicons/core-free-icons';
 import { SlideUp, FadeIn, MotionButton, useToast } from '@tiptable/ui';
+import {
+  PLAN_MODULE_KEYS,
+  MODULE_METADATA,
+  SUPPORTED_PLAN_DURATIONS,
+  calculateCustomPlanPricing,
+  type PlanModuleKey,
+  type PlanDurationMonths,
+  type ModuleCatalogItem,
+  type DurationDiscountTier,
+} from '@tiptable/shared';
 import { Badge } from '../components/Badge.js';
 import { useAuth } from '../context/AuthContext.js';
 import {
@@ -24,6 +34,7 @@ import {
   type CreateInvoiceInput,
   type BillingPlanItem,
   type UpdateBillingPlanInput,
+  type CreateBillingPlanInput,
 } from '../services/api.js';
 
 type Tab = 'subscriptions' | 'invoices' | 'plans';
@@ -54,7 +65,34 @@ export const BillingManagementScreen: React.FC = () => {
   const [editPlanName, setEditPlanName] = useState('');
   const [editPlanPrice, setEditPlanPrice] = useState<number>(0);
   const [editPlanMonthlyFee, setEditPlanMonthlyFee] = useState<number>(0);
+  const [editPlanModules, setEditPlanModules] = useState<PlanModuleKey[]>(['tipping', 'reviews']);
   const [editPlanIsActive, setEditPlanIsActive] = useState<boolean>(true);
+
+  // Module & Discount Editing State
+  const [editingModule, setEditingModule] = useState<ModuleCatalogItem | null>(null);
+  const [editModulePrice, setEditModulePrice] = useState<number>(99);
+  const [editModuleName, setEditModuleName] = useState('');
+  const [editModuleDescription, setEditModuleDescription] = useState('');
+  const [editModuleActive, setEditModuleActive] = useState<boolean>(true);
+
+  const [editingDiscount, setEditingDiscount] = useState<
+    (DurationDiscountTier & { isActive?: boolean }) | null
+  >(null);
+  const [editDiscountPercent, setEditDiscountPercent] = useState<number>(0);
+  const [editDiscountLabel, setEditDiscountLabel] = useState('');
+
+  // Create Preset Bundle Modal State
+  const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
+  const [createPlanName, setCreatePlanName] = useState('');
+  const [createPlanCode, setCreatePlanCode] = useState('');
+  const [createPlanDuration, setCreatePlanDuration] = useState<PlanDurationMonths>(1);
+  const [createPlanModules, setCreatePlanModules] = useState<PlanModuleKey[]>([
+    'tipping',
+    'ordering',
+  ]);
+  const [createPlanPrice, setCreatePlanPrice] = useState<number>(898);
+  const [createPlanMonthlyFee, setCreatePlanMonthlyFee] = useState<number>(898);
+  const [createPlanIsActive, setCreatePlanIsActive] = useState<boolean>(true);
 
   // Create Invoice Form State
   const [formRestaurantId, setFormRestaurantId] = useState('');
@@ -70,6 +108,75 @@ export const BillingManagementScreen: React.FC = () => {
   const { data: plansData, refetch: refetchPlans } = useQuery({
     queryKey: ['portal-plans-all'],
     queryFn: () => api.getBillingPlans({ all: true }),
+  });
+
+  // Fetch Module Catalog & Duration Discounts
+  const { data: modulesData, refetch: refetchModules } = useQuery({
+    queryKey: ['portal-billing-modules'],
+    queryFn: () => api.getBillingModules(),
+  });
+
+  // Update Module Base Pricing
+  const updateModuleMutation = useMutation({
+    mutationFn: ({
+      key,
+      data,
+    }: {
+      key: PlanModuleKey;
+      data: { name?: string; description?: string; monthlyPriceInr?: number; isActive?: boolean };
+    }) => api.updateBillingModule(key, data),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['portal-billing-modules'] });
+      setEditingModule(null);
+      toast.success(
+        'Module Rate Updated',
+        `${res.module.name} set to ₹${res.module.monthlyPriceInr}/mo.`,
+      );
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : 'Failed to update module catalog.';
+      toast.error('Module Update Failed', msg);
+    },
+  });
+
+  // Update Duration Discount Tier
+  const updateDiscountMutation = useMutation({
+    mutationFn: ({
+      durationMonths,
+      data,
+    }: {
+      durationMonths: PlanDurationMonths;
+      data: { label?: string; discountPercent?: number; isActive?: boolean };
+    }) => api.updateDurationDiscount(durationMonths, data),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['portal-billing-modules'] });
+      setEditingDiscount(null);
+      toast.success(
+        'Discount Updated',
+        `${res.discount.durationMonths}m tier discount updated to ${res.discount.discountPercent}%.`,
+      );
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : 'Failed to update duration discount.';
+      toast.error('Discount Update Failed', msg);
+    },
+  });
+
+  // Create Preset Bundle Plan
+  const createPlanMutation = useMutation({
+    mutationFn: (payload: CreateBillingPlanInput) => api.createBillingPlan(payload),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['portal-plans-all'] });
+      queryClient.invalidateQueries({ queryKey: ['portal-plans'] });
+      setIsCreatePlanOpen(false);
+      setCreatePlanName('');
+      setCreatePlanCode('');
+      toast.success('Plan Created', `${res.plan.name} bundle published.`);
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : 'Failed to create billing plan.';
+      toast.error('Create Plan Failed', msg);
+    },
   });
 
   // Fetch Subscriptions with filters
@@ -611,7 +718,21 @@ export const BillingManagementScreen: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-4 font-medium text-stone-700 dark:text-stone-300">
                             {!isSubUnpaid && sub.planName ? (
-                              sub.planName
+                              <div className="space-y-1">
+                                <div>{sub.planName}</div>
+                                {sub.enabledModules && sub.enabledModules.length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {sub.enabledModules.map((mod) => (
+                                      <span
+                                        key={mod}
+                                        className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 text-[10px] font-medium"
+                                      >
+                                        {MODULE_METADATA[mod]?.shortLabel ?? mod}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             ) : (
                               <span className="text-stone-400 dark:text-stone-500 italic font-normal">
                                 Pending Selection
@@ -810,25 +931,178 @@ export const BillingManagementScreen: React.FC = () => {
       {/* SaaS Plans Pricing Tab */}
       {activeTab === 'plans' && (
         <SlideUp delay={0.2}>
-          <div className="space-y-4">
+          <div className="space-y-6">
+            {/* Module Base Pricing & Multi-Month Discount Architecture */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2 p-4 bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 rounded-xl shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                      Modular Capability Catalog
+                    </h2>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                      Per-module monthly pricing used to dynamically quote self-serve and custom
+                      restaurant plans.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => refetchModules()}
+                    className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 border border-stone-200 dark:border-stone-700 rounded-lg bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors h-8"
+                  >
+                    <HugeiconsIcon icon={RefreshIcon} className="w-3 h-3" strokeWidth={1.5} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(modulesData?.modules ?? []).map((mod) => (
+                    <div
+                      key={mod.key}
+                      className="p-3.5 rounded-xl bg-stone-50/70 dark:bg-stone-800/60 border border-stone-200/80 dark:border-stone-700 flex flex-col justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                            {mod.key}
+                          </span>
+                          <Badge variant={mod.isActive ? 'success' : 'neutral'}>
+                            {mod.isActive ? 'Active' : 'Paused'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                          {mod.name}
+                        </p>
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1 line-clamp-2">
+                          {mod.description}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-stone-200/60 dark:border-stone-700/60">
+                        <span className="text-sm font-bold font-mono text-stone-900 dark:text-stone-100">
+                          ₹{mod.monthlyPriceInr}
+                          <span className="text-[10px] font-normal text-stone-400">/mo</span>
+                        </span>
+                        {user?.role === 'super_admin' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingModule(mod);
+                              setEditModulePrice(mod.monthlyPriceInr);
+                              setEditModuleName(mod.name);
+                              setEditModuleDescription(mod.description);
+                              setEditModuleActive(mod.isActive);
+                            }}
+                            className="cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                          >
+                            Edit Rate
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 rounded-xl shadow-2xs space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    Duration Discounts
+                  </h2>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    Upfront commitment savings applied on custom plan checkout.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {(modulesData?.durationDiscounts ?? []).map((tier) => (
+                    <div
+                      key={tier.durationMonths}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-stone-50/70 dark:bg-stone-800/60 border border-stone-200/80 dark:border-stone-700 text-xs"
+                    >
+                      <div>
+                        <span className="font-semibold text-stone-900 dark:text-stone-100">
+                          {tier.label}
+                        </span>
+                        <span className="block text-[10px] font-mono text-stone-500 dark:text-stone-400">
+                          {tier.durationMonths} {tier.durationMonths === 1 ? 'Month' : 'Months'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={tier.discountPercent > 0 ? 'accent' : 'neutral'}>
+                          {tier.discountPercent}% off
+                        </Badge>
+                        {user?.role === 'super_admin' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingDiscount(tier);
+                              setEditDiscountPercent(tier.discountPercent);
+                              setEditDiscountLabel(tier.label);
+                            }}
+                            className="cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                          >
+                            Edit
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div className="p-4 bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 rounded-xl shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
                   SaaS Subscription Pricing Architecture
                 </h2>
                 <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                  Configure upfront tier prices and monthly equivalent rates billed to dining
-                  establishments.
+                  Configure curated bundles, included modules, upfront tier prices, and monthly
+                  equivalent rates billed to dining establishments.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => refetchPlans()}
-                className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 border border-stone-200 dark:border-stone-700 rounded-lg bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors h-8 self-start sm:self-auto"
-              >
-                <HugeiconsIcon icon={RefreshIcon} className="w-3 h-3" strokeWidth={1.5} />
-                Refresh Plans
-              </button>
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => refetchPlans()}
+                  className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 border border-stone-200 dark:border-stone-700 rounded-lg bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors h-8"
+                >
+                  <HugeiconsIcon icon={RefreshIcon} className="w-3 h-3" strokeWidth={1.5} />
+                  Refresh Plans
+                </button>
+                {user?.role === 'super_admin' && (
+                  <MotionButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      const mods: PlanModuleKey[] = ['tipping', 'ordering'];
+                      setCreatePlanModules(mods);
+                      setCreatePlanDuration(1);
+                      setCreatePlanName('');
+                      setCreatePlanCode('');
+                      const rates = modulesData?.modules ?? [];
+                      const tier = modulesData?.durationDiscounts.find(
+                        (d) => d.durationMonths === 1,
+                      );
+                      if (rates.length > 0) {
+                        const quote = calculateCustomPlanPricing({
+                          selectedModules: mods,
+                          moduleRates: rates,
+                          durationMonths: 1,
+                          discountPercent: tier?.discountPercent ?? 0,
+                        });
+                        setCreatePlanPrice(quote.totalPriceInr);
+                        setCreatePlanMonthlyFee(quote.effectiveMonthlyInr);
+                      }
+                      setIsCreatePlanOpen(true);
+                    }}
+                    className="h-8 px-3 text-xs flex items-center gap-1.5"
+                  >
+                    <HugeiconsIcon icon={Add01Icon} className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>Create Plan Bundle</span>
+                  </MotionButton>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -851,6 +1125,19 @@ export const BillingManagementScreen: React.FC = () => {
                     <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
                       {plan.name}
                     </h3>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {(plan.enabledModules && plan.enabledModules.length > 0
+                        ? plan.enabledModules
+                        : (['tipping', 'reviews'] as PlanModuleKey[])
+                      ).map((mod) => (
+                        <span
+                          key={mod}
+                          className="px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-[10px] font-semibold"
+                        >
+                          {MODULE_METADATA[mod]?.shortLabel ?? mod}
+                        </span>
+                      ))}
+                    </div>
                     <div className="mt-3 flex items-baseline gap-1">
                       <span className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                         ₹{plan.priceInr}
@@ -874,6 +1161,11 @@ export const BillingManagementScreen: React.FC = () => {
                             setEditPlanName(plan.name);
                             setEditPlanPrice(plan.priceInr || 0);
                             setEditPlanMonthlyFee(plan.monthlyFeeInr || 0);
+                            setEditPlanModules(
+                              plan.enabledModules && plan.enabledModules.length > 0
+                                ? plan.enabledModules
+                                : ['tipping', 'reviews'],
+                            );
                             setEditPlanIsActive(plan.isActive);
                           }}
                           className="flex-1 py-1.5 px-3 rounded-lg text-xs font-medium bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
@@ -948,6 +1240,7 @@ export const BillingManagementScreen: React.FC = () => {
                         name: editPlanName.trim(),
                         priceInr: Number(editPlanPrice),
                         monthlyFeeInr: Number(editPlanMonthlyFee),
+                        enabledModules: editPlanModules,
                         isActive: editPlanIsActive,
                       },
                     });
@@ -1021,6 +1314,43 @@ export const BillingManagementScreen: React.FC = () => {
                     </div>
                   </div>
 
+                  <div>
+                    <span className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">
+                      Included Modules
+                    </span>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {PLAN_MODULE_KEYS.map((modKey) => {
+                        const checked = editPlanModules.includes(modKey);
+                        const isLast = checked && editPlanModules.length === 1;
+                        return (
+                          <label
+                            key={modKey}
+                            className="flex items-center justify-between px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={isLast}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setEditPlanModules((prev) => [...prev, modKey]);
+                                  } else if (editPlanModules.length > 1) {
+                                    setEditPlanModules((prev) => prev.filter((k) => k !== modKey));
+                                  }
+                                }}
+                                className="rounded border-stone-300 dark:border-stone-600 cursor-pointer"
+                              />
+                              <span className="text-xs font-medium text-stone-800 dark:text-stone-200">
+                                {MODULE_METADATA[modKey].label}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="flex items-center gap-2 pt-1">
                     <input
                       type="checkbox"
@@ -1053,6 +1383,474 @@ export const BillingManagementScreen: React.FC = () => {
                       disabled={updatePlanMutation.isPending}
                     >
                       {updatePlanMutation.isPending ? 'Saving...' : 'Save Price Changes'}
+                    </MotionButton>
+                  </div>
+                </form>
+              </div>
+            </FadeIn>
+          </div>,
+          document.body,
+        )}
+
+      {/* Create Preset Plan Bundle Modal */}
+      {isCreatePlanOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 dark:bg-black/70 backdrop-blur-xs animate-fade-in font-sans">
+            <FadeIn>
+              <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-xl max-w-md w-full p-6 space-y-4 transition-colors duration-200">
+                <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                      Create Preset Plan Bundle
+                    </h3>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                      Bundle one or more modules into a selectable plan tier.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCreatePlanOpen(false)}
+                    className="cursor-pointer text-stone-400 hover:text-stone-600 dark:hover:text-stone-300"
+                  >
+                    <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    createPlanMutation.mutate({
+                      name: createPlanName.trim(),
+                      code: createPlanCode.trim().toLowerCase(),
+                      durationMonths: createPlanDuration,
+                      priceInr: Number(createPlanPrice),
+                      monthlyFeeInr: Number(createPlanMonthlyFee),
+                      enabledModules: createPlanModules,
+                      isActive: createPlanIsActive,
+                    });
+                  }}
+                  className="space-y-3 text-xs"
+                >
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="createPlanName"
+                        className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Display Name
+                      </label>
+                      <input
+                        id="createPlanName"
+                        type="text"
+                        required
+                        placeholder="e.g. Ordering + Tipping"
+                        value={createPlanName}
+                        onChange={(e) => setCreatePlanName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="createPlanCode"
+                        className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Plan Code
+                      </label>
+                      <input
+                        id="createPlanCode"
+                        type="text"
+                        required
+                        placeholder="ordering_tipping"
+                        value={createPlanCode}
+                        onChange={(e) => setCreatePlanCode(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-mono text-stone-900 dark:text-stone-100 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">
+                      Included Modules
+                    </span>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {PLAN_MODULE_KEYS.map((modKey) => {
+                        const checked = createPlanModules.includes(modKey);
+                        const isLast = checked && createPlanModules.length === 1;
+                        return (
+                          <label
+                            key={modKey}
+                            className="flex items-center justify-between px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2 font-medium text-stone-800 dark:text-stone-200">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={isLast}
+                                onChange={(e) => {
+                                  const nextMods = e.target.checked
+                                    ? [...createPlanModules, modKey]
+                                    : createPlanModules.filter((k) => k !== modKey);
+                                  if (nextMods.length === 0) return;
+                                  setCreatePlanModules(nextMods);
+                                  const rates = modulesData?.modules ?? [];
+                                  const tier = modulesData?.durationDiscounts.find(
+                                    (d) => d.durationMonths === createPlanDuration,
+                                  );
+                                  if (rates.length > 0) {
+                                    const quote = calculateCustomPlanPricing({
+                                      selectedModules: nextMods,
+                                      moduleRates: rates,
+                                      durationMonths: createPlanDuration,
+                                      discountPercent: tier?.discountPercent ?? 0,
+                                    });
+                                    setCreatePlanPrice(quote.totalPriceInr);
+                                    setCreatePlanMonthlyFee(quote.effectiveMonthlyInr);
+                                  }
+                                }}
+                                className="rounded border-stone-300 dark:border-stone-600 cursor-pointer"
+                              />
+                              {MODULE_METADATA[modKey].label}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="createPlanDuration"
+                        className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Duration
+                      </label>
+                      <select
+                        id="createPlanDuration"
+                        value={createPlanDuration}
+                        onChange={(e) => {
+                          const dur = Number(e.target.value) as PlanDurationMonths;
+                          setCreatePlanDuration(dur);
+                          const rates = modulesData?.modules ?? [];
+                          const tier = modulesData?.durationDiscounts.find(
+                            (d) => d.durationMonths === dur,
+                          );
+                          if (rates.length > 0) {
+                            const quote = calculateCustomPlanPricing({
+                              selectedModules: createPlanModules,
+                              moduleRates: rates,
+                              durationMonths: dur,
+                              discountPercent: tier?.discountPercent ?? 0,
+                            });
+                            setCreatePlanPrice(quote.totalPriceInr);
+                            setCreatePlanMonthlyFee(quote.effectiveMonthlyInr);
+                          }
+                        }}
+                        className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 outline-none"
+                      >
+                        {SUPPORTED_PLAN_DURATIONS.map((d) => (
+                          <option key={d} value={d}>
+                            {d} {d === 1 ? 'Month' : 'Months'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="createPlanPrice"
+                        className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Total (₹)
+                      </label>
+                      <input
+                        id="createPlanPrice"
+                        type="number"
+                        required
+                        min={1}
+                        value={createPlanPrice}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setCreatePlanPrice(val);
+                          setCreatePlanMonthlyFee(
+                            Math.max(1, Math.round(val / createPlanDuration)),
+                          );
+                        }}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-mono text-stone-900 dark:text-stone-100 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="createPlanMonthlyFee"
+                        className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Monthly Eq.
+                      </label>
+                      <input
+                        id="createPlanMonthlyFee"
+                        type="number"
+                        required
+                        min={1}
+                        value={createPlanMonthlyFee}
+                        onChange={(e) => setCreatePlanMonthlyFee(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-mono text-stone-900 dark:text-stone-100 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="checkbox"
+                      id="createPlanIsActive"
+                      checked={createPlanIsActive}
+                      onChange={(e) => setCreatePlanIsActive(e.target.checked)}
+                      className="rounded border-stone-300 dark:border-stone-600 cursor-pointer"
+                    />
+                    <label
+                      htmlFor="createPlanIsActive"
+                      className="text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
+                    >
+                      Publish immediately on public pricing & onboarding
+                    </label>
+                  </div>
+
+                  <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
+                    <MotionButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => setIsCreatePlanOpen(false)}
+                    >
+                      Cancel
+                    </MotionButton>
+                    <MotionButton
+                      variant="primary"
+                      size="sm"
+                      type="submit"
+                      disabled={createPlanMutation.isPending}
+                    >
+                      {createPlanMutation.isPending ? 'Creating...' : 'Create Plan Bundle'}
+                    </MotionButton>
+                  </div>
+                </form>
+              </div>
+            </FadeIn>
+          </div>,
+          document.body,
+        )}
+
+      {/* Edit Module Pricing Modal */}
+      {editingModule &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 dark:bg-black/70 backdrop-blur-xs animate-fade-in font-sans">
+            <FadeIn>
+              <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-xl max-w-md w-full p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                      Edit Module Rate: {editingModule.name}
+                    </h3>
+                    <p className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
+                      Key: {editingModule.key}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingModule(null)}
+                    className="cursor-pointer text-stone-400 hover:text-stone-600 dark:hover:text-stone-300"
+                  >
+                    <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    updateModuleMutation.mutate({
+                      key: editingModule.key,
+                      data: {
+                        name: editModuleName.trim(),
+                        description: editModuleDescription.trim(),
+                        monthlyPriceInr: Number(editModulePrice),
+                        isActive: editModuleActive,
+                      },
+                    });
+                  }}
+                  className="space-y-3 text-xs"
+                >
+                  <div>
+                    <label
+                      htmlFor="editModuleName"
+                      className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                    >
+                      Module Display Name
+                    </label>
+                    <input
+                      id="editModuleName"
+                      type="text"
+                      required
+                      value={editModuleName}
+                      onChange={(e) => setEditModuleName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editModulePrice"
+                      className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                    >
+                      Base Monthly Price (₹ INR/mo)
+                    </label>
+                    <input
+                      id="editModulePrice"
+                      type="number"
+                      required
+                      min={1}
+                      value={editModulePrice}
+                      onChange={(e) => setEditModulePrice(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-mono text-stone-900 dark:text-stone-100 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editModuleDescription"
+                      className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                    >
+                      Summary Description
+                    </label>
+                    <textarea
+                      id="editModuleDescription"
+                      rows={2}
+                      required
+                      value={editModuleDescription}
+                      onChange={(e) => setEditModuleDescription(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="editModuleActive"
+                      type="checkbox"
+                      checked={editModuleActive}
+                      onChange={(e) => setEditModuleActive(e.target.checked)}
+                      className="rounded border-stone-300 dark:border-stone-600 cursor-pointer"
+                    />
+                    <label
+                      htmlFor="editModuleActive"
+                      className="text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
+                    >
+                      Available for self-serve custom plan selection
+                    </label>
+                  </div>
+                  <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
+                    <MotionButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => setEditingModule(null)}
+                    >
+                      Cancel
+                    </MotionButton>
+                    <MotionButton
+                      variant="primary"
+                      size="sm"
+                      type="submit"
+                      disabled={updateModuleMutation.isPending}
+                    >
+                      {updateModuleMutation.isPending ? 'Saving...' : 'Save Module Rate'}
+                    </MotionButton>
+                  </div>
+                </form>
+              </div>
+            </FadeIn>
+          </div>,
+          document.body,
+        )}
+
+      {/* Edit Duration Discount Modal */}
+      {editingDiscount &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 dark:bg-black/70 backdrop-blur-xs animate-fade-in font-sans">
+            <FadeIn>
+              <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-xl max-w-sm w-full p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    Edit {editingDiscount.durationMonths}-Month Discount
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setEditingDiscount(null)}
+                    className="cursor-pointer text-stone-400 hover:text-stone-600 dark:hover:text-stone-300"
+                  >
+                    <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    updateDiscountMutation.mutate({
+                      durationMonths: editingDiscount.durationMonths,
+                      data: {
+                        label: editDiscountLabel.trim(),
+                        discountPercent: Number(editDiscountPercent),
+                      },
+                    });
+                  }}
+                  className="space-y-3 text-xs"
+                >
+                  <div>
+                    <label
+                      htmlFor="editDiscountLabel"
+                      className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                    >
+                      Display Label
+                    </label>
+                    <input
+                      id="editDiscountLabel"
+                      type="text"
+                      required
+                      value={editDiscountLabel}
+                      onChange={(e) => setEditDiscountLabel(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editDiscountPercent"
+                      className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                    >
+                      Discount Percentage (%)
+                    </label>
+                    <input
+                      id="editDiscountPercent"
+                      type="number"
+                      required
+                      min={0}
+                      max={90}
+                      value={editDiscountPercent}
+                      onChange={(e) => setEditDiscountPercent(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-mono text-stone-900 dark:text-stone-100 outline-none"
+                    />
+                  </div>
+                  <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
+                    <MotionButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => setEditingDiscount(null)}
+                    >
+                      Cancel
+                    </MotionButton>
+                    <MotionButton
+                      variant="primary"
+                      size="sm"
+                      type="submit"
+                      disabled={updateDiscountMutation.isPending}
+                    >
+                      {updateDiscountMutation.isPending ? 'Saving...' : 'Save Discount'}
                     </MotionButton>
                   </div>
                 </form>

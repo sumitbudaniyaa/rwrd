@@ -4,19 +4,22 @@ import { isIP } from 'node:net';
 import { eq, and, desc, gt } from 'drizzle-orm';
 import { z } from 'zod';
 import {
-  UpdateRestaurantSettingsSchema,
+  normalizeEnabledModules,
   PlacesSearchRequestSchema,
+  UpdateRestaurantSettingsSchema,
   type GooglePlaceResult,
 } from '@tiptable/shared';
 import { withTenantContext } from '../db/rls.js';
-import { subscriptions, billingPlans, impersonationRequests } from '../db/schema/index.js';
+import { impersonationRequests } from '../db/schema/index.js';
 import { restaurantRepository } from '../repositories/restaurantRepository.js';
 import { staffRepository } from '../repositories/staffRepository.js';
 import { auditService } from '../services/auditService.js';
 import { authService } from '../services/authService.js';
+import { entitlementService } from '../services/entitlementService.js';
 import { impersonationSessionService } from '../services/impersonationSessionService.js';
-import { requireAuth, requireTenant } from '../middleware/rbac.js';
-import { NotFoundError, BadRequestError, ConflictError } from '../errors/appError.js';
+import { requireAuth, requireModule, requireTenant } from '../middleware/rbac.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../errors/appError.js';
+import { evaluateSubscriptionLifecycle } from '../utils/subscriptionStatus.js';
 import { env } from '../config/env.js';
 
 export const adminRestaurantRouter = Router();
@@ -75,26 +78,14 @@ adminRestaurantRouter.get(
         throw new NotFoundError('Restaurant not found');
       }
 
-      const [sub] = await withTenantContext(restaurantId, (executor) =>
-        executor
-          .select({
-            id: subscriptions.id,
-            status: subscriptions.status,
-            currentPeriodStart: subscriptions.currentPeriodStart,
-            currentPeriodEnd: subscriptions.currentPeriodEnd,
-            trialEndsAt: subscriptions.trialEndsAt,
-            planId: billingPlans.id,
-            planName: billingPlans.name,
-            planCode: billingPlans.code,
-            priceInr: billingPlans.priceInr,
-            durationMonths: billingPlans.durationMonths,
-            monthlyFeeInr: billingPlans.monthlyFeeInr,
-          })
-          .from(subscriptions)
-          .leftJoin(billingPlans, eq(subscriptions.planId, billingPlans.id))
-          .where(eq(subscriptions.restaurantId, restaurantId))
-          .limit(1),
-      );
+      const sub = await entitlementService.getSubscriptionForSettings(restaurantId);
+
+      const lifecycle = evaluateSubscriptionLifecycle(sub);
+      const enabledModules = lifecycle.hasActivePlan
+        ? normalizeEnabledModules(sub?.enabledModules ?? sub?.planEnabledModules)
+        : [];
+      const tippingAllowed = enabledModules.includes('tipping');
+      const reviewsAllowed = enabledModules.includes('reviews');
 
       const hasActiveStaff = await staffRepository.hasActiveStaff(restaurantId);
       const hasReviewUrl = Boolean(
@@ -111,8 +102,9 @@ adminRestaurantRouter.get(
           tipPresets: restaurant.tipPresets,
           minTipInr: restaurant.minTipInr,
           maxTipInr: restaurant.maxTipInr,
-          tippingEnabled: hasActiveStaff ? restaurant.tippingEnabled : false,
-          reviewsEnabled: hasReviewUrl ? restaurant.reviewsEnabled : false,
+          tippingEnabled: tippingAllowed && hasActiveStaff ? restaurant.tippingEnabled : false,
+          reviewsEnabled: reviewsAllowed && hasReviewUrl ? restaurant.reviewsEnabled : false,
+          enabledModules,
           adminLayout: restaurant.adminLayout || 'pill',
           hasActiveStaff,
           isActive: restaurant.isActive,
@@ -122,13 +114,14 @@ adminRestaurantRouter.get(
         subscription: sub
           ? {
               id: sub.id,
-              status: sub.status,
+              status: lifecycle.status,
               planId: sub.planId,
-              planName: sub.planName,
-              planCode: sub.planCode,
-              priceInr: sub.priceInr,
-              durationMonths: sub.durationMonths,
-              monthlyFeeInr: sub.monthlyFeeInr,
+              planName: sub.customPlanName || sub.planName || 'Custom Plan',
+              planCode: sub.planId ? sub.planCode : 'custom',
+              priceInr: sub.customPriceInr ?? sub.priceInr,
+              durationMonths: sub.customDurationMonths ?? sub.durationMonths,
+              monthlyFeeInr: sub.customMonthlyFeeInr ?? sub.monthlyFeeInr,
+              enabledModules,
               currentPeriodStart: sub.currentPeriodStart.toISOString(),
               currentPeriodEnd: sub.currentPeriodEnd.toISOString(),
               trialEndsAt: sub.trialEndsAt ? sub.trialEndsAt.toISOString() : null,
@@ -161,6 +154,7 @@ adminRestaurantRouter.put(
       }
 
       if (body.tippingEnabled === true) {
+        await entitlementService.assertModuleAccess(restaurantId, 'tipping');
         const hasStaff = await staffRepository.hasActiveStaff(restaurantId);
         if (!hasStaff) {
           throw new BadRequestError(
@@ -168,6 +162,15 @@ adminRestaurantRouter.put(
             'ACTIVE_STAFF_REQUIRED',
           );
         }
+      }
+
+      if (
+        body.reviewsEnabled === true ||
+        (body.googleReviewUrl !== undefined &&
+          body.googleReviewUrl.trim().length > 0 &&
+          body.reviewsEnabled !== false)
+      ) {
+        await entitlementService.assertModuleAccess(restaurantId, 'reviews');
       }
 
       if (body.reviewsEnabled === true) {
@@ -243,6 +246,10 @@ adminRestaurantRouter.put(
         });
       }
 
+      const enabledModules = await entitlementService.getTenantEntitlements(restaurantId);
+      const tippingAllowed = enabledModules.includes('tipping');
+      const reviewsAllowed = enabledModules.includes('reviews');
+
       const hasActiveStaff = await staffRepository.hasActiveStaff(restaurantId);
       const hasReviewUrl = Boolean(
         updated.googleReviewUrl && updated.googleReviewUrl.trim().length > 0,
@@ -258,8 +265,9 @@ adminRestaurantRouter.put(
           tipPresets: updated.tipPresets,
           minTipInr: updated.minTipInr,
           maxTipInr: updated.maxTipInr,
-          tippingEnabled: hasActiveStaff ? updated.tippingEnabled : false,
-          reviewsEnabled: hasReviewUrl ? updated.reviewsEnabled : false,
+          tippingEnabled: tippingAllowed && hasActiveStaff ? updated.tippingEnabled : false,
+          reviewsEnabled: reviewsAllowed && hasReviewUrl ? updated.reviewsEnabled : false,
+          enabledModules,
           adminLayout: updated.adminLayout || 'pill',
           hasActiveStaff,
           isActive: updated.isActive,
@@ -365,6 +373,7 @@ adminRestaurantRouter.post(
   '/admin/restaurants/:restaurantId/places-search',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireModule('reviews'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;

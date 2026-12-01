@@ -12,7 +12,7 @@ const server = app.listen(env.PORT, () => {
       env: env.NODE_ENV,
       url: env.API_BASE_URL,
     },
-    `🚀 rwrd API server listening on port ${env.PORT}`,
+    `🚀 glup API server listening on port ${env.PORT}`,
   );
 });
 

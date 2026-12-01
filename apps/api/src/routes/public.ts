@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { billingPlans } from '../db/schema/index.js';
 import { QrTokenRepository } from '../repositories/qrTokenRepository.js';
@@ -9,11 +9,18 @@ import { RestaurantRepository } from '../repositories/restaurantRepository.js';
 import { TipIntentRepository } from '../repositories/tipIntentRepository.js';
 import { ReviewTapRepository } from '../repositories/reviewTapRepository.js';
 import { PageEventRepository } from '../repositories/pageEventRepository.js';
-import { NotFoundError, ValidationError, ForbiddenError } from '../errors/appError.js';
+import {
+  ForbiddenError,
+  ModuleNotIncludedError,
+  NotFoundError,
+  ValidationError,
+} from '../errors/appError.js';
+import { entitlementService } from '../services/entitlementService.js';
 import { decryptVpa } from '../services/crypto.js';
 import { tipIntentRateLimiter } from '../middleware/rateLimiter.js';
 import { logger } from '../utils/logger.js';
 import {
+  MODULE_METADATA,
   type ResolveTokenResponse,
   type StaffPublic,
   type TipIntentResponse,
@@ -77,12 +84,33 @@ publicRouter.get(
           priceInr: billingPlans.priceInr,
           durationMonths: billingPlans.durationMonths,
           monthlyFeeInr: billingPlans.monthlyFeeInr,
+          enabledModules: billingPlans.enabledModules,
+          isCustom: billingPlans.isCustom,
         })
         .from(billingPlans)
-        .where(eq(billingPlans.isActive, true))
+        .where(and(eq(billingPlans.isActive, true), eq(billingPlans.isCustom, false)))
         .orderBy(billingPlans.durationMonths);
 
       res.status(200).json({ plans });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/public/billing/modules
+ * Returns active modular pricing catalog and duration discounts for public/custom plan previews.
+ */
+publicRouter.get(
+  '/public/billing/modules',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const catalog = await entitlementService.getModuleCatalogAndDiscounts();
+      res.status(200).json({
+        modules: catalog.modules.filter((m) => m.isActive),
+        durationDiscounts: catalog.durationDiscounts.filter((d) => d.isActive),
+      });
     } catch (error) {
       next(error);
     }
@@ -115,7 +143,7 @@ publicRouter.get(
         );
       }
 
-      const { restaurant, table } = resolved;
+      const { restaurant, table, enabledModules } = resolved;
 
       // Telemetry: Record qr_scan event asynchronously without blocking response failure
       try {
@@ -129,6 +157,8 @@ publicRouter.get(
       }
 
       const hasActiveStaff = await staffRepo.hasActiveStaff(restaurant.id);
+      const tippingAllowed = enabledModules.includes('tipping');
+      const reviewsAllowed = enabledModules.includes('reviews');
 
       const response: ResolveTokenResponse = {
         restaurant: {
@@ -136,12 +166,13 @@ publicRouter.get(
           name: restaurant.name,
           slug: restaurant.slug,
           logoUrl: restaurant.logoUrl,
-          googleReviewUrl: restaurant.googleReviewUrl,
+          googleReviewUrl: reviewsAllowed ? restaurant.googleReviewUrl : null,
           tipPresets: (restaurant.tipPresets as number[]) || [20, 50, 100, 200],
           minTipInr: restaurant.minTipInr,
           maxTipInr: restaurant.maxTipInr,
-          tippingEnabled: restaurant.tippingEnabled,
-          reviewsEnabled: restaurant.reviewsEnabled,
+          tippingEnabled: tippingAllowed ? restaurant.tippingEnabled : false,
+          reviewsEnabled: reviewsAllowed ? restaurant.reviewsEnabled : false,
+          enabledModules,
           hasActiveStaff,
         },
         table: table
@@ -175,6 +206,10 @@ publicRouter.get(
       const restaurant = await restaurantRepo.findActiveById(restaurantId);
       if (!restaurant) {
         throw new NotFoundError('Restaurant not found or inactive', 'RESTAURANT_NOT_FOUND');
+      }
+
+      if (!restaurant.enabledModules.includes('tipping')) {
+        throw new ModuleNotIncludedError(MODULE_METADATA.tipping.label);
       }
 
       if (!restaurant.tippingEnabled) {
@@ -245,7 +280,11 @@ publicRouter.post(
         throw new NotFoundError('QR code is invalid or expired', 'TOKEN_NOT_FOUND');
       }
 
-      const { restaurant, table } = resolved;
+      const { restaurant, table, enabledModules } = resolved;
+
+      if (!enabledModules.includes('tipping')) {
+        throw new ModuleNotIncludedError(MODULE_METADATA.tipping.label);
+      }
 
       if (!restaurant.tippingEnabled) {
         throw new ForbiddenError(
@@ -331,6 +370,10 @@ publicRouter.post(
       const restaurant = await restaurantRepo.findActiveById(restaurantId);
       if (!restaurant) {
         throw new NotFoundError('Restaurant not found or inactive', 'RESTAURANT_NOT_FOUND');
+      }
+
+      if (!restaurant.enabledModules.includes('reviews')) {
+        throw new ModuleNotIncludedError(MODULE_METADATA.reviews.label);
       }
 
       if (!restaurant.reviewsEnabled) {

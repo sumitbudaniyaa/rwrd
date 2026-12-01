@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { LiquidGlassLogo } from './liquid-glass-logo.js';
-import rwrdLogo from '../assets/rwrd.png';
+import glupLogo from '../assets/glup-logo.svg';
 
 interface LiquidGlassIntroProps {
   onComplete?: () => void;
@@ -64,11 +64,11 @@ export const LiquidGlassIntro: React.FC<LiquidGlassIntroProps> = ({ onComplete }
         isFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       role="banner"
-      aria-label="Welcome to rwrd"
+      aria-label="Welcome to glup"
     >
       <div className="w-full max-w-[420px] flex items-center justify-center px-4">
         <LiquidGlassLogo
-          logo={rwrdLogo}
+          logo={glupLogo}
           ending="logo"
           theme="light"
           background="#FAFAF9"

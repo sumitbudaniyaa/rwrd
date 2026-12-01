@@ -21,7 +21,7 @@ import { ThemeToggle } from '../components/motion/theme-toggle.js';
 import { useAuth } from '../context/AuthContext.js';
 import { ApiError } from '../services/api.js';
 import bgImage from '../assets/bg.png';
-import logoImage from '../assets/logo.png';
+import { GlupLogo } from '@tiptable/ui';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 type OnboardStep = 1 | 2 | 3;
@@ -196,7 +196,7 @@ export const LoginScreen: React.FC = () => {
 
     setStatus('idle');
     setSuccessMessage(
-      'Self-service email resets are currently unavailable. Please contact rwrd support with your registered email to reset your password.',
+      'Self-service email resets are currently unavailable. Please contact glup support with your registered email to reset your password.',
     );
   };
 
@@ -206,14 +206,9 @@ export const LoginScreen: React.FC = () => {
       <div className="w-full lg:w-1/2 h-screen max-h-screen flex flex-col justify-between p-6 sm:p-8 lg:p-8 z-10 bg-white dark:bg-stone-950 overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-colors duration-200">
         {/* Top-Left Logo & Top-Right Toggle */}
         <div className="flex items-center justify-between w-full shrink-0">
-          {/* Top-Left: rwrd brand logo */}
+          {/* Top-Left: glup brand logo */}
           <Link to="/" className="cursor-pointer flex items-center gap-2 outline-none group">
-            <span className="sr-only">rwrd</span>
-            <img
-              src={logoImage}
-              alt="rwrd"
-              className="h-8 sm:h-9 w-auto object-contain select-none transition-transform group-hover:scale-[1.02]"
-            />
+            <GlupLogo size="lg" className="transition-transform group-hover:scale-[1.02]" />
             <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold tracking-wider text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-900 uppercase border border-stone-200/60 dark:border-stone-800">
               Admin
             </span>
@@ -259,7 +254,7 @@ export const LoginScreen: React.FC = () => {
                   <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight text-stone-900 dark:text-stone-100 font-normal leading-[1.08] text-left">
                     welcome back
                   </h1>
-                  <span className="sr-only">Sign in to rwrd Admin</span>
+                  <span className="sr-only">Sign in to glup Admin</span>
                 </div>
 
                 {errorMessage && (
@@ -746,9 +741,9 @@ export const LoginScreen: React.FC = () => {
           </AnimatePresence>
         </div>
 
-        {/* Bottom Bar: © 2026 rwrd flush at bottom left */}
+        {/* Bottom Bar: © 2026 glup flush at bottom left */}
         <div className="flex items-center justify-start text-xs text-stone-400 dark:text-stone-500 select-none shrink-0">
-          © 2026 rwrd
+          © 2026 glup
         </div>
       </div>
 
@@ -757,7 +752,7 @@ export const LoginScreen: React.FC = () => {
         <div className="w-full h-full relative rounded-2xl overflow-hidden border border-stone-200/60 dark:border-stone-800 bg-stone-50 dark:bg-stone-900">
           <img
             src={bgImage}
-            alt="rwrd Admin Hero Artwork"
+            alt="glup Admin Hero Artwork"
             className="w-full h-full object-cover object-[80%_35%]"
           />
         </div>

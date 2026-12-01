@@ -285,6 +285,7 @@ describe('Account Lifecycle & Unpaid 14-Day Expiration Policy', () => {
       // getRestaurantSubscriptionStatus returns unpaid
       vi.spyOn(authService, 'getRestaurantSubscriptionStatus').mockResolvedValueOnce({
         hasActivePlan: false,
+        enabledModules: [],
         subscriptionStatus: 'unpaid',
         inGracePeriod: false,
         currentPeriodEnd: null,

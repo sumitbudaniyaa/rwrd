@@ -7,7 +7,7 @@ import { useRestaurant } from '../context/RestaurantContext.js';
 import { LoadingScreen } from './LoadingScreen.js';
 import { ErrorScreen } from './ErrorScreen.js';
 import { api } from '../services/api.js';
-import rwrdLogo from '../assets/rwrd.png';
+import { GlupLogo } from '@tiptable/ui';
 import heartIcon from '../assets/heart.png';
 
 export const HomeScreen: React.FC = () => {
@@ -26,9 +26,15 @@ export const HomeScreen: React.FC = () => {
   const hasReviewUrl = Boolean(
     restaurant.googleReviewUrl && restaurant.googleReviewUrl.trim().length > 0,
   );
-  const showReviewOption = Boolean(restaurant.reviewsEnabled !== false && hasReviewUrl);
+  const activeModules = restaurant.enabledModules;
+  const hasExplicitModules = Array.isArray(activeModules);
+  const isTippingEntitled = !hasExplicitModules || activeModules.includes('tipping');
+  const isReviewsEntitled = !hasExplicitModules || activeModules.includes('reviews');
+  const showReviewOption = Boolean(
+    isReviewsEntitled && restaurant.reviewsEnabled !== false && hasReviewUrl,
+  );
   const showTipOption = Boolean(
-    restaurant.tippingEnabled !== false && restaurant.hasActiveStaff !== false,
+    isTippingEntitled && restaurant.tippingEnabled !== false && restaurant.hasActiveStaff !== false,
   );
 
   const handleReviewClick = () => {
@@ -61,7 +67,7 @@ export const HomeScreen: React.FC = () => {
           <div className="mb-4 flex items-center justify-center shrink-0">
             <img
               src={heartIcon}
-              alt="rwrd heart"
+              alt="glup heart"
               className="w-16 h-16 sm:w-24 sm:h-24 object-contain select-none"
               loading="eager"
               decoding="sync"
@@ -70,13 +76,7 @@ export const HomeScreen: React.FC = () => {
 
           <h1 className="font-serif text-2xl sm:text-3xl font-normal text-stone-900 tracking-tight leading-snug flex items-center justify-center flex-wrap gap-2">
             <span>{restaurant.name} is setting up</span>
-            <img
-              src={rwrdLogo}
-              alt="RWRD"
-              className="h-6 sm:h-7 w-auto object-contain inline-block align-middle select-none shrink-0"
-              loading="eager"
-              decoding="sync"
-            />
+            <GlupLogo size="md" tone="dark" className="align-middle" />
           </h1>
 
           <p className="mt-2.5 text-sm text-stone-500 font-sans">come back later</p>
@@ -168,16 +168,9 @@ export const HomeScreen: React.FC = () => {
         )}
       </section>
 
-      {/* Footer: Official rwrd Brand Logo */}
+      {/* Footer: Official glup Brand Logo */}
       <footer className="text-center pt-1 sm:pt-2 shrink-0">
-        <span className="sr-only">rwrd</span>
-        <img
-          src={rwrdLogo}
-          alt="rwrd"
-          className="h-6 sm:h-8 w-auto object-contain mx-auto select-none shrink-0"
-          loading="eager"
-          decoding="sync"
-        />
+        <GlupLogo size="md" tone="dark" className="mx-auto" />
       </footer>
     </main>
   );

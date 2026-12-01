@@ -1,5 +1,6 @@
 import jwt, { type Secret, type SignOptions } from 'jsonwebtoken';
 import { eq, and, desc, isNull } from 'drizzle-orm';
+import { normalizeEnabledModules, type PlanModuleKey } from '@tiptable/shared';
 import { randomUUID } from 'node:crypto';
 import type { CookieOptions } from 'express';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
@@ -77,6 +78,7 @@ export interface AuthenticatedUser {
   role: string;
   restaurantId?: string;
   hasActivePlan?: boolean;
+  enabledModules?: PlanModuleKey[];
   subscriptionStatus?: string;
   inGracePeriod?: boolean;
   currentPeriodEnd?: string | null;
@@ -86,6 +88,7 @@ export interface AuthenticatedUser {
 
 export interface RestaurantSubscriptionStatusInfo {
   hasActivePlan: boolean;
+  enabledModules: PlanModuleKey[];
   subscriptionStatus: string;
   inGracePeriod: boolean;
   currentPeriodEnd: string | null;
@@ -147,6 +150,7 @@ export class AuthService {
           status: subscriptions.status,
           currentPeriodEnd: subscriptions.currentPeriodEnd,
           planId: subscriptions.planId,
+          enabledModules: subscriptions.enabledModules,
         })
         .from(subscriptions)
         .where(eq(subscriptions.restaurantId, restaurantId))
@@ -154,9 +158,13 @@ export class AuthService {
     );
 
     const evaluated = evaluateSubscriptionLifecycle(sub);
+    const enabledModules = evaluated.hasActivePlan
+      ? normalizeEnabledModules(sub?.enabledModules)
+      : [];
 
     return {
       hasActivePlan: evaluated.hasActivePlan,
+      enabledModules,
       subscriptionStatus: evaluated.status,
       inGracePeriod: evaluated.inGracePeriod,
       currentPeriodEnd: evaluated.currentPeriodEnd,
@@ -287,6 +295,7 @@ export class AuthService {
           role: user.user.role,
           restaurantId: user.restaurant.id,
           hasActivePlan: planInfo.hasActivePlan,
+          enabledModules: planInfo.enabledModules,
           subscriptionStatus: planInfo.subscriptionStatus,
           inGracePeriod: planInfo.inGracePeriod,
           currentPeriodEnd: planInfo.currentPeriodEnd,
@@ -339,6 +348,7 @@ export class AuthService {
         role: user.user.role,
         restaurantId: user.restaurant.id,
         hasActivePlan: planInfo.hasActivePlan,
+        enabledModules: planInfo.enabledModules,
         subscriptionStatus: planInfo.subscriptionStatus,
         inGracePeriod: planInfo.inGracePeriod,
         currentPeriodEnd: planInfo.currentPeriodEnd,
@@ -467,6 +477,7 @@ export class AuthService {
         role: record.user.role,
         restaurantId: record.restaurant.id,
         hasActivePlan: planInfo.hasActivePlan,
+        enabledModules: planInfo.enabledModules,
         subscriptionStatus: planInfo.subscriptionStatus,
         inGracePeriod: planInfo.inGracePeriod,
         currentPeriodEnd: planInfo.currentPeriodEnd,

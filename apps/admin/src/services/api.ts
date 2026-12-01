@@ -1,5 +1,13 @@
 import { adminEnv } from '../config/env.js';
-import type { ProblemDetails, AdminLayout as AdminLayoutStyle } from '@tiptable/shared';
+import type {
+  ProblemDetails,
+  AdminLayout as AdminLayoutStyle,
+  PlanModuleKey,
+  PlanDurationMonths,
+  ModuleCatalogItem,
+  DurationDiscountTier,
+  CustomPlanQuoteResult,
+} from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
   startDate?: string;
@@ -45,6 +53,7 @@ export interface AdminUser {
   currentPeriodEnd?: string | null;
   gracePeriodEndsAt?: string | null;
   lastPlanId?: string | null;
+  enabledModules?: PlanModuleKey[];
 }
 
 export interface BillingPlanItem {
@@ -54,6 +63,13 @@ export interface BillingPlanItem {
   priceInr: number;
   durationMonths: number;
   monthlyFeeInr: number;
+  enabledModules?: PlanModuleKey[];
+  isCustom?: boolean;
+}
+
+export interface BillingModulesResponse {
+  modules: ModuleCatalogItem[];
+  durationDiscounts: Array<DurationDiscountTier & { isActive?: boolean }>;
 }
 
 export interface PendingImpersonationRequest {
@@ -118,6 +134,7 @@ export interface AdminRestaurant {
   reviewsEnabled?: boolean;
   adminLayout?: AdminLayoutStyle;
   hasActiveStaff?: boolean;
+  enabledModules?: PlanModuleKey[];
 }
 
 export interface LoginResponse {
@@ -195,12 +212,13 @@ export interface UpdateStaffInput {
 export interface RestaurantSubscriptionInfo {
   id: string;
   status: string;
-  planId: string;
+  planId: string | null;
   planName: string;
-  planCode: string;
+  planCode: string | null;
   priceInr: number;
   durationMonths: number;
   monthlyFeeInr: number;
+  enabledModules?: PlanModuleKey[];
   currentPeriodStart: string;
   currentPeriodEnd: string;
   trialEndsAt: string | null;
@@ -219,6 +237,7 @@ export interface RestaurantSettings {
   reviewsEnabled?: boolean;
   adminLayout?: AdminLayoutStyle;
   hasActiveStaff?: boolean;
+  enabledModules?: PlanModuleKey[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -425,7 +444,7 @@ async function request<T>(
       problem = (await response.json()) as ProblemDetails;
     } catch {
       problem = {
-        type: 'https://tiptable.in/errors/unknown',
+        type: 'https://glup.in/errors/unknown',
         title: response.statusText || 'Error',
         status: response.status,
         detail: 'An unexpected network error occurred.',
@@ -660,7 +679,7 @@ export const api = {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `tiptable-tips-initiated-${restaurantId}.csv`;
+    a.download = `glup-tips-initiated-${restaurantId}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -688,22 +707,44 @@ export const api = {
     });
   },
 
-  completeOnboardingPayment(planId: string): Promise<{
+  getBillingModules(): Promise<BillingModulesResponse> {
+    return request<BillingModulesResponse>('/admin/billing/modules', {
+      method: 'GET',
+    });
+  },
+
+  quoteCustomPlan(
+    modules: PlanModuleKey[],
+    durationMonths: PlanDurationMonths,
+  ): Promise<{ quote: CustomPlanQuoteResult }> {
+    return request<{ quote: CustomPlanQuoteResult }>('/admin/billing/quote', {
+      method: 'POST',
+      body: JSON.stringify({ modules, durationMonths }),
+    });
+  },
+
+  completeOnboardingPayment(
+    selection: string | { modules: PlanModuleKey[]; durationMonths: PlanDurationMonths },
+  ): Promise<{
     message: string;
     accessToken: string;
     subscription: {
-      planId: string;
+      planId: string | null;
       planName: string;
       priceInr: number;
+      monthlyFeeInr?: number;
       durationMonths: number;
+      enabledModules?: PlanModuleKey[];
       status: string;
       currentPeriodEnd: string;
     };
     hasActivePlan: boolean;
+    enabledModules?: PlanModuleKey[];
   }> {
+    const payload = typeof selection === 'string' ? { planId: selection } : selection;
     return request('/admin/billing/onboarding/pay', {
       method: 'POST',
-      body: JSON.stringify({ planId }),
+      body: JSON.stringify(payload),
     });
   },
 

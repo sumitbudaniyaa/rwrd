@@ -1,0 +1,14 @@
+@font-face {
+  font-family: 'Gulfs Display';
+  src: url('../fonts/GulfsDisplay-Normal.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-glup {
+  font-family: 'Gulfs Display', Georgia, serif;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: -0.01em;
+}

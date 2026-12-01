@@ -33,7 +33,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       problem = (await response.json()) as ProblemDetails;
     } catch {
       problem = {
-        type: 'https://tiptable.in/errors/unknown',
+        type: 'https://glup.in/errors/unknown',
         title: response.statusText,
         status: response.status,
         detail: 'An unexpected network error occurred.',

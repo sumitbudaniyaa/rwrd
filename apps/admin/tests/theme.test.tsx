@@ -319,7 +319,7 @@ describe('Admin ThemeContext & beUI circle-blur ThemeToggle', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('rwrd')).toBeInTheDocument();
+      expect(screen.getByText('glup')).toBeInTheDocument();
     });
 
     const header = document.querySelector('header');

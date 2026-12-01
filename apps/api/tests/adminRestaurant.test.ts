@@ -5,6 +5,7 @@ import { restaurantRepository } from '../src/repositories/restaurantRepository.j
 import { staffRepository } from '../src/repositories/staffRepository.js';
 import { authService } from '../src/services/authService.js';
 import { auditService } from '../src/services/auditService.js';
+import { entitlementService } from '../src/services/entitlementService.js';
 import { env } from '../src/config/env.js';
 import type { Restaurant } from '../src/db/schema/index.js';
 
@@ -43,6 +44,26 @@ describe('Admin Restaurant Settings Routes', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(staffRepository, 'hasActiveStaff').mockResolvedValue(true);
+    vi.spyOn(entitlementService, 'getTenantEntitlements').mockResolvedValue(['tipping', 'reviews']);
+    vi.spyOn(entitlementService, 'getSubscriptionForSettings').mockResolvedValue({
+      id: 'sub-1',
+      status: 'active',
+      currentPeriodStart: new Date('2026-01-01T00:00:00Z'),
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      trialEndsAt: null,
+      enabledModules: ['tipping', 'reviews'],
+      customPlanName: null,
+      customPriceInr: null,
+      customDurationMonths: null,
+      customMonthlyFeeInr: null,
+      planId: 'plan-1',
+      planName: '1 Month',
+      planCode: 'monthly',
+      priceInr: 99,
+      durationMonths: 1,
+      monthlyFeeInr: 99,
+      planEnabledModules: ['tipping', 'reviews'],
+    });
   });
 
   it('GET /api/v1/admin/restaurants/:id/settings returns restaurant profile and limits', async () => {

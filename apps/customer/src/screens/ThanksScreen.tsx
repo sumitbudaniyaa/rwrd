@@ -7,7 +7,7 @@ import { useRestaurant } from '../context/RestaurantContext.js';
 import { api } from '../services/api.js';
 import { LoadingScreen } from './LoadingScreen.js';
 import { ErrorScreen } from './ErrorScreen.js';
-import rwrdLogo from '../assets/rwrd.png';
+import { GlupLogo } from '@tiptable/ui';
 import heartIcon from '../assets/heart.png';
 
 interface TipSessionState {
@@ -168,16 +168,9 @@ export const ThanksScreen: React.FC = () => {
         </button>
       </section>
 
-      {/* Footer: Official rwrd Brand Logo */}
+      {/* Footer: Official glup Brand Logo */}
       <footer className="text-center pt-1 sm:pt-2 shrink-0">
-        <span className="sr-only">rwrd</span>
-        <img
-          src={rwrdLogo}
-          alt="rwrd"
-          className="h-6 sm:h-8 w-auto object-contain mx-auto select-none shrink-0"
-          loading="eager"
-          decoding="sync"
-        />
+        <GlupLogo size="md" tone="dark" className="mx-auto" />
       </footer>
     </main>
   );

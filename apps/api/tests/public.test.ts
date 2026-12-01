@@ -20,7 +20,7 @@ describe('Public Customer API Endpoints', () => {
   const mockStaffId = '33333333-3333-3333-3333-333333333333';
   const mockIntentId = '44444444-4444-4444-4444-444444444444';
 
-  const mockRestaurant: Restaurant = {
+  const mockRestaurant: Restaurant & { enabledModules: ('tipping' | 'reviews' | 'ordering')[] } = {
     id: mockRestaurantId,
     name: 'The Bombay Canteen',
     slug: 'the-bombay-canteen',
@@ -31,6 +31,7 @@ describe('Public Customer API Endpoints', () => {
     maxTipInr: 5000,
     tippingEnabled: true,
     reviewsEnabled: true,
+    enabledModules: ['tipping', 'reviews'],
     adminLayout: 'pill',
     isActive: true,
     isSuspended: false,
@@ -59,6 +60,7 @@ describe('Public Customer API Endpoints', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     },
+    enabledModules: ['tipping', 'reviews'],
   };
 
   const encrypted = encryptVpa('aarav@okaxis');
@@ -134,6 +136,7 @@ describe('Public Customer API Endpoints', () => {
           maxTipInr: 5000,
           tippingEnabled: true,
           reviewsEnabled: true,
+          enabledModules: ['tipping', 'reviews'],
           hasActiveStaff: true,
         },
         table: {
@@ -152,7 +155,7 @@ describe('Public Customer API Endpoints', () => {
       expect(res.status).toBe(404);
       expect(res.headers['content-type']).toContain('application/problem+json');
       expect(res.body).toMatchObject({
-        type: 'https://tiptable.in/errors/token-not-found',
+        type: 'https://glup.in/errors/token-not-found',
         title: 'Not Found',
         status: 404,
         code: 'TOKEN_NOT_FOUND',

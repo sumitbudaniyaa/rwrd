@@ -1,4 +1,4 @@
-# TipTable Environment Variable Dictionary
+# glup Environment Variable Dictionary
 
 This document specifies all environment variables utilized across the backend API and client applications. **Never commit actual secrets or production values.** All variables are validated at application boot using Zod; any missing required variable causes an immediate fail-fast termination.
 
@@ -52,7 +52,7 @@ All frontend variables must be prefixed with `VITE_` and contain **zero sensitiv
 
 | Variable            | Required | Type         | Purpose                                                          | Example Value                    |
 | :------------------ | :------: | :----------- | :--------------------------------------------------------------- | :------------------------------- |
-| `VITE_API_BASE_URL` |   Yes    | String (URL) | Base URL for the TipTable REST API                               | `http://localhost:4000`          |
+| `VITE_API_BASE_URL` |   Yes    | String (URL) | Base URL for the glup REST API                                   | `http://localhost:4000`          |
 | `VITE_APP_ENV`      |   Yes    | Enum         | Application environment (`development`, `staging`, `production`) | `development`                    |
 | `VITE_SENTRY_DSN`   |    No    | String (URL) | Sentry DSN for frontend error telemetry                          | `https://dummy@sentry.io/123456` |
 
@@ -62,7 +62,7 @@ All frontend variables must be prefixed with `VITE_` and contain **zero sensitiv
 
 | Variable              | Required | Type         | Purpose                                         | Example Value                    |
 | :-------------------- | :------: | :----------- | :---------------------------------------------- | :------------------------------- |
-| `VITE_API_BASE_URL`   |   Yes    | String (URL) | Base URL for the TipTable REST API              | `http://localhost:4000`          |
+| `VITE_API_BASE_URL`   |   Yes    | String (URL) | Base URL for the glup REST API                  | `http://localhost:4000`          |
 | `VITE_PORTAL_APP_URL` |   Yes    | String (URL) | Allowed Company Portal origin for `postMessage` | `http://localhost:3002`          |
 | `VITE_APP_ENV`        |   Yes    | Enum         | Application environment                         | `development`                    |
 | `VITE_SENTRY_DSN`     |    No    | String (URL) | Sentry DSN                                      | `https://dummy@sentry.io/123456` |
@@ -73,7 +73,7 @@ All frontend variables must be prefixed with `VITE_` and contain **zero sensitiv
 
 | Variable             | Required | Type         | Purpose                                            | Example Value                    |
 | :------------------- | :------: | :----------- | :------------------------------------------------- | :------------------------------- |
-| `VITE_API_BASE_URL`  |   Yes    | String (URL) | Base URL for the TipTable REST API                 | `http://localhost:4000`          |
+| `VITE_API_BASE_URL`  |   Yes    | String (URL) | Base URL for the glup REST API                     | `http://localhost:4000`          |
 | `VITE_ADMIN_APP_URL` |    No    | String (URL) | Target location of Restaurant Admin for delegation | `http://localhost:5174`          |
 | `VITE_APP_ENV`       |   Yes    | Enum         | Application environment                            | `development`                    |
 | `VITE_SENTRY_DSN`    |    No    | String (URL) | Sentry DSN                                         | `https://dummy@sentry.io/123456` |
@@ -84,17 +84,9 @@ All frontend variables must be prefixed with `VITE_` and contain **zero sensitiv
 
 | Variable                  | Required | Type         | Purpose                                | Example Value                     |
 | :------------------------ | :------: | :----------- | :------------------------------------- | :-------------------------------- |
-| `VITE_API_BASE_URL`       |   Yes    | String (URL) | Base URL for the TipTable REST API     | `http://localhost:4000`           |
+| `VITE_API_BASE_URL`       |   Yes    | String (URL) | Base URL for the glup REST API         | `http://localhost:4000`           |
+| `VITE_CUSTOMER_APP_URL`   |   Yes    | String (URL) | Public customer experience URL         | `http://localhost:3000`           |
+| `VITE_ADMIN_APP_URL`      |   Yes    | String (URL) | Restaurant admin login portal redirect | `http://localhost:3001`           |
+| `VITE_PORTAL_APP_URL`     |   Yes    | String (URL) | Company platform staff portal redirect | `http://localhost:3002`           |
 | `VITE_TURNSTILE_SITE_KEY` |    No    | String       | Cloudflare Turnstile public widget key | `0x4AAAAAAABBBBBB_dummy_site_key` |
 | `VITE_APP_ENV`            |   Yes    | Enum         | Application environment                | `development`                     |
-
----
-
-## 4. Landing App Environment Variables (`apps/landing`)
-
-| Variable                | Required | Type         | Purpose                                   | Example Value           |
-| :---------------------- | :------: | :----------- | :---------------------------------------- | :---------------------- |
-| `VITE_API_BASE_URL`     |   Yes    | String (URL) | Base URL for TipTable API demo submission | `http://localhost:4000` |
-| `VITE_CUSTOMER_APP_URL` |   Yes    | String (URL) | Public customer tipping demo experience   | `http://localhost:3000` |
-| `VITE_ADMIN_APP_URL`    |   Yes    | String (URL) | Restaurant admin login portal redirect    | `http://localhost:3001` |
-| `VITE_PORTAL_APP_URL`   |   Yes    | String (URL) | Company platform staff portal redirect    | `http://localhost:3002` |

@@ -14,7 +14,11 @@ import {
   Tick01Icon,
 } from '@hugeicons/core-free-icons';
 import { Badge, SlideUp, useToast } from '@tiptable/ui';
-import type { AdminLayout as AdminLayoutStyle } from '@tiptable/shared';
+import {
+  MODULE_METADATA,
+  type AdminLayout as AdminLayoutStyle,
+  type PlanModuleKey,
+} from '@tiptable/shared';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
 import {
@@ -572,6 +576,43 @@ export const SettingsScreen: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            {(() => {
+              const modulesList: PlanModuleKey[] =
+                data.subscription.enabledModules ?? data.restaurant?.enabledModules ?? [];
+              if (modulesList.length === 0) return null;
+              return (
+                <div className="pt-2 border-t border-stone-100 dark:border-stone-800 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                      Included Plan Modules
+                    </span>
+                    <Link
+                      to="/onboarding/payment"
+                      className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 underline hover:text-stone-950 dark:hover:text-white"
+                    >
+                      Modify Plan
+                    </Link>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {modulesList.map((mod) => (
+                      <span
+                        key={mod}
+                        className="px-2.5 py-1 rounded-full bg-stone-100 dark:bg-stone-800 border border-stone-200/80 dark:border-stone-700 text-[11px] font-semibold text-stone-800 dark:text-stone-200"
+                      >
+                        {MODULE_METADATA[mod]?.label ?? mod}
+                      </span>
+                    ))}
+                  </div>
+                  {modulesList.includes('ordering') && (
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                      Complete Ordering Suite active (QR Ordering, Waiter Portal, Kitchen KDS,
+                      Inventory, Loyalty & Online Payments).
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </SlideUp>
       ) : data ? (
@@ -1051,120 +1092,173 @@ export const SettingsScreen: React.FC = () => {
             </div>
 
             <div className="space-y-3 pt-1">
-              {/* Tipping Option Toggle */}
-              <div className="flex flex-col p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-                        Waitstaff Tipping Option
-                      </span>
-                      <Badge variant={effectiveTippingEnabled ? 'success' : 'neutral'}>
-                        {effectiveTippingEnabled ? 'ENABLED' : 'DISABLED'}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                      Shows tipping card and team roster to diners scanning table QR codes.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-label="Toggle waitstaff tipping option"
-                    aria-checked={effectiveTippingEnabled}
-                    disabled={!hasActiveStaff || savingField === 'tippingEnabled'}
-                    onClick={() => handleToggleTipping(!effectiveTippingEnabled)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#FFE862] ${
-                      !hasActiveStaff
-                        ? 'bg-stone-200 dark:bg-stone-800 cursor-not-allowed opacity-60'
-                        : effectiveTippingEnabled
-                          ? 'bg-stone-900 dark:bg-[#FFE862] cursor-pointer'
-                          : 'bg-stone-300 dark:bg-stone-700 cursor-pointer'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        effectiveTippingEnabled
-                          ? 'translate-x-5 bg-white dark:bg-stone-950'
-                          : 'translate-x-0 bg-white dark:bg-stone-200'
-                      }`}
-                    />
-                  </button>
-                </div>
-                {!hasActiveStaff && (
-                  <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2 pt-2 border-t border-stone-200/50 dark:border-stone-800 flex items-center gap-1.5">
-                    <span>⚠️</span>
-                    <span>
-                      No active team members. Add at least one server in{' '}
-                      <Link
-                        to="/staff"
-                        className="cursor-pointer underline font-semibold hover:text-amber-950 dark:hover:text-amber-200"
-                      >
-                        Staff Roster
-                      </Link>{' '}
-                      to enable tipping.
-                    </span>
-                  </p>
-                )}
-              </div>
+              {(() => {
+                const activeModules =
+                  data?.subscription?.enabledModules ??
+                  data?.restaurant?.enabledModules ??
+                  restaurant?.enabledModules ??
+                  user?.enabledModules;
+                const hasExplicitModules = Array.isArray(activeModules);
+                const isTippingEntitled = !hasExplicitModules || activeModules.includes('tipping');
+                const isReviewsEntitled = !hasExplicitModules || activeModules.includes('reviews');
 
-              {/* Review Option Toggle */}
-              <div className="flex flex-col p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-                        Google Review Option
-                      </span>
-                      <Badge variant={effectiveReviewsEnabled ? 'success' : 'neutral'}>
-                        {effectiveReviewsEnabled ? 'ENABLED' : 'DISABLED'}
-                      </Badge>
+                return (
+                  <>
+                    {/* Tipping Option Toggle */}
+                    <div className="flex flex-col p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                              Waitstaff Tipping Option
+                            </span>
+                            {isTippingEntitled ? (
+                              <Badge variant={effectiveTippingEnabled ? 'success' : 'neutral'}>
+                                {effectiveTippingEnabled ? 'ENABLED' : 'DISABLED'}
+                              </Badge>
+                            ) : (
+                              <Badge variant="warning">NOT IN PLAN</Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                            Shows tipping card and team roster to diners scanning table QR codes.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-label="Toggle waitstaff tipping option"
+                          aria-checked={isTippingEntitled && effectiveTippingEnabled}
+                          disabled={
+                            !isTippingEntitled ||
+                            !hasActiveStaff ||
+                            savingField === 'tippingEnabled'
+                          }
+                          onClick={() => handleToggleTipping(!effectiveTippingEnabled)}
+                          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#FFE862] ${
+                            !isTippingEntitled || !hasActiveStaff
+                              ? 'bg-stone-200 dark:bg-stone-800 cursor-not-allowed opacity-60'
+                              : effectiveTippingEnabled
+                                ? 'bg-stone-900 dark:bg-[#FFE862] cursor-pointer'
+                                : 'bg-stone-300 dark:bg-stone-700 cursor-pointer'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-sm ring-0 transition duration-200 ease-in-out ${
+                              isTippingEntitled && effectiveTippingEnabled
+                                ? 'translate-x-5 bg-white dark:bg-stone-950'
+                                : 'translate-x-0 bg-white dark:bg-stone-200'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                      {!isTippingEntitled ? (
+                        <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2 pt-2 border-t border-stone-200/50 dark:border-stone-800 flex items-center gap-1.5">
+                          <span>Direct UPI Tipping is not included in your active plan.</span>
+                          <Link
+                            to="/onboarding/payment"
+                            className="underline font-semibold hover:text-amber-950 dark:hover:text-amber-200"
+                          >
+                            Upgrade plan
+                          </Link>
+                        </p>
+                      ) : (
+                        !hasActiveStaff && (
+                          <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2 pt-2 border-t border-stone-200/50 dark:border-stone-800 flex items-center gap-1.5">
+                            <span>⚠️</span>
+                            <span>
+                              No active team members. Add at least one server in{' '}
+                              <Link
+                                to="/staff"
+                                className="cursor-pointer underline font-semibold hover:text-amber-950 dark:hover:text-amber-200"
+                              >
+                                Staff Roster
+                              </Link>{' '}
+                              to enable tipping.
+                            </span>
+                          </p>
+                        )
+                      )}
                     </div>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                      Shows &quot;Review us&quot; card to diners scanning table QR codes.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-label="Toggle Google review option"
-                    aria-checked={effectiveReviewsEnabled}
-                    disabled={!hasReviewUrl || savingField === 'reviewsEnabled'}
-                    onClick={() => handleToggleReviews(!effectiveReviewsEnabled)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#FFE862] ${
-                      !hasReviewUrl
-                        ? 'bg-stone-200 dark:bg-stone-800 cursor-not-allowed opacity-60'
-                        : effectiveReviewsEnabled
-                          ? 'bg-stone-900 dark:bg-[#FFE862] cursor-pointer'
-                          : 'bg-stone-300 dark:bg-stone-700 cursor-pointer'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        effectiveReviewsEnabled
-                          ? 'translate-x-5 bg-white dark:bg-stone-950'
-                          : 'translate-x-0 bg-white dark:bg-stone-200'
-                      }`}
-                    />
-                  </button>
-                </div>
-                {!hasReviewUrl && (
-                  <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2 pt-2 border-t border-stone-200/50 dark:border-stone-800 flex items-center gap-1.5">
-                    <span>⚠️</span>
-                    <span>
-                      Google review link missing. Configure your review URL in{' '}
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingGoogleReview(true)}
-                        className="underline font-semibold hover:text-amber-950 dark:hover:text-amber-200 cursor-pointer"
-                      >
-                        Brand & Profile
-                      </button>{' '}
-                      above to enable reviews.
-                    </span>
-                  </p>
-                )}
-              </div>
+
+                    {/* Review Option Toggle */}
+                    <div className="flex flex-col p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                              Google Review Option
+                            </span>
+                            {isReviewsEntitled ? (
+                              <Badge variant={effectiveReviewsEnabled ? 'success' : 'neutral'}>
+                                {effectiveReviewsEnabled ? 'ENABLED' : 'DISABLED'}
+                              </Badge>
+                            ) : (
+                              <Badge variant="warning">NOT IN PLAN</Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                            Shows &quot;Review us&quot; card to diners scanning table QR codes.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-label="Toggle Google review option"
+                          aria-checked={isReviewsEntitled && effectiveReviewsEnabled}
+                          disabled={
+                            !isReviewsEntitled || !hasReviewUrl || savingField === 'reviewsEnabled'
+                          }
+                          onClick={() => handleToggleReviews(!effectiveReviewsEnabled)}
+                          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#FFE862] ${
+                            !isReviewsEntitled || !hasReviewUrl
+                              ? 'bg-stone-200 dark:bg-stone-800 cursor-not-allowed opacity-60'
+                              : effectiveReviewsEnabled
+                                ? 'bg-stone-900 dark:bg-[#FFE862] cursor-pointer'
+                                : 'bg-stone-300 dark:bg-stone-700 cursor-pointer'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-sm ring-0 transition duration-200 ease-in-out ${
+                              isReviewsEntitled && effectiveReviewsEnabled
+                                ? 'translate-x-5 bg-white dark:bg-stone-950'
+                                : 'translate-x-0 bg-white dark:bg-stone-200'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                      {!isReviewsEntitled ? (
+                        <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2 pt-2 border-t border-stone-200/50 dark:border-stone-800 flex items-center gap-1.5">
+                          <span>Google Reviews Booster is not included in your active plan.</span>
+                          <Link
+                            to="/onboarding/payment"
+                            className="underline font-semibold hover:text-amber-950 dark:hover:text-amber-200"
+                          >
+                            Upgrade plan
+                          </Link>
+                        </p>
+                      ) : (
+                        !hasReviewUrl && (
+                          <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2 pt-2 border-t border-stone-200/50 dark:border-stone-800 flex items-center gap-1.5">
+                            <span>⚠️</span>
+                            <span>
+                              Google review link missing. Configure your review URL in{' '}
+                              <button
+                                type="button"
+                                onClick={() => setIsEditingGoogleReview(true)}
+                                className="underline font-semibold hover:text-amber-950 dark:hover:text-amber-200 cursor-pointer"
+                              >
+                                Brand & Profile
+                              </button>{' '}
+                              above to enable reviews.
+                            </span>
+                          </p>
+                        )
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </SlideUp>

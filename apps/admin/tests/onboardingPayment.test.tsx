@@ -231,4 +231,114 @@ describe('Onboarding Payment Screen', () => {
       expect(refreshUserMock).toHaveBeenCalled();
     });
   });
+
+  it('supports Build Custom Plan mode with server quote and custom module checkout', async () => {
+    vi.spyOn(api, 'getBillingPlans').mockResolvedValueOnce({ plans: mockBillingPlans });
+    vi.spyOn(api, 'getBillingModules').mockResolvedValueOnce({
+      modules: [
+        {
+          key: 'tipping',
+          name: 'Direct UPI Tipping',
+          description: 'Direct waitstaff UPI tipping',
+          monthlyPriceInr: 99,
+          includedCapabilities: ['Encrypted Waitstaff VPAs'],
+          sortOrder: 1,
+          isActive: true,
+        },
+        {
+          key: 'reviews',
+          name: 'Google Reviews Booster',
+          description: '1-tap Google review booster',
+          monthlyPriceInr: 99,
+          includedCapabilities: ['Place ID Generator'],
+          sortOrder: 2,
+          isActive: true,
+        },
+        {
+          key: 'ordering',
+          name: 'Complete Ordering Suite',
+          description: 'QR self-ordering, Waiter Portal, Kitchen KDS, loyalty & Razorpay',
+          monthlyPriceInr: 799,
+          includedCapabilities: ['QR Digital Menu', 'Waiter Portal & KDS'],
+          sortOrder: 3,
+          isActive: true,
+        },
+      ],
+      durationDiscounts: [
+        { durationMonths: 1, label: 'Monthly', discountPercent: 0, isActive: true },
+        { durationMonths: 3, label: 'Quarterly', discountPercent: 10, isActive: true },
+      ],
+    });
+    const quoteSpy = vi.spyOn(api, 'quoteCustomPlan').mockImplementation(async (mods, dur) => {
+      const subtotal = mods.reduce((sum, m) => sum + (m === 'ordering' ? 799 : 99), 0);
+      const disc = dur === 3 ? 10 : 0;
+      const raw = subtotal * dur;
+      const total = Math.round((raw * (100 - disc)) / 100);
+      return {
+        quote: {
+          modules: mods,
+          durationMonths: dur,
+          baseMonthlyInr: subtotal,
+          discountPercent: disc,
+          effectiveMonthlyInr: Math.round(total / dur),
+          totalPriceInr: total,
+          savingsInr: raw - total,
+        },
+      };
+    });
+    const paySpy = vi.spyOn(api, 'completeOnboardingPayment').mockResolvedValueOnce({
+      message: 'Custom plan activated',
+      accessToken: 'fresh.custom.token',
+      subscription: {
+        planId: null,
+        planName: 'Custom Plan (Tipping + Ordering)',
+        priceInr: 2425,
+        durationMonths: 3,
+        enabledModules: ['tipping', 'ordering'],
+        status: 'active',
+        currentPeriodEnd: '2027-03-01T00:00:00Z',
+      },
+      hasActivePlan: true,
+      enabledModules: ['tipping', 'ordering'],
+    });
+    const refreshUserMock = vi.fn().mockResolvedValue(undefined);
+
+    renderWithContext(<OnboardingPaymentScreen />, refreshUserMock);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Build Custom Plan/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Build Custom Plan/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Complete Ordering Suite')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Google Reviews Booster/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Complete Ordering Suite/i }));
+    fireEvent.click(screen.getByRole('button', { name: /3 Months/i }));
+
+    await waitFor(() => {
+      expect(quoteSpy).toHaveBeenCalledWith(['tipping', 'ordering'], 3);
+      expect(screen.getByText('Total: ₹2425 INR')).toBeInTheDocument();
+      expect(screen.getByText('Custom (Tipping + Ordering) Plan Selected')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /proceed to pay/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/complete plan payment/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /confirm & activate/i }));
+
+    await waitFor(() => {
+      expect(paySpy).toHaveBeenCalledWith({
+        modules: ['tipping', 'ordering'],
+        durationMonths: 3,
+      });
+      expect(refreshUserMock).toHaveBeenCalled();
+    });
+  });
 });

@@ -484,4 +484,118 @@ describe('RestaurantManagementScreen Component', () => {
     expect(screen.queryByText('MFA Inactive')).not.toBeInTheDocument();
     expect(screen.queryByText('MFA Enabled')).not.toBeInTheDocument();
   });
+
+  it('allows super admin to customize contracted modules for a restaurant', async () => {
+    vi.spyOn(api, 'getRestaurants').mockResolvedValueOnce(mockRestaurantsResponse);
+    vi.spyOn(api, 'getBillingPlans').mockResolvedValueOnce({ plans: [] });
+    vi.spyOn(api, 'getBillingModules').mockResolvedValueOnce({
+      modules: [
+        {
+          key: 'tipping',
+          name: 'Direct UPI Tipping',
+          description: 'Direct zero-commission P2P waitstaff tipping',
+          monthlyPriceInr: 99,
+          includedCapabilities: [],
+          sortOrder: 1,
+          isActive: true,
+        },
+        {
+          key: 'reviews',
+          name: 'Google Reviews Booster',
+          description: 'Google Maps review booster',
+          monthlyPriceInr: 99,
+          includedCapabilities: [],
+          sortOrder: 2,
+          isActive: true,
+        },
+        {
+          key: 'ordering',
+          name: 'Complete Ordering Suite',
+          description: 'QR self-ordering, Waiter Portal, KDS, Loyalty & Razorpay',
+          monthlyPriceInr: 799,
+          includedCapabilities: [],
+          sortOrder: 3,
+          isActive: true,
+        },
+      ],
+      durationDiscounts: [
+        { durationMonths: 1, label: 'Monthly', discountPercent: 0, isActive: true },
+      ],
+    });
+    vi.spyOn(api, 'getRestaurantDetails').mockResolvedValueOnce({
+      restaurant: {
+        ...mockRestaurantsResponse.restaurants[0]!,
+        enabledModules: ['tipping', 'reviews'],
+      },
+      owner: null,
+      subscription: {
+        id: 'sub-custom-1',
+        status: 'active',
+        currentPeriodStart: '2026-11-01T00:00:00.000Z',
+        currentPeriodEnd: '2026-12-01T00:00:00.000Z',
+        trialEndsAt: null,
+        planId: null,
+        planName: 'Custom Plan (Tipping + Reviews)',
+        planCode: 'custom',
+        priceInr: 198,
+        monthlyFeeInr: 198,
+        durationMonths: 1,
+        enabledModules: ['tipping', 'reviews'],
+      },
+      stats: {
+        staffCount: 4,
+        tablesCount: 10,
+        qrTokensCount: 10,
+        rootQrToken: 'tok-1',
+        tipsCount: 12,
+        totalTipsAmountInr: 900,
+        reviewClicksCount: 5,
+        invoicesCount: 1,
+        totalBilledInr: 198,
+      },
+    });
+    const updateEntitlementsSpy = vi.spyOn(api, 'updateTenantEntitlements').mockResolvedValueOnce({
+      message: 'Updated modules for restaurant (Custom Plan (Tipping + Reviews + Ordering))',
+      subscriptionId: 'sub-custom-1',
+      enabledModules: ['tipping', 'reviews', 'ordering'],
+      customPlanName: 'Custom Plan (Tipping + Reviews + Ordering)',
+      priceInr: 997,
+      monthlyFeeInr: 997,
+      durationMonths: 1,
+    });
+
+    renderWithProviders(<RestaurantManagementScreen />, 'super_admin');
+
+    await waitFor(() => {
+      expect(screen.getByText('The Bombay Canteen')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('The Bombay Canteen').closest('tr')!);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Customize Plan Modules/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Customize Plan Modules/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Save Tenant Entitlements/i })).toBeInTheDocument();
+      expect(screen.getByText('₹799/mo')).toBeInTheDocument();
+    });
+
+    const orderingCheckbox = screen.getByLabelText(/Complete Ordering Suite/i);
+    fireEvent.click(orderingCheckbox);
+
+    fireEvent.click(screen.getByRole('button', { name: /Save Tenant Entitlements/i }));
+
+    await waitFor(() => {
+      expect(updateEntitlementsSpy).toHaveBeenCalledWith(
+        'rest-001',
+        expect.objectContaining({
+          enabledModules: ['tipping', 'reviews', 'ordering'],
+          durationMonths: 1,
+        }),
+      );
+    });
+  });
 });

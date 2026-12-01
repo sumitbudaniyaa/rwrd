@@ -9,7 +9,7 @@ import { Drawer } from '../components/motion/drawer.js';
 import { ThemeToggle } from '../components/motion/theme-toggle.js';
 import { ImpersonationApprovalModal } from '../components/ImpersonationApprovalModal.js';
 import { ActiveImpersonationPill } from '../components/ActiveImpersonationPill.js';
-import logoImage from '../assets/logo.png';
+import { GlupLogo } from '@tiptable/ui';
 
 interface AdminNavItem {
   label: string;
@@ -24,9 +24,13 @@ export const AdminLayout: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const hasPaid = Boolean(user?.hasActivePlan || user?.subscriptionStatus === 'active');
+  const activeModules = restaurant?.enabledModules ?? user?.enabledModules;
+  const hasExplicitModules = Array.isArray(activeModules);
+  const tippingAllowed = !hasExplicitModules || activeModules.includes('tipping');
+  const reviewsAllowed = !hasExplicitModules || activeModules.includes('reviews');
   const isReviewLinkMissing =
     !restaurant?.googleReviewUrl || restaurant.googleReviewUrl.trim() === '';
-  const showReviewBanner = hasPaid && isReviewLinkMissing;
+  const showReviewBanner = hasPaid && reviewsAllowed && isReviewLinkMissing;
   const layoutStyle = restaurant?.adminLayout === 'sidebar' ? 'sidebar' : 'pill';
 
   const handleLogout = async () => {
@@ -56,12 +60,17 @@ export const AdminLayout: React.FC = () => {
         location.pathname === '/admin' ||
         location.pathname === '/admin/',
     },
-    {
-      label: 'Staff Roster',
-      path: '/staff',
-      active:
-        location.pathname.startsWith('/staff') || location.pathname.startsWith('/admin/staff'),
-    },
+    ...(tippingAllowed
+      ? [
+          {
+            label: 'Staff Roster',
+            path: '/staff',
+            active:
+              location.pathname.startsWith('/staff') ||
+              location.pathname.startsWith('/admin/staff'),
+          },
+        ]
+      : []),
     {
       label: 'QR Management',
       path: '/qr',
@@ -240,8 +249,7 @@ export const AdminLayout: React.FC = () => {
                 <HugeiconsIcon icon={Menu01Icon} className="w-4 h-4" strokeWidth={1.75} />
               </button>
             )}
-            <span className="sr-only">rwrd</span>
-            <img src={logoImage} alt="rwrd" className="h-8 w-auto object-contain select-none" />
+            <GlupLogo size="md" />
             <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold tracking-wider text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 uppercase border border-stone-200/60 dark:border-stone-700 hidden sm:inline-block">
               Admin
             </span>

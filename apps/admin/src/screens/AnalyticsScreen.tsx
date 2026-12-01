@@ -486,7 +486,7 @@ export const AnalyticsScreen: React.FC = () => {
                   Direct Non-Custodial UPI Invariant:{' '}
                 </strong>
                 All tip numbers represent payment intents initiated by diners directly to staff UPI
-                VPAs using deep links. rwrd never holds, intercepts, or settles customer funds.
+                VPAs using deep links. glup never holds, intercepts, or settles customer funds.
               </div>
             </div>
           </SlideUp>

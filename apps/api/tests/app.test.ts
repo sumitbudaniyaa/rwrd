@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 
-describe('TipTable API Base App', () => {
+describe('glup API Base App', () => {
   const app = createApp();
 
   it('GET / returns 200 with operational metadata', async () => {
     const res = await request(app).get('/');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
-      name: 'TipTable API',
+      name: 'glup API',
       version: '0.1.0',
       status: 'operational',
     });
@@ -27,7 +27,7 @@ describe('TipTable API Base App', () => {
     expect(res.status).toBe(404);
     expect(res.headers['content-type']).toContain('application/problem+json');
     expect(res.body).toMatchObject({
-      type: 'https://tiptable.in/errors/not-found',
+      type: 'https://glup.in/errors/not-found',
       title: 'Not Found',
       status: 404,
       code: 'NOT_FOUND',
@@ -45,7 +45,7 @@ describe('TipTable API Base App', () => {
     expect(res.status).toBe(400);
     expect(res.headers['content-type']).toContain('application/problem+json');
     expect(res.body).toMatchObject({
-      type: 'https://tiptable.in/errors/malformed-json',
+      type: 'https://glup.in/errors/malformed-json',
       title: 'Bad Request',
       status: 400,
       code: 'MALFORMED_JSON',

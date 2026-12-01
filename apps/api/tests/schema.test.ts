@@ -13,6 +13,8 @@ import {
   pageEvents,
   leads,
   billingPlans,
+  moduleCatalog,
+  billingDurationDiscounts,
   subscriptions,
   invoices,
   auditLogs,
@@ -21,7 +23,7 @@ import {
 } from '../src/db/schema/index.js';
 
 describe('Drizzle Database Schema Definitions', () => {
-  it('exports all 17 database tables with correct SQL names', () => {
+  it('exports all 19 checked database tables with correct SQL names', () => {
     expect(getTableName(restaurants)).toBe('restaurants');
     expect(getTableName(restaurantUsers)).toBe('restaurant_users');
     expect(getTableName(platformUsers)).toBe('platform_users');
@@ -34,6 +36,8 @@ describe('Drizzle Database Schema Definitions', () => {
     expect(getTableName(pageEvents)).toBe('page_events');
     expect(getTableName(leads)).toBe('leads');
     expect(getTableName(billingPlans)).toBe('billing_plans');
+    expect(getTableName(moduleCatalog)).toBe('module_catalog');
+    expect(getTableName(billingDurationDiscounts)).toBe('billing_duration_discounts');
     expect(getTableName(subscriptions)).toBe('subscriptions');
     expect(getTableName(invoices)).toBe('invoices');
     expect(getTableName(auditLogs)).toBe('audit_logs');

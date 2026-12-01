@@ -5,7 +5,7 @@ import { staffRepository } from '../repositories/staffRepository.js';
 import { restaurantRepository } from '../repositories/restaurantRepository.js';
 import { encryptVpa, maskVpa } from '../services/crypto.js';
 import { auditService } from '../services/auditService.js';
-import { requireAuth, requireTenant } from '../middleware/rbac.js';
+import { requireAuth, requireModule, requireTenant } from '../middleware/rbac.js';
 import { BadRequestError, NotFoundError } from '../errors/appError.js';
 
 export const adminStaffRouter = Router();
@@ -70,6 +70,7 @@ adminStaffRouter.get(
   '/admin/restaurants/:restaurantId/staff',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -102,6 +103,7 @@ adminStaffRouter.post(
   '/admin/restaurants/:restaurantId/staff',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -174,6 +176,7 @@ adminStaffRouter.get(
   '/admin/restaurants/:restaurantId/staff/:staffId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -211,6 +214,7 @@ adminStaffRouter.put(
   '/admin/restaurants/:restaurantId/staff/:staffId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -308,6 +312,7 @@ adminStaffRouter.delete(
   '/admin/restaurants/:restaurantId/staff/:staffId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -364,6 +369,7 @@ adminStaffRouter.post(
   '/admin/restaurants/:restaurantId/staff/:staffId/toggle-active',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;

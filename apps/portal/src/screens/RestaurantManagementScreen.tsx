@@ -16,6 +16,14 @@ import {
   Invoice01Icon,
 } from '@hugeicons/core-free-icons';
 import { SlideUp, FadeIn, MotionButton, useToast } from '@tiptable/ui';
+import {
+  PLAN_MODULE_KEYS,
+  MODULE_METADATA,
+  SUPPORTED_PLAN_DURATIONS,
+  calculateCustomPlanPricing,
+  type PlanModuleKey,
+  type PlanDurationMonths,
+} from '@tiptable/shared';
 import { Badge, type BadgeVariant } from '../components/Badge.js';
 import { useAuth } from '../context/AuthContext.js';
 import { portalEnv } from '../config/env.js';
@@ -172,6 +180,18 @@ export const RestaurantManagementScreen: React.FC = () => {
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<string | null>(null);
   const [onboardError, setOnboardError] = useState<string | null>(null);
 
+  // Per-Tenant Module Entitlement Modal State
+  const [entitlementTarget, setEntitlementTarget] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  const [entitlementModules, setEntitlementModules] = useState<PlanModuleKey[]>([
+    'tipping',
+    'reviews',
+  ]);
+  const [entitlementDuration, setEntitlementDuration] = useState<PlanDurationMonths>(1);
+  const [entitlementCustomPrice, setEntitlementCustomPrice] = useState<string>('');
+  const [entitlementReason, setEntitlementReason] = useState<string>('');
+
   // Form State for Onboarding (Aligned with Admin self-onboarding fields)
   const [formType, setFormType] = useState<
     'casual_dining' | 'fine_dining' | 'cafe' | 'bar_pub' | 'quick_service'
@@ -279,6 +299,48 @@ export const RestaurantManagementScreen: React.FC = () => {
     onError: (err) => {
       const msg = err instanceof Error ? err.message : 'Failed to delete restaurant.';
       toast.error('Deletion Failed', msg);
+    },
+  });
+
+  const { data: modulesCatalogData } = useQuery({
+    queryKey: ['portal-billing-modules'],
+    queryFn: () => api.getBillingModules(),
+    enabled: Boolean(entitlementTarget),
+  });
+
+  const updateEntitlementsMutation = useMutation({
+    mutationFn: (vars: {
+      restaurantId: string;
+      enabledModules: PlanModuleKey[];
+      durationMonths: PlanDurationMonths;
+      customPriceInr?: number;
+      reason?: string;
+    }) => {
+      const payload: {
+        enabledModules: PlanModuleKey[];
+        durationMonths: PlanDurationMonths;
+        customPriceInr?: number;
+        reason?: string;
+      } = {
+        enabledModules: vars.enabledModules,
+        durationMonths: vars.durationMonths,
+      };
+      if (vars.customPriceInr !== undefined) payload.customPriceInr = vars.customPriceInr;
+      if (vars.reason) payload.reason = vars.reason;
+      return api.updateTenantEntitlements(vars.restaurantId, payload);
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['portal-restaurants'] });
+      queryClient.invalidateQueries({ queryKey: ['portal-restaurant-details'] });
+      queryClient.invalidateQueries({ queryKey: ['portal-subscriptions'] });
+      setEntitlementTarget(null);
+      setEntitlementCustomPrice('');
+      setEntitlementReason('');
+      toast.success('Entitlements Updated', res.message);
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : 'Failed to update restaurant modules.';
+      toast.error('Entitlement Update Failed', msg);
     },
   });
 
@@ -1513,7 +1575,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                     />
                     <div className="space-y-1">
                       <p className="font-semibold">Failed to load restaurant details</p>
-                      <p>There was an error communicating with the TipTable API server.</p>
+                      <p>There was an error communicating with the glup API server.</p>
                       <button
                         type="button"
                         onClick={() => refetchDetails()}
@@ -1647,10 +1709,41 @@ export const RestaurantManagementScreen: React.FC = () => {
 
                     {/* Section 3: Billing & Subscription */}
                     <div>
-                      <h3 className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                        <HugeiconsIcon icon={Invoice01Icon} className="w-3.5 h-3.5" />
-                        <span>Subscription & Billing</span>
-                      </h3>
+                      <div className="flex items-center justify-between mb-2.5">
+                        <h3 className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider flex items-center gap-1.5">
+                          <HugeiconsIcon icon={Invoice01Icon} className="w-3.5 h-3.5" />
+                          <span>Subscription & Billing</span>
+                        </h3>
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const currentMods =
+                                detailsData.subscription?.enabledModules &&
+                                detailsData.subscription.enabledModules.length > 0
+                                  ? detailsData.subscription.enabledModules
+                                  : detailsData.restaurant.enabledModules &&
+                                      detailsData.restaurant.enabledModules.length > 0
+                                    ? detailsData.restaurant.enabledModules
+                                    : (['tipping', 'reviews'] as PlanModuleKey[]);
+                              setEntitlementModules(currentMods);
+                              const dur = detailsData.subscription?.durationMonths;
+                              setEntitlementDuration(
+                                dur === 3 || dur === 6 || dur === 12 ? dur : 1,
+                              );
+                              setEntitlementCustomPrice('');
+                              setEntitlementReason('');
+                              setEntitlementTarget({
+                                id: detailsData.restaurant.id,
+                                name: detailsData.restaurant.name,
+                              });
+                            }}
+                            className="cursor-pointer px-2.5 py-1 rounded-lg text-[11px] font-medium bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:bg-black dark:hover:bg-stone-200 transition-colors"
+                          >
+                            Customize Plan Modules
+                          </button>
+                        )}
+                      </div>
                       <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-800 space-y-3">
                         <div className="flex items-center justify-between">
                           <div>
@@ -1658,7 +1751,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                               {detailsData.subscription?.planName || 'Unassigned / Custom'}
                             </span>
                             <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">
-                              Code: {detailsData.subscription?.planCode || 'none'} • ₹
+                              Code: {detailsData.subscription?.planCode || 'custom'} • ₹
                               {detailsData.subscription?.priceInr ?? 0}
                             </span>
                           </div>
@@ -1667,6 +1760,29 @@ export const RestaurantManagementScreen: React.FC = () => {
                             return <Badge variant={subBadge.variant}>{subBadge.label}</Badge>;
                           })()}
                         </div>
+
+                        {((detailsData.subscription?.enabledModules?.length ?? 0) > 0 ||
+                          (detailsData.restaurant.enabledModules?.length ?? 0) > 0) && (
+                          <div className="pt-2 border-t border-stone-200/50 dark:border-stone-700/50">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 block mb-1.5">
+                              Enabled Modules
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(
+                                detailsData.subscription?.enabledModules ??
+                                detailsData.restaurant.enabledModules ??
+                                []
+                              ).map((mod) => (
+                                <span
+                                  key={mod}
+                                  className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-200"
+                                >
+                                  {MODULE_METADATA[mod]?.label ?? mod}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         {detailsData.subscription && (
                           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-stone-200/50 dark:border-stone-700/50 text-[11px]">
@@ -1939,6 +2055,214 @@ export const RestaurantManagementScreen: React.FC = () => {
                 />
               </div>
             </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* Customize Restaurant Plan Modules Modal */}
+      {entitlementTarget &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Customize modules for ${entitlementTarget.name}`}
+            className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/50 dark:bg-black/75 backdrop-blur-xs animate-fade-in font-sans"
+          >
+            <FadeIn>
+              <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-xl max-w-md w-full p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                      Customize Plan Modules
+                    </h3>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                      {entitlementTarget.name}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEntitlementTarget(null)}
+                    className="cursor-pointer text-stone-400 hover:text-stone-600 dark:hover:text-stone-300"
+                  >
+                    <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const parsedOverride = entitlementCustomPrice.trim()
+                      ? Number(entitlementCustomPrice.trim())
+                      : undefined;
+                    updateEntitlementsMutation.mutate({
+                      restaurantId: entitlementTarget.id,
+                      enabledModules: entitlementModules,
+                      durationMonths: entitlementDuration,
+                      ...(parsedOverride && parsedOverride > 0
+                        ? { customPriceInr: parsedOverride }
+                        : {}),
+                      ...(entitlementReason.trim() ? { reason: entitlementReason.trim() } : {}),
+                    });
+                  }}
+                  className="space-y-3.5 text-xs"
+                >
+                  <div>
+                    <span className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">
+                      Contracted Capabilities (pick at least one)
+                    </span>
+                    <div className="space-y-2">
+                      {PLAN_MODULE_KEYS.map((modKey) => {
+                        const checked = entitlementModules.includes(modKey);
+                        const isLast = checked && entitlementModules.length === 1;
+                        const catalogRate = modulesCatalogData?.modules.find(
+                          (m) => m.key === modKey,
+                        )?.monthlyPriceInr;
+                        return (
+                          <label
+                            key={modKey}
+                            className="flex items-start justify-between gap-2 p-3 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 cursor-pointer"
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={isLast}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setEntitlementModules((prev) => [...prev, modKey]);
+                                  } else if (entitlementModules.length > 1) {
+                                    setEntitlementModules((prev) =>
+                                      prev.filter((k) => k !== modKey),
+                                    );
+                                  }
+                                }}
+                                className="mt-0.5 rounded border-stone-300 dark:border-stone-600 cursor-pointer"
+                              />
+                              <div>
+                                <span className="block font-semibold text-stone-900 dark:text-stone-100">
+                                  {MODULE_METADATA[modKey].label}
+                                </span>
+                                <span className="block text-[11px] text-stone-500 dark:text-stone-400">
+                                  {MODULE_METADATA[modKey].summary}
+                                </span>
+                              </div>
+                            </div>
+                            {catalogRate !== undefined && (
+                              <span className="font-mono font-semibold text-stone-700 dark:text-stone-300 shrink-0">
+                                ₹{catalogRate}/mo
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="entitlementDuration"
+                        className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Billing Term
+                      </label>
+                      <select
+                        id="entitlementDuration"
+                        value={entitlementDuration}
+                        onChange={(e) =>
+                          setEntitlementDuration(Number(e.target.value) as PlanDurationMonths)
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 outline-none"
+                      >
+                        {SUPPORTED_PLAN_DURATIONS.map((d) => (
+                          <option key={d} value={d}>
+                            {d} {d === 1 ? 'Month' : 'Months'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="entitlementOverridePrice"
+                        className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Custom Price (₹ optional)
+                      </label>
+                      <input
+                        id="entitlementOverridePrice"
+                        type="number"
+                        min={1}
+                        placeholder="Auto from catalog"
+                        value={entitlementCustomPrice}
+                        onChange={(e) => setEntitlementCustomPrice(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-mono text-stone-900 dark:text-stone-100 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {modulesCatalogData?.modules && modulesCatalogData.modules.length > 0 && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 flex items-center justify-between text-[11px]">
+                      <span className="text-emerald-800 dark:text-emerald-300 font-medium">
+                        Catalog Calculated Total ({entitlementDuration}m)
+                      </span>
+                      <span className="font-mono font-bold text-emerald-900 dark:text-emerald-200">
+                        ₹
+                        {
+                          calculateCustomPlanPricing({
+                            selectedModules: entitlementModules,
+                            moduleRates: modulesCatalogData.modules,
+                            durationMonths: entitlementDuration,
+                            discountPercent:
+                              modulesCatalogData.durationDiscounts.find(
+                                (d) => d.durationMonths === entitlementDuration,
+                              )?.discountPercent ?? 0,
+                          }).totalPriceInr
+                        }
+                      </span>
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="entitlementReason"
+                      className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1"
+                    >
+                      Audit Reason (optional)
+                    </label>
+                    <input
+                      id="entitlementReason"
+                      type="text"
+                      placeholder="e.g. Custom enterprise agreement for Ordering + Tipping"
+                      value={entitlementReason}
+                      onChange={(e) => setEntitlementReason(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 outline-none"
+                    />
+                  </div>
+
+                  <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
+                    <MotionButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => setEntitlementTarget(null)}
+                    >
+                      Cancel
+                    </MotionButton>
+                    <MotionButton
+                      variant="primary"
+                      size="sm"
+                      type="submit"
+                      disabled={updateEntitlementsMutation.isPending}
+                    >
+                      {updateEntitlementsMutation.isPending
+                        ? 'Saving...'
+                        : 'Save Tenant Entitlements'}
+                    </MotionButton>
+                  </div>
+                </form>
+              </div>
+            </FadeIn>
           </div>,
           document.body,
         )}

@@ -2,7 +2,11 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { eq, and, ilike, isNull, desc, sql, or, gte, lt, type SQL } from 'drizzle-orm';
-import { isValidGoogleReviewUrl } from '@tiptable/shared';
+import {
+  isValidGoogleReviewUrl,
+  normalizeEnabledModules,
+  UpdateTenantEntitlementsSchema,
+} from '@tiptable/shared';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
 import {
   restaurants,
@@ -24,6 +28,7 @@ import {
 } from '../db/schema/index.js';
 import { hashPassword, generateSecureToken } from '../utils/authCrypto.js';
 import { auditService } from '../services/auditService.js';
+import { entitlementService } from '../services/entitlementService.js';
 import { requireAuth, requireRole } from '../middleware/rbac.js';
 import { portalIpAllowlist } from '../middleware/ipAllowlist.js';
 import {
@@ -201,6 +206,10 @@ portalRestaurantsRouter.get(
             planCode: billingPlans.code,
             planPriceInr: billingPlans.priceInr,
             planDurationMonths: billingPlans.durationMonths,
+            enabledModules: subscriptions.enabledModules,
+            customPlanName: subscriptions.customPlanName,
+            customPriceInr: subscriptions.customPriceInr,
+            customDurationMonths: subscriptions.customDurationMonths,
           })
           .from(restaurants)
           .leftJoin(subscriptions, eq(restaurants.id, subscriptions.restaurantId))
@@ -233,10 +242,13 @@ portalRestaurantsRouter.get(
           gracePeriodEndsAt: evaluated.gracePeriodEndsAt,
           currentPeriodEnd: isUnpaid ? null : r.currentPeriodEnd,
           planId: isUnpaid ? null : r.planId,
-          planName: isUnpaid ? null : r.planName,
-          planCode: isUnpaid ? null : r.planCode,
-          planPriceInr: isUnpaid ? null : r.planPriceInr,
-          planDurationMonths: isUnpaid ? null : r.planDurationMonths,
+          planName: isUnpaid
+            ? null
+            : r.customPlanName || r.planName || (r.subscriptionId ? 'Custom Plan' : null),
+          planCode: isUnpaid ? null : r.planId ? r.planCode : r.subscriptionId ? 'custom' : null,
+          planPriceInr: isUnpaid ? null : (r.customPriceInr ?? r.planPriceInr),
+          planDurationMonths: isUnpaid ? null : (r.customDurationMonths ?? r.planDurationMonths),
+          enabledModules: isUnpaid ? [] : normalizeEnabledModules(r.enabledModules),
         };
       });
 
@@ -342,7 +354,7 @@ portalRestaurantsRouter.post(
 
         // Provision default active subscription
         const [defaultPlan] = await tx
-          .select({ id: billingPlans.id })
+          .select({ id: billingPlans.id, enabledModules: billingPlans.enabledModules })
           .from(billingPlans)
           .where(eq(billingPlans.isActive, true))
           .limit(1);
@@ -353,6 +365,7 @@ portalRestaurantsRouter.post(
           await tx.insert(subscriptions).values({
             restaurantId: createdRestaurant.id,
             planId: defaultPlan.id,
+            enabledModules: normalizeEnabledModules(defaultPlan.enabledModules),
             status: 'active',
             currentPeriodStart: now,
             currentPeriodEnd: oneMonthLater,
@@ -461,6 +474,11 @@ portalRestaurantsRouter.get(
             currentPeriodStart: subscriptions.currentPeriodStart,
             currentPeriodEnd: subscriptions.currentPeriodEnd,
             trialEndsAt: subscriptions.trialEndsAt,
+            enabledModules: subscriptions.enabledModules,
+            customPlanName: subscriptions.customPlanName,
+            customPriceInr: subscriptions.customPriceInr,
+            customMonthlyFeeInr: subscriptions.customMonthlyFeeInr,
+            customDurationMonths: subscriptions.customDurationMonths,
             planId: billingPlans.id,
             planName: billingPlans.name,
             planCode: billingPlans.code,
@@ -519,9 +537,15 @@ portalRestaurantsRouter.get(
           isRestaurantSuspended: restaurant.isSuspended,
         });
         const isUnpaid = evaluatedSub.status === 'unpaid';
+        const effectiveModules = isUnpaid ? [] : normalizeEnabledModules(subData?.enabledModules);
         const effectiveSub = subData
           ? {
               ...subData,
+              planName: subData.customPlanName || subData.planName || 'Custom Plan',
+              planCode: subData.planId ? subData.planCode : 'custom',
+              priceInr: subData.customPriceInr ?? subData.priceInr,
+              monthlyFeeInr: subData.customMonthlyFeeInr ?? subData.monthlyFeeInr,
+              enabledModules: effectiveModules,
               status: evaluatedSub.status,
               lifecycleStage: evaluatedSub.lifecycleStage,
               inGracePeriod: evaluatedSub.inGracePeriod,
@@ -532,6 +556,7 @@ portalRestaurantsRouter.get(
         return {
           restaurant: {
             ...restaurant,
+            enabledModules: effectiveModules,
             subscriptionStatus: evaluatedSub.status,
             lifecycleStage: evaluatedSub.lifecycleStage,
             inGracePeriod: evaluatedSub.inGracePeriod,
@@ -716,6 +741,162 @@ portalRestaurantsRouter.post(
       const result = await accountLifecycleService.purgeUnpaidExpiredRestaurants();
       res.status(200).json({
         message: `Purged ${result.purgedCount} unpaid restaurant account(s) expired beyond 14 days`,
+        ...result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * PUT /api/v1/portal/restaurants/:id/entitlements
+ * Assigns or customizes active plan modules and optional custom pricing for a specific restaurant.
+ * Restricted to super_admin.
+ */
+portalRestaurantsRouter.put(
+  '/portal/restaurants/:id/entitlements',
+  requireAuth('portal'),
+  requireRole(['super_admin']),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const parsedId = UuidSchema.safeParse(req.params.id);
+      if (!parsedId.success) {
+        throw new BadRequestError('Invalid restaurant ID format');
+      }
+      const id = parsedId.data;
+
+      const parsed = UpdateTenantEntitlementsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Invalid entitlement assignment payload', [
+          {
+            name: parsed.error.issues[0]?.path.join('.') || 'body',
+            reason: parsed.error.issues[0]?.message || 'Validation failed',
+          },
+        ]);
+      }
+
+      const { enabledModules, customPriceInr, customMonthlyFeeInr, durationMonths, reason } =
+        parsed.data;
+      const effectiveDuration = durationMonths ?? 1;
+      const computedQuote =
+        customPriceInr === undefined
+          ? await entitlementService.quoteCustomPlan(enabledModules, effectiveDuration)
+          : null;
+
+      const finalPrice = customPriceInr ?? computedQuote!.totalPriceInr;
+      const finalMonthlyFee =
+        customMonthlyFeeInr ??
+        computedQuote?.effectiveMonthlyInr ??
+        Math.max(1, Math.round(finalPrice / effectiveDuration));
+      const customName = entitlementService.buildCustomPlanName(enabledModules);
+
+      const result = await withTenantContext(id, async (executor) => {
+        const [restaurant] = await executor
+          .select()
+          .from(restaurants)
+          .where(eq(restaurants.id, id))
+          .limit(1);
+
+        if (!restaurant) {
+          throw new NotFoundError('Restaurant not found');
+        }
+
+        const [existingSub] = await executor
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.restaurantId, id))
+          .limit(1);
+
+        const now = new Date();
+        const periodEnd = new Date(now);
+        periodEnd.setMonth(periodEnd.getMonth() + effectiveDuration);
+
+        const beforeModules = normalizeEnabledModules(existingSub?.enabledModules);
+        let subRowId: string;
+
+        if (existingSub) {
+          subRowId = existingSub.id;
+          await executor
+            .update(subscriptions)
+            .set({
+              planId: null,
+              enabledModules,
+              customPlanName: customName,
+              customPriceInr: finalPrice,
+              customMonthlyFeeInr: finalMonthlyFee,
+              customDurationMonths: effectiveDuration,
+              status: existingSub.status === 'unpaid' ? 'active' : existingSub.status,
+              currentPeriodEnd:
+                existingSub.status === 'unpaid' ? periodEnd : existingSub.currentPeriodEnd,
+              updatedAt: now,
+            })
+            .where(eq(subscriptions.id, existingSub.id));
+        } else {
+          const [inserted] = await executor
+            .insert(subscriptions)
+            .values({
+              restaurantId: id,
+              planId: null,
+              enabledModules,
+              customPlanName: customName,
+              customPriceInr: finalPrice,
+              customMonthlyFeeInr: finalMonthlyFee,
+              customDurationMonths: effectiveDuration,
+              status: 'active',
+              currentPeriodStart: now,
+              currentPeriodEnd: periodEnd,
+            })
+            .returning();
+          subRowId = inserted!.id;
+        }
+
+        const restUpdates: Record<string, unknown> = {
+          isActive: true,
+          updatedAt: now,
+        };
+        if (!enabledModules.includes('tipping')) restUpdates.tippingEnabled = false;
+        if (!enabledModules.includes('reviews')) restUpdates.reviewsEnabled = false;
+
+        await executor.update(restaurants).set(restUpdates).where(eq(restaurants.id, id));
+
+        await auditService.record({
+          restaurantId: id,
+          actorId: req.user!.id,
+          actorType: 'platform_user',
+          action: 'TENANT_ENTITLEMENTS_UPDATED',
+          entityType: 'subscription',
+          entityId: subRowId,
+          beforeState: {
+            enabledModules: beforeModules,
+            planId: existingSub?.planId ?? null,
+          },
+          afterState: {
+            enabledModules,
+            customPlanName: customName,
+            customPriceInr: finalPrice,
+            customMonthlyFeeInr: finalMonthlyFee,
+            durationMonths: effectiveDuration,
+            reason: reason || 'Portal custom entitlement update',
+          },
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        });
+
+        return {
+          subscriptionId: subRowId,
+          enabledModules,
+          customPlanName: customName,
+          priceInr: finalPrice,
+          monthlyFeeInr: finalMonthlyFee,
+          durationMonths: effectiveDuration,
+        };
+      });
+
+      await entitlementService.invalidate(id);
+
+      res.status(200).json({
+        message: `Updated modules for restaurant (${result.customPlanName})`,
         ...result,
       });
     } catch (error) {

@@ -1,4 +1,10 @@
 import { portalEnv } from '../config/env.js';
+import type {
+  PlanModuleKey,
+  PlanDurationMonths,
+  ModuleCatalogItem,
+  DurationDiscountTier,
+} from '@tiptable/shared';
 import type { ProblemDetails } from '@tiptable/shared';
 
 function getClientTimeZone(): string | undefined {
@@ -75,6 +81,7 @@ export interface PortalRestaurantItem {
   planCode?: string | null;
   planPriceInr?: number | null;
   planDurationMonths?: number | null;
+  enabledModules?: PlanModuleKey[];
 }
 
 export interface PortalRestaurantsResponse {
@@ -110,6 +117,8 @@ export interface RestaurantSubscriptionDetails {
   planCode: string | null;
   priceInr: number | null;
   monthlyFeeInr: number | null;
+  durationMonths?: number | null;
+  enabledModules?: PlanModuleKey[];
 }
 
 export interface RestaurantDetailsStats {
@@ -237,7 +246,7 @@ async function request<T>(
       problem = (await response.json()) as ProblemDetails;
     } catch {
       problem = {
-        type: 'https://tiptable.in/errors/unknown',
+        type: 'https://glup.in/errors/unknown',
         title: response.statusText || 'Error',
         status: response.status,
         detail: `HTTP request failed with status ${response.status}`,
@@ -324,6 +333,8 @@ export interface BillingPlanItem {
   monthlyFeeInr: number;
   priceInr?: number;
   durationMonths?: number;
+  enabledModules?: PlanModuleKey[];
+  isCustom?: boolean;
   isActive: boolean;
   maxStaff?: number;
   maxTables?: number;
@@ -333,7 +344,31 @@ export interface UpdateBillingPlanInput {
   name?: string;
   priceInr?: number;
   monthlyFeeInr?: number;
+  enabledModules?: PlanModuleKey[];
   isActive?: boolean;
+}
+
+export interface CreateBillingPlanInput {
+  name: string;
+  code: string;
+  durationMonths: PlanDurationMonths;
+  priceInr: number;
+  monthlyFeeInr?: number;
+  enabledModules: PlanModuleKey[];
+  isActive?: boolean;
+}
+
+export interface BillingModulesResponse {
+  modules: ModuleCatalogItem[];
+  durationDiscounts: Array<DurationDiscountTier & { isActive?: boolean }>;
+}
+
+export interface UpdateTenantEntitlementsInput {
+  enabledModules: PlanModuleKey[];
+  customPriceInr?: number;
+  customMonthlyFeeInr?: number;
+  durationMonths?: PlanDurationMonths;
+  reason?: string;
 }
 
 export interface SubscriptionItem {
@@ -346,6 +381,7 @@ export interface SubscriptionItem {
   planId?: string | null;
   planName?: string | null;
   planCode?: string | null;
+  enabledModules?: PlanModuleKey[];
   monthlyFeeInr?: number | null;
   priceInr?: number | null;
   durationMonths?: number | null;
@@ -687,6 +723,73 @@ export const api = {
     const qs = params?.all ? '?all=true' : '';
     return request<{ plans: BillingPlanItem[] }>(`/portal/billing/plans${qs}`, {
       method: 'GET',
+    });
+  },
+
+  getBillingModules(): Promise<BillingModulesResponse> {
+    return request<BillingModulesResponse>('/portal/billing/modules', {
+      method: 'GET',
+    });
+  },
+
+  updateBillingModule(
+    key: PlanModuleKey,
+    payload: {
+      name?: string;
+      description?: string;
+      monthlyPriceInr?: number;
+      isActive?: boolean;
+    },
+  ): Promise<{ module: ModuleCatalogItem }> {
+    return request<{ module: ModuleCatalogItem }>(`/portal/billing/modules/${key}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateDurationDiscount(
+    durationMonths: PlanDurationMonths,
+    payload: { label?: string; discountPercent?: number; isActive?: boolean },
+  ): Promise<{ discount: DurationDiscountTier & { isActive: boolean } }> {
+    return request<{ discount: DurationDiscountTier & { isActive: boolean } }>(
+      `/portal/billing/discounts/${durationMonths}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  createBillingPlan(payload: CreateBillingPlanInput): Promise<{ plan: BillingPlanItem }> {
+    return request<{ plan: BillingPlanItem }>('/portal/billing/plans', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateTenantEntitlements(
+    restaurantId: string,
+    payload: UpdateTenantEntitlementsInput,
+  ): Promise<{
+    message: string;
+    subscriptionId: string;
+    enabledModules: PlanModuleKey[];
+    customPlanName: string;
+    priceInr: number;
+    monthlyFeeInr: number;
+    durationMonths: number;
+  }> {
+    return request<{
+      message: string;
+      subscriptionId: string;
+      enabledModules: PlanModuleKey[];
+      customPlanName: string;
+      priceInr: number;
+      monthlyFeeInr: number;
+      durationMonths: number;
+    }>(`/portal/restaurants/${restaurantId}/entitlements`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     });
   },
 

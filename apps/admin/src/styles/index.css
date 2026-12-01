@@ -10,12 +10,11 @@
   font-family: 'Lemonade', 'Lemonada', cursive, sans-serif !important;
 }
 
-.font-brand-logo,
-.font-zomato {
-  font-family: 'Metropolis', 'Montserrat', 'Poppins', sans-serif !important;
-  font-weight: 900 !important;
-  font-style: italic !important;
-  letter-spacing: -0.05em !important;
+.font-brand-logo {
+  font-family: 'Gulfs Display', 'GulfsDisplay-Normal', Georgia, serif !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  letter-spacing: -0.01em !important;
   text-transform: lowercase !important;
 }
 
@@ -111,6 +110,8 @@
     caret-color: currentColor !important;
     box-shadow: 0 0 0px 1000px transparent inset !important;
     -webkit-box-shadow: 0 0 0px 1000px transparent inset !important;
-    transition: background-color 5000000s ease-in-out 0s, color 5000000s ease-in-out 0s;
+    transition:
+      background-color 5000000s ease-in-out 0s,
+      color 5000000s ease-in-out 0s;
   }
 }

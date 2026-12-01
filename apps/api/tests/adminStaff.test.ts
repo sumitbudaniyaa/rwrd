@@ -5,6 +5,7 @@ import { authService } from '../src/services/authService.js';
 import { staffRepository } from '../src/repositories/staffRepository.js';
 import { restaurantRepository } from '../src/repositories/restaurantRepository.js';
 import { auditService } from '../src/services/auditService.js';
+import { entitlementService } from '../src/services/entitlementService.js';
 import type { Staff } from '../src/db/schema/index.js';
 
 describe('Admin Staff Management Endpoints', () => {
@@ -49,6 +50,7 @@ describe('Admin Staff Management Endpoints', () => {
     } as any);
     vi.spyOn(restaurantRepository, 'update').mockResolvedValue({} as any);
     vi.spyOn(staffRepository, 'hasActiveStaff').mockResolvedValue(true);
+    vi.spyOn(entitlementService, 'getTenantEntitlements').mockResolvedValue(['tipping', 'reviews']);
   });
 
   it('GET /api/v1/admin/restaurants/:id/staff returns roster with masked VPAs', async () => {

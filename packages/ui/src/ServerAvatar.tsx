@@ -28,7 +28,7 @@ const shapeClasses: Record<NonNullable<ServerAvatarProps['shape']>, string> = {
 
 /**
  * ServerDummyIllustration renders a warm, elegant hospitality server silhouette
- * matching the TipTable/rwrd design system (warm stone palette #F5F5F4, stone-400, stone-600).
+ * matching the glup design system (warm stone palette #F5F5F4, stone-400, stone-600).
  */
 export const ServerDummyIllustration: React.FC<{ className?: string }> = ({ className }) => (
   <svg

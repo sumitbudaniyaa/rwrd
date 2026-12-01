@@ -1,8 +1,13 @@
 import { eq, and } from 'drizzle-orm';
+import { normalizeEnabledModules, type PlanModuleKey } from '@tiptable/shared';
 import { db, type Database } from '../db/index.js';
 import { withTenantContext } from '../db/rls.js';
 import { restaurants, subscriptions, type Restaurant } from '../db/schema/index.js';
 import { PLAN_GRACE_PERIOD_MS } from './qrTokenRepository.js';
+
+export type ActiveRestaurantWithModules = Restaurant & {
+  enabledModules: PlanModuleKey[];
+};
 
 export class RestaurantRepository {
   constructor(private readonly database: Database = db) {}
@@ -23,10 +28,10 @@ export class RestaurantRepository {
   }
 
   /**
-   * Retrieves an active, non-suspended restaurant by primary key ID.
+   * Retrieves an active, non-suspended restaurant by primary key ID along with active plan modules.
    * Enforces 2-day plan grace period: service becomes inactive 2 days after plan expiration.
    */
-  async findActiveById(id: string): Promise<Restaurant | null> {
+  async findActiveById(id: string): Promise<ActiveRestaurantWithModules | null> {
     const results = await this.runTenant(id, (executor) =>
       executor
         .select({
@@ -62,7 +67,10 @@ export class RestaurantRepository {
       return null;
     }
 
-    return match.restaurant;
+    return {
+      ...match.restaurant,
+      enabledModules: normalizeEnabledModules(match.subscription.enabledModules),
+    };
   }
 
   /**

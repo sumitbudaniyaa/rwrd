@@ -51,7 +51,9 @@ erDiagram
     restaurants ||--o{ feature_flags : "configures"
     restaurants ||--o{ support_tickets : "issues"
 
-    billing_plans ||--o{ subscriptions : "defines"
+    billing_plans ||--o{ subscriptions : "defines (nullable for custom)"
+    module_catalog }o--o{ subscriptions : "composed in"
+    billing_duration_discounts ||--o{ subscriptions : "discounts"
     subscriptions ||--o{ invoices : "generates"
 
     staff ||--o{ tip_intents : "receives intent for"
@@ -312,29 +314,55 @@ CREATE TABLE leads (
 CREATE INDEX idx_leads_status ON leads(status, created_at DESC);
 ```
 
-### 3.12 `billing_plans`, `subscriptions`, & `invoices`
+### 3.12 `module_catalog`, `billing_duration_discounts`, `billing_plans`, `subscriptions`, & `invoices`
 
-SaaS flat-rate subscription management.
+Modular SaaS pricing catalog, commitment discount tiers, preset bundles, custom tenant subscriptions, and invoices.
 
 ```sql
+CREATE TABLE module_catalog (
+    key VARCHAR(50) PRIMARY KEY, -- 'tipping', 'reviews', 'ordering'
+    name VARCHAR(100) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    monthly_price_inr INT NOT NULL,
+    included_capabilities JSONB DEFAULT '[]'::jsonb NOT NULL,
+    sort_order INT DEFAULT 0 NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE TABLE billing_duration_discounts (
+    duration_months INT PRIMARY KEY, -- 1, 3, 6, 12
+    label VARCHAR(50) NOT NULL,
+    discount_percent INT DEFAULT 0 NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL
+);
+
 CREATE TABLE billing_plans (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(100) NOT NULL,
-    code VARCHAR(50) UNIQUE NOT NULL, -- 'monthly', 'quarterly', 'semi_annual', 'yearly'
+    code VARCHAR(50) UNIQUE NOT NULL, -- 'monthly', 'quarterly', 'semi_annual', 'yearly', 'ordering_tipping_monthly', etc.
     monthly_fee_inr INT NOT NULL,
     price_inr INT DEFAULT 99 NOT NULL,
     duration_months INT DEFAULT 1 NOT NULL,
+    enabled_modules JSONB DEFAULT '["tipping","reviews"]'::jsonb NOT NULL,
+    is_custom BOOLEAN DEFAULT FALSE NOT NULL,
     max_staff INT,
     max_tables INT,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
 CREATE TABLE subscriptions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     restaurant_id UUID UNIQUE NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
-    plan_id UUID NOT NULL REFERENCES billing_plans(id),
-    status VARCHAR(50) DEFAULT 'trial' NOT NULL, -- 'trial', 'active', 'past_due', 'cancelled'
+    plan_id UUID REFERENCES billing_plans(id), -- NULL for custom modular subscriptions
+    enabled_modules JSONB DEFAULT '["tipping","reviews"]'::jsonb NOT NULL,
+    custom_plan_name VARCHAR(120),
+    custom_price_inr INT,
+    custom_monthly_fee_inr INT,
+    custom_duration_months INT,
+    status VARCHAR(50) DEFAULT 'trial' NOT NULL, -- 'trial', 'active', 'past_due', 'cancelled', 'unpaid'
     trial_ends_at TIMESTAMP WITH TIME ZONE,
     current_period_start TIMESTAMP WITH TIME ZONE NOT NULL,
     current_period_end TIMESTAMP WITH TIME ZONE NOT NULL,

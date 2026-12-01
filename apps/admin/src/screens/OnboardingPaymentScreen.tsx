@@ -11,12 +11,21 @@ import {
   Logout01Icon,
   Wallet01Icon,
 } from '@hugeicons/core-free-icons';
-import { FadeIn, SlideUp, useToast } from '@tiptable/ui';
+import { FadeIn, GlupLogo, SlideUp, useToast } from '@tiptable/ui';
+import {
+  MODULE_METADATA,
+  calculateCustomPlanPricing,
+  normalizeEnabledModules,
+  type PlanModuleKey,
+  type PlanDurationMonths,
+  type ModuleCatalogItem,
+  type DurationDiscountTier,
+  type CustomPlanQuoteResult,
+} from '@tiptable/shared';
 import { StatefulButton, type ButtonState } from '../components/motion/button.js';
 import { ThemeToggle } from '../components/motion/theme-toggle.js';
 import { useAuth } from '../context/AuthContext.js';
 import { api, setAccessToken, type BillingPlanItem, ApiError } from '../services/api.js';
-import logoImage from '../assets/logo.png';
 
 const TAB_SPRING = {
   type: 'spring',
@@ -34,6 +43,15 @@ export const OnboardingPaymentScreen: React.FC = () => {
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
   const [isLoadingPlans, setIsLoadingPlans] = useState(true);
   const [plansLoadError, setPlansLoadError] = useState<string | null>(null);
+  const [planMode, setPlanMode] = useState<'preset' | 'custom'>('preset');
+  const [catalogModules, setCatalogModules] = useState<ModuleCatalogItem[]>([]);
+  const [discountTiers, setDiscountTiers] = useState<
+    Array<DurationDiscountTier & { isActive?: boolean }>
+  >([]);
+  const [selectedModules, setSelectedModules] = useState<PlanModuleKey[]>(['tipping', 'reviews']);
+  const [customDuration, setCustomDuration] = useState<PlanDurationMonths>(1);
+  const [serverQuote, setServerQuote] = useState<CustomPlanQuoteResult | null>(null);
+  const [isQuotingCustom, setIsQuotingCustom] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<ButtonState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -56,21 +74,36 @@ export const OnboardingPaymentScreen: React.FC = () => {
       setIsLoadingPlans(true);
       setPlansLoadError(null);
       try {
-        const res = await api.getBillingPlans();
+        const [plansResult, modulesResult] = await Promise.allSettled([
+          api.getBillingPlans(),
+          api.getBillingModules(),
+        ]);
         if (isMountedCheck && !isMountedCheck()) return;
-        if (res.plans && res.plans.length > 0) {
-          setPlans(res.plans);
-          if (!manualSelectionRef.current) {
-            const lastChosenPlan = user?.lastPlanId
-              ? res.plans.find((p) => p.id === user.lastPlanId)
-              : undefined;
-            const defaultPick =
-              lastChosenPlan || res.plans.find((p) => p.durationMonths === 6) || res.plans[0];
-            if (defaultPick) setSelectedPlanId(defaultPick.id);
+
+        if (modulesResult.status === 'fulfilled') {
+          setCatalogModules(modulesResult.value.modules.filter((m) => m.isActive));
+          setDiscountTiers(modulesResult.value.durationDiscounts);
+        }
+
+        if (plansResult.status === 'fulfilled') {
+          const res = plansResult.value;
+          if (res.plans && res.plans.length > 0) {
+            setPlans(res.plans);
+            if (!manualSelectionRef.current) {
+              const lastChosenPlan = user?.lastPlanId
+                ? res.plans.find((p) => p.id === user.lastPlanId)
+                : undefined;
+              const defaultPick =
+                lastChosenPlan || res.plans.find((p) => p.durationMonths === 6) || res.plans[0];
+              if (defaultPick) setSelectedPlanId(defaultPick.id);
+            }
+          } else {
+            setPlans([]);
+            setPlansLoadError('No active subscription plans are available right now.');
           }
         } else {
           setPlans([]);
-          setPlansLoadError('No active subscription plans are available right now.');
+          setPlansLoadError('Could not load subscription plans. Please retry.');
         }
       } catch {
         if (isMountedCheck && !isMountedCheck()) return;
@@ -104,8 +137,91 @@ export const OnboardingPaymentScreen: React.FC = () => {
     }
   }, [plans, user?.lastPlanId]);
 
+  // Sync initial custom selection from current user modules when available
+  useEffect(() => {
+    const existing = normalizeEnabledModules(user?.enabledModules ?? restaurant?.enabledModules);
+    if (existing.length > 0) {
+      setSelectedModules(existing);
+    }
+  }, [user?.enabledModules, restaurant?.enabledModules]);
+
+  // Fetch authoritative server quote whenever custom builder selections change
+  useEffect(() => {
+    if (planMode !== 'custom' || selectedModules.length === 0) return;
+    let active = true;
+    setIsQuotingCustom(true);
+
+    api
+      .quoteCustomPlan(selectedModules, customDuration)
+      .then((res) => {
+        if (active) setServerQuote(res.quote);
+      })
+      .catch(() => {
+        // Ignore transient network quote failure; local catalog estimate still prevents stale totals
+      })
+      .finally(() => {
+        if (active) setIsQuotingCustom(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [planMode, selectedModules, customDuration]);
+
   const activePlanList = plans;
   const currentPlan = activePlanList.find((p) => p.id === selectedPlanId) || activePlanList[0];
+
+  const customPreviewQuote: CustomPlanQuoteResult | null = React.useMemo(() => {
+    if (
+      serverQuote &&
+      normalizeEnabledModules(serverQuote.modules).join(',') === selectedModules.join(',') &&
+      serverQuote.durationMonths === customDuration
+    ) {
+      return serverQuote;
+    }
+    if (catalogModules.length === 0 || selectedModules.length === 0) return null;
+    const tier = discountTiers.find((d) => d.durationMonths === customDuration);
+    try {
+      return calculateCustomPlanPricing({
+        selectedModules,
+        moduleRates: catalogModules,
+        durationMonths: customDuration,
+        discountPercent: tier?.discountPercent ?? 0,
+      });
+    } catch {
+      return null;
+    }
+  }, [serverQuote, catalogModules, discountTiers, selectedModules, customDuration]);
+
+  const customPlanSummaryName = React.useMemo(() => {
+    const names = selectedModules.map((m) => MODULE_METADATA[m]?.shortLabel ?? m);
+    return `Custom (${names.join(' + ')})`;
+  }, [selectedModules]);
+
+  const activeSelection =
+    planMode === 'custom'
+      ? customPreviewQuote
+        ? {
+            name: customPlanSummaryName,
+            priceInr: customPreviewQuote.totalPriceInr,
+            durationMonths: customPreviewQuote.durationMonths,
+          }
+        : null
+      : currentPlan
+        ? {
+            name: currentPlan.name,
+            priceInr: currentPlan.priceInr,
+            durationMonths: currentPlan.durationMonths,
+          }
+        : null;
+
+  const handleToggleModule = (modKey: PlanModuleKey) => {
+    setSelectedModules((prev) => {
+      const exists = prev.includes(modKey);
+      if (exists && prev.length === 1) return prev;
+      return exists ? prev.filter((k) => k !== modKey) : normalizeEnabledModules([...prev, modKey]);
+    });
+  };
 
   const handleOpenPayment = () => {
     setErrorMessage(null);
@@ -113,12 +229,20 @@ export const OnboardingPaymentScreen: React.FC = () => {
   };
 
   const handleConfirmPayment = async () => {
-    if (!currentPlan) return;
+    if (planMode === 'preset' && !currentPlan) return;
+    if (planMode === 'custom' && selectedModules.length === 0) return;
+
     setPaymentStatus('loading');
     setErrorMessage(null);
 
     try {
-      const res = await api.completeOnboardingPayment(currentPlan.id);
+      const res =
+        planMode === 'custom'
+          ? await api.completeOnboardingPayment({
+              modules: selectedModules,
+              durationMonths: customDuration,
+            })
+          : await api.completeOnboardingPayment(currentPlan!.id);
       if (res.accessToken) {
         setAccessToken(res.accessToken);
       }
@@ -126,7 +250,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
       setPaymentStatus('success');
       toast.success(
         isReactivation ? 'Subscription Reactivated' : 'Subscription Activated',
-        `Your ${currentPlan.name} plan is now active! ${isReactivation ? 'Welcome back.' : 'Welcome aboard.'}`,
+        `Your ${res.subscription.planName} plan is now active! ${isReactivation ? 'Welcome back.' : 'Welcome aboard.'}`,
       );
       setTimeout(() => {
         setIsModalOpen(false);
@@ -148,7 +272,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
       {/* Top Bar */}
       <header className="w-full border-b border-stone-200/80 dark:border-stone-800 bg-white/80 dark:bg-stone-900/90 backdrop-blur-md px-6 py-3.5 flex items-center justify-between sticky top-0 z-40 transition-colors duration-200">
         <div className="flex items-center gap-3">
-          <img src={logoImage} alt="rwrd logo" className="h-7 w-auto object-contain" />
+          <GlupLogo size="md" />
           <div className="h-4 w-px bg-stone-200 dark:bg-stone-800" />
           <span className="text-xs font-medium text-stone-500 dark:text-stone-400 tracking-tight">
             {isReactivation ? 'Subscription Reactivation' : 'Establishment Onboarding'}
@@ -207,8 +331,38 @@ export const OnboardingPaymentScreen: React.FC = () => {
           </div>
         )}
 
-        {/* beUI Segmented Tabs Selector */}
-        {!isLoadingPlans && activePlanList.length > 0 && (
+        {/* Mode Switcher: Preset Bundles vs Build Custom Plan */}
+        {!isLoadingPlans && (catalogModules.length > 0 || activePlanList.length > 0) && (
+          <FadeIn delay={20}>
+            <div className="mt-6 inline-flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800">
+              <button
+                type="button"
+                onClick={() => setPlanMode('preset')}
+                className={`cursor-pointer px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  planMode === 'preset'
+                    ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                }`}
+              >
+                Preset Bundles
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlanMode('custom')}
+                className={`cursor-pointer px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  planMode === 'custom'
+                    ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                }`}
+              >
+                Build Custom Plan
+              </button>
+            </div>
+          </FadeIn>
+        )}
+
+        {/* beUI Segmented Tabs Selector (Preset Mode) */}
+        {planMode === 'preset' && !isLoadingPlans && activePlanList.length > 0 && (
           <FadeIn delay={40}>
             <div className="flex items-center justify-center mt-7">
               <div
@@ -269,8 +423,156 @@ export const OnboardingPaymentScreen: React.FC = () => {
           </FadeIn>
         )}
 
+        {/* Custom Plan Builder View */}
+        {planMode === 'custom' && !isLoadingPlans && (
+          <div className="w-full max-w-4xl mt-8 space-y-6">
+            <SlideUp delay={50}>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {catalogModules.map((mod) => {
+                  const isChecked = selectedModules.includes(mod.key);
+                  const meta = MODULE_METADATA[mod.key];
+                  return (
+                    <button
+                      key={mod.key}
+                      type="button"
+                      onClick={() => handleToggleModule(mod.key)}
+                      aria-pressed={isChecked}
+                      className={`text-left p-5 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-4 cursor-pointer ${
+                        isChecked
+                          ? 'bg-white dark:bg-stone-900 border-stone-900 dark:border-[#FFE862] ring-2 ring-stone-900/10 dark:ring-[#FFE862]/20 shadow-md'
+                          : 'bg-white/80 dark:bg-stone-900/70 border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <span className="text-sm font-bold text-stone-900 dark:text-stone-100">
+                            {mod.name}
+                          </span>
+                          <span
+                            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                              isChecked
+                                ? 'bg-stone-900 dark:bg-[#FFE862] border-stone-900 dark:border-[#FFE862] text-white dark:text-stone-950'
+                                : 'border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900'
+                            }`}
+                          >
+                            {isChecked && <HugeiconsIcon icon={Tick01Icon} className="w-3 h-3" />}
+                          </span>
+                        </div>
+                        <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+                          {mod.description}
+                        </p>
+                        <ul className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
+                          {(mod.includedCapabilities.length > 0
+                            ? mod.includedCapabilities
+                            : (meta?.includedCapabilities ?? [])
+                          ).map((cap) => (
+                            <li
+                              key={cap}
+                              className="flex items-center gap-1.5 text-[11px] text-stone-600 dark:text-stone-300"
+                            >
+                              <HugeiconsIcon
+                                icon={CheckmarkCircle02Icon}
+                                className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                              />
+                              <span>{cap}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="pt-2 border-t border-stone-100 dark:border-stone-800 flex items-baseline justify-between">
+                        <span className="text-xl font-extrabold font-mono text-stone-900 dark:text-stone-100">
+                          ₹{mod.monthlyPriceInr}
+                        </span>
+                        <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">
+                          / month
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </SlideUp>
+
+            {catalogModules.length === 0 && (
+              <div className="p-6 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-center text-xs text-stone-500 dark:text-stone-400">
+                Modular catalog is currently unavailable. Please switch to Preset Bundles or retry.
+              </div>
+            )}
+
+            {discountTiers.length > 0 && (
+              <SlideUp delay={90}>
+                <div className="p-5 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                        Billing Commitment Term
+                      </h3>
+                      <p className="text-xs text-stone-500 dark:text-stone-400">
+                        Choose your billing cycle; longer terms unlock automatic platform discounts.
+                      </p>
+                    </div>
+                    {isQuotingCustom && (
+                      <span className="text-[11px] font-mono text-stone-400">
+                        Verifying server rate...
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {discountTiers.map((tier) => {
+                      const isDurSelected = customDuration === tier.durationMonths;
+                      return (
+                        <button
+                          key={tier.durationMonths}
+                          type="button"
+                          onClick={() => setCustomDuration(tier.durationMonths)}
+                          className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${
+                            isDurSelected
+                              ? 'border-stone-900 dark:border-[#FFE862] bg-stone-50 dark:bg-stone-800'
+                              : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                              {tier.durationMonths} {tier.durationMonths === 1 ? 'Month' : 'Months'}
+                            </span>
+                            {tier.discountPercent > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                -{tier.discountPercent}%
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-stone-500 dark:text-stone-400 block mt-0.5">
+                            {tier.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {customPreviewQuote && (
+                    <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <span className="text-stone-600 dark:text-stone-300 font-medium">
+                        {customPlanSummaryName} • ₹{customPreviewQuote.effectiveMonthlyInr}/mo
+                        {customPreviewQuote.savingsInr > 0 && (
+                          <span className="ml-2 text-emerald-600 dark:text-emerald-400 font-semibold">
+                            (You save ₹{customPreviewQuote.savingsInr})
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-base font-extrabold font-mono text-stone-900 dark:text-stone-100">
+                        Total: ₹{customPreviewQuote.totalPriceInr} INR
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </SlideUp>
+            )}
+          </div>
+        )}
+
         {/* Pricing Cards Grid */}
-        <div className="w-full mt-8">
+        <div className={planMode === 'preset' ? 'w-full mt-8' : 'hidden'}>
           {isLoadingPlans ? (
             <div className="flex justify-center py-12">
               <div className="w-6 h-6 border-2 border-stone-800 dark:border-stone-200 border-t-transparent rounded-full animate-spin" />
@@ -358,6 +660,19 @@ export const OnboardingPaymentScreen: React.FC = () => {
                           <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 font-medium">
                             ₹{monthlyEquivalent}/month billing
                           </p>
+                          <div className="flex flex-wrap gap-1.5 mt-2.5">
+                            {(plan.enabledModules && plan.enabledModules.length > 0
+                              ? plan.enabledModules
+                              : (['tipping', 'reviews'] as PlanModuleKey[])
+                            ).map((mod) => (
+                              <span
+                                key={mod}
+                                className="px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-[10px] font-semibold"
+                              >
+                                {MODULE_METADATA[mod]?.shortLabel ?? mod}
+                              </span>
+                            ))}
+                          </div>
                         </div>
 
                         {/* Core Invariants Included */}
@@ -413,16 +728,16 @@ export const OnboardingPaymentScreen: React.FC = () => {
         </div>
 
         {/* Sticky Selected Plan Floating Bar */}
-        {currentPlan && (
+        {activeSelection && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4 pointer-events-none">
             <SlideUp delay={50}>
               <div className="pointer-events-auto px-5 py-3.5 sm:px-6 sm:py-3.5 rounded-2xl bg-stone-900/95 backdrop-blur-md border border-stone-800 shadow-2xl shadow-stone-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 transition-all duration-300">
                 <div className="text-center sm:text-left">
                   <p className="text-xs sm:text-sm font-semibold text-white">
-                    {currentPlan.name} Plan Selected
+                    {activeSelection.name} Plan Selected
                   </p>
                   <p className="text-[#FFE862] font-mono font-bold text-sm sm:text-base leading-tight mt-0.5">
-                    ₹{currentPlan.priceInr} INR
+                    ₹{activeSelection.priceInr} INR
                   </p>
                 </div>
 
@@ -442,7 +757,7 @@ export const OnboardingPaymentScreen: React.FC = () => {
 
       {/* Payment Simulation & Checkout Modal */}
       {isModalOpen &&
-        currentPlan &&
+        activeSelection &&
         typeof document !== 'undefined' &&
         createPortal(
           <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-xs animate-fade-in font-sans">
@@ -458,13 +773,13 @@ export const OnboardingPaymentScreen: React.FC = () => {
                         {isReactivation ? 'Reactivate Plan Payment' : 'Complete Plan Payment'}
                       </h3>
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                        {currentPlan.name} Subscription Tier
+                        {activeSelection.name} Subscription Tier
                       </p>
                     </div>
                   </div>
 
                   <span className="text-base font-bold text-stone-900 dark:text-stone-100">
-                    ₹{currentPlan.priceInr}
+                    ₹{activeSelection.priceInr}
                   </span>
                 </div>
 
@@ -499,8 +814,8 @@ export const OnboardingPaymentScreen: React.FC = () => {
                       Active Duration
                     </span>
                     <span className="font-semibold text-stone-900 dark:text-stone-100">
-                      {currentPlan.durationMonths} Month{currentPlan.durationMonths > 1 ? 's' : ''}{' '}
-                      (+ 48h grace)
+                      {activeSelection.durationMonths} Month
+                      {activeSelection.durationMonths > 1 ? 's' : ''} (+ 48h grace)
                     </span>
                   </div>
 

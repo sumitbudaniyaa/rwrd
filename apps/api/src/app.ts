@@ -131,7 +131,7 @@ export function createApp(): Express {
   // Basic root status
   app.get('/', (_req, res) => {
     res.json({
-      name: 'TipTable API',
+      name: 'glup API',
       version: '0.1.0',
       status: 'operational',
     });
