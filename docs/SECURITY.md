@@ -26,8 +26,9 @@ This document outlines the threat model, technical security controls, data prote
 - [x] **Session Family Invalidation**: Refresh token reuse detection automatically invalidates the entire session family in Redis/Postgres.
 - [x] **Multi-Tenancy Defense-in-Depth (`M7-T94`)**: Strict tenant scoping in Drizzle repositories backed by PostgreSQL `ENABLE` + `FORCE ROW LEVEL SECURITY` policies across all 15 tenant tables, `AsyncLocalStorage`-enforced `withTenantContext` (`set_config(..., true)` fail-closed isolation), audited `withSystemContext` for platform/pre-auth paths, and dedicated non-superuser `tiptable_app` DB role (`NOBYPASSRLS`).
 - [x] **Multi-Role Restaurant RBAC & Shift PIN Auth (`M8-T03`)**: Tenant-scoped multi-role `restaurant_users` (`admin`/`owner`, `manager`, `waiter`, `kitchen`), route-level `requireRole(...)` enforcement (`waiter`/`kitchen` blocked from Admin APIs; `manager` blocked from `/users`, `/audit`, `/admin/billing/*`, and `/impersonation-requests/*/respond`), Argon2id 4–6 digit shift PIN hashing with brute-force lockout, last-admin/self-lockout protection, and immediate session revocation on deactivation, demotion, or password/PIN reset.
+- [x] **Menu Catalog RLS & Sanitized Image Upload Pipeline (`M8-T04`)**: All 6 menu/inventory tables protected by `FORCE ROW LEVEL SECURITY`; multipart dish media endpoint inspects raster magic bytes (rejecting SVG/HTML), strips EXIF metadata & re-encodes to WebP via `sharp`, enforces 5 MB size cap, and streams cleanly with `X-Content-Type-Options: nosniff`.
 - [x] **No Customer PII**: Zero customer accounts, zero phone/email collection, zero banking credentials stored.
-- [x] **Media & Review Link Hardening**: Strictly validates `https:` Google review domains and safe raster media URLs (`svg+xml` / `javascript:` blocked); server-side S3/`sharp` pipeline pending dedicated storage milestone.
+- [x] **Media & Review Link Hardening**: Strictly validates `https:` Google review domains and safe raster media URLs (`svg+xml` / `javascript:` blocked).
 - [x] **HTTP Security Headers**: Strict Content-Security-Policy (CSP), HSTS, `no-sniff`, `frame-ancestors 'none'`, and stripped `X-Powered-By`.
 - [x] **CSRF & Impersonation Hardening (`M7-T93`)**: Cryptographic double-submit CSRF verification (`x-csrf-token` header + `tiptable_csrf` cookie), account lockout after failed attempts, Redis/DB impersonation session revocation, consent gating, SSRF hop/IP blocking on Maps shortlinks, and origin-checked `postMessage` token handoff.
 - [x] **Strict CORS & Origin Whitelisting**: Explicit origin checking driven by validated environment config.
@@ -35,7 +36,7 @@ This document outlines the threat model, technical security controls, data prote
 
 ### Controls Pending Implementation in Subsequent Tasks
 
-- [ ] **Portal MFA & Media Pipeline**: TOTP MFA login enforcement/setup on Company Portal and S3/MinIO multipart + `sharp` EXIF stripping.
+- [ ] **Portal MFA**: TOTP MFA login enforcement and setup UI on Company Portal.
 - [ ] **M3**: Waiter VPA change approval cooling-off period.
 - [ ] **M5**: Enforce mandatory Cloudflare Turnstile secret key verification in production lead intake.
 - [ ] **M6**: Automated dependency vulnerability scanning in CI (`pnpm audit`).

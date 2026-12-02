@@ -206,4 +206,28 @@ describe('PostgreSQL FORCE RLS & Context Guardrails (M7-T94)', () => {
     );
     expect(migrationSql).toContain('NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOLOGIN');
   });
+
+  it('enforces ENABLE + FORCE ROW LEVEL SECURITY across all 6 menu & inventory tables in migration 0011', () => {
+    const migrationPath = path.resolve(
+      __dirname,
+      '../src/db/migrations/0011_menu_modifiers_inventory.sql',
+    );
+    expect(fs.existsSync(migrationPath)).toBe(true);
+
+    const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
+    const menuInventoryTables = [
+      'categories',
+      'menu_items',
+      'modifier_groups',
+      'modifier_options',
+      'inventory_items',
+      'recipe_ingredients',
+    ];
+
+    for (const table of menuInventoryTables) {
+      expect(migrationSql).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`);
+      expect(migrationSql).toContain(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;`);
+      expect(migrationSql).toContain(`CREATE POLICY "tenant_isolation_policy" ON "${table}"`);
+    }
+  });
 });

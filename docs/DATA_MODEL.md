@@ -10,7 +10,7 @@ This document defines the PostgreSQL 16 relational data model managed via **Driz
 2. **Multi-Tenancy Invariant**:
    - All tenant-scoped child tables link via `restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE` (`NOT NULL` on operational tables; nullable on `audit_logs` and `sessions` for platform-level entries).
    - All Drizzle queries in `apps/api/src/repositories` parameterize `WHERE restaurant_id = :tenant_id` AND wrap operations via `withTenantContext(restaurantId, ...)`.
-   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 15 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`) under the non-superuser `tiptable_app` role:
+   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 21 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`, `categories`, `menu_items`, `modifier_groups`, `modifier_options`, `inventory_items`, `recipe_ingredients`) under the non-superuser `tiptable_app` role:
      ```sql
      ALTER TABLE staff ENABLE ROW LEVEL SECURITY;
      ALTER TABLE staff FORCE ROW LEVEL SECURITY;
@@ -62,6 +62,15 @@ erDiagram
 
     restaurant_users ||--o{ sessions : "creates"
     platform_users ||--o{ sessions : "creates"
+
+    restaurants ||--o{ categories : "organizes"
+    restaurants ||--o{ menu_items : "serves"
+    restaurants ||--o{ inventory_items : "tracks"
+    categories ||--o{ menu_items : "contains"
+    menu_items ||--o{ modifier_groups : "customized by"
+    modifier_groups ||--o{ modifier_options : "offers"
+    menu_items ||--o{ recipe_ingredients : "consumes"
+    inventory_items ||--o{ recipe_ingredients : "allocated in"
 ```
 
 ---
@@ -477,4 +486,144 @@ CREATE TABLE support_tickets (
 CREATE INDEX idx_support_tickets_restaurant ON support_tickets(restaurant_id);
 CREATE INDEX idx_support_tickets_status ON support_tickets(status);
 CREATE INDEX idx_support_tickets_created_at ON support_tickets(created_at);
+```
+
+### 3.17 `categories` (`M8-T04`)
+
+Menu categories scoped per restaurant with ordering and soft deletion.
+
+```sql
+CREATE TABLE categories (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    description VARCHAR(400),
+    image_url TEXT,
+    sort_order INT DEFAULT 0 NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    deleted_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE INDEX idx_categories_tenant_sort ON categories(restaurant_id, sort_order);
+```
+
+### 3.18 `menu_items` (`M8-T04`)
+
+Food & beverage catalog items storing prices strictly as integer **paise** (`base_price_paise`) alongside dietary classification, prep timing, loyalty reward points, and optional item-level stock tracking.
+
+```sql
+CREATE TABLE menu_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    category_id UUID NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
+    name VARCHAR(120) NOT NULL,
+    description TEXT,
+    image_url TEXT,
+    base_price_paise INT NOT NULL,
+    dietary_type VARCHAR(20) DEFAULT 'veg' NOT NULL, -- 'veg' | 'non_veg' | 'egg' | 'vegan'
+    tags TEXT[] DEFAULT '{}'::text[] NOT NULL,
+    prep_time_minutes INT,
+    loyalty_points INT DEFAULT 0 NOT NULL,
+    track_stock BOOLEAN DEFAULT FALSE NOT NULL,
+    stock_quantity INT,
+    low_stock_threshold INT DEFAULT 5 NOT NULL,
+    is_available BOOLEAN DEFAULT TRUE NOT NULL,
+    is_featured BOOLEAN DEFAULT FALSE NOT NULL,
+    sort_order INT DEFAULT 0 NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    deleted_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE INDEX idx_menu_items_tenant_cat ON menu_items(restaurant_id, category_id);
+CREATE INDEX idx_menu_items_tenant_avail ON menu_items(restaurant_id, is_available);
+```
+
+### 3.19 `modifier_groups` (`M8-T04`)
+
+Unified customization groups supporting single-select portion sizes and multi-select paid add-ons.
+
+```sql
+CREATE TABLE modifier_groups (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    menu_item_id UUID NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    selection_type VARCHAR(20) DEFAULT 'single' NOT NULL, -- 'single' | 'multiple'
+    is_required BOOLEAN DEFAULT FALSE NOT NULL,
+    min_select INT DEFAULT 0 NOT NULL,
+    max_select INT DEFAULT 1 NOT NULL,
+    sort_order INT DEFAULT 0 NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_modifier_groups_item ON modifier_groups(restaurant_id, menu_item_id, sort_order);
+```
+
+### 3.20 `modifier_options` (`M8-T04`)
+
+Individual modifier options with signed paise price deltas and per-option availability.
+
+```sql
+CREATE TABLE modifier_options (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    modifier_group_id UUID NOT NULL REFERENCES modifier_groups(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    price_delta_paise INT DEFAULT 0 NOT NULL,
+    max_qty INT DEFAULT 1 NOT NULL,
+    is_default BOOLEAN DEFAULT FALSE NOT NULL,
+    is_available BOOLEAN DEFAULT TRUE NOT NULL,
+    sort_order INT DEFAULT 0 NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_modifier_options_group ON modifier_options(restaurant_id, modifier_group_id, sort_order);
+```
+
+### 3.21 `inventory_items` (`M8-T04`)
+
+Kitchen raw ingredient stock ledger with fixed-scale numeric quantities (`NUMERIC(12, 3)`), threshold alerts, and unit costs in paise.
+
+```sql
+CREATE TABLE inventory_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    name VARCHAR(120) NOT NULL,
+    sku VARCHAR(64),
+    unit VARCHAR(20) DEFAULT 'g' NOT NULL, -- 'g' | 'kg' | 'ml' | 'l' | 'pcs' | 'portion'
+    current_stock NUMERIC(12, 3) DEFAULT 0.000 NOT NULL,
+    low_stock_threshold NUMERIC(12, 3) DEFAULT 5.000 NOT NULL,
+    cost_per_unit_paise INT,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    deleted_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE INDEX idx_inventory_items_tenant_active ON inventory_items(restaurant_id, is_active);
+```
+
+### 3.22 `recipe_ingredients` (`M8-T04`)
+
+Junction mapping required ingredient quantities (`NUMERIC(12, 3)`) per serving of a menu item.
+
+```sql
+CREATE TABLE recipe_ingredients (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    menu_item_id UUID NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+    inventory_item_id UUID NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+    quantity_required NUMERIC(12, 3) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    CONSTRAINT uq_recipe_ingredient_item UNIQUE (menu_item_id, inventory_item_id)
+);
+
+CREATE INDEX idx_recipe_ingredients_tenant ON recipe_ingredients(restaurant_id, menu_item_id);
+CREATE INDEX idx_recipe_ingredients_inventory ON recipe_ingredients(restaurant_id, inventory_item_id);
 ```

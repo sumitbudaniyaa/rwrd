@@ -10,6 +10,8 @@ import { LoginScreen } from './screens/LoginScreen.js';
 import { MfaChallengeScreen } from './screens/MfaChallengeScreen.js';
 import { DashboardOverview } from './screens/DashboardOverview.js';
 import { StaffManagementScreen } from './screens/StaffManagementScreen.js';
+import { MenuManagementScreen } from './screens/MenuManagementScreen.js';
+import { InventoryManagementScreen } from './screens/InventoryManagementScreen.js';
 import { SettingsScreen } from './screens/SettingsScreen.js';
 import { QrManagementScreen } from './screens/QrManagementScreen.js';
 import { AnalyticsScreen } from './screens/AnalyticsScreen.js';
@@ -53,6 +55,8 @@ export const App: React.FC = () => {
                   <Route element={<AdminLayout />}>
                     <Route index element={<DashboardOverview />} />
                     <Route path="staff" element={<StaffManagementScreen />} />
+                    <Route path="menu" element={<MenuManagementScreen />} />
+                    <Route path="inventory" element={<InventoryManagementScreen />} />
                     <Route path="qr" element={<QrManagementScreen />} />
                     <Route path="analytics" element={<AnalyticsScreen />} />
                     <Route path="settings" element={<SettingsScreen />} />
@@ -65,6 +69,8 @@ export const App: React.FC = () => {
                 {/* Backwards compatibility aliases for /admin/* */}
                 <Route path="/admin" element={<Navigate to="/" replace />} />
                 <Route path="/admin/staff" element={<Navigate to="/staff" replace />} />
+                <Route path="/admin/menu" element={<Navigate to="/menu" replace />} />
+                <Route path="/admin/inventory" element={<Navigate to="/inventory" replace />} />
                 <Route path="/admin/qr" element={<Navigate to="/qr" replace />} />
                 <Route path="/admin/analytics" element={<Navigate to="/analytics" replace />} />
                 <Route path="/admin/settings" element={<Navigate to="/settings" replace />} />

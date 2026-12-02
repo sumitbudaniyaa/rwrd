@@ -20,10 +20,16 @@ import {
   auditLogs,
   featureFlags,
   impersonationRequests,
+  categories,
+  menuItems,
+  modifierGroups,
+  modifierOptions,
+  inventoryItems,
+  recipeIngredients,
 } from '../src/db/schema/index.js';
 
 describe('Drizzle Database Schema Definitions', () => {
-  it('exports all 19 checked database tables with correct SQL names', () => {
+  it('exports all 25 checked database tables with correct SQL names', () => {
     expect(getTableName(restaurants)).toBe('restaurants');
     expect(getTableName(restaurantUsers)).toBe('restaurant_users');
     expect(getTableName(platformUsers)).toBe('platform_users');
@@ -43,6 +49,12 @@ describe('Drizzle Database Schema Definitions', () => {
     expect(getTableName(auditLogs)).toBe('audit_logs');
     expect(getTableName(featureFlags)).toBe('feature_flags');
     expect(getTableName(impersonationRequests)).toBe('impersonation_requests');
+    expect(getTableName(categories)).toBe('categories');
+    expect(getTableName(menuItems)).toBe('menu_items');
+    expect(getTableName(modifierGroups)).toBe('modifier_groups');
+    expect(getTableName(modifierOptions)).toBe('modifier_options');
+    expect(getTableName(inventoryItems)).toBe('inventory_items');
+    expect(getTableName(recipeIngredients)).toBe('recipe_ingredients');
   });
 
   it('validates restaurant schema defaults', () => {

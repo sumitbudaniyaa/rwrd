@@ -17,6 +17,7 @@ import {
 } from '../errors/appError.js';
 import { entitlementService } from '../services/entitlementService.js';
 import { decryptVpa } from '../services/crypto.js';
+import { mediaStorageService } from '../services/mediaStorageService.js';
 import { tipIntentRateLimiter } from '../middleware/rateLimiter.js';
 import { logger } from '../utils/logger.js';
 import {
@@ -67,6 +68,32 @@ publicRouter.get('/public/avatars/server-fallback.svg', (_req: Request, res: Res
   res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
   res.status(200).send(svg);
 });
+
+/**
+ * GET /api/v1/public/media/:restaurantId/:filename
+ * Streams EXIF-stripped WebP menu/catalog assets uploaded via admin media endpoint.
+ */
+publicRouter.get(
+  '/public/media/:restaurantId/:filename',
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId = req.params.restaurantId as string;
+      const filename = req.params.filename as string;
+      const object = await mediaStorageService.readMenuImage(restaurantId, filename);
+      if (!object) {
+        throw new NotFoundError('Media asset not found');
+      }
+
+      res.setHeader('Content-Type', object.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).send(object.buffer);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 /**
  * GET /api/v1/public/billing/plans

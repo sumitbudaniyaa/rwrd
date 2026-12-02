@@ -30,6 +30,7 @@ export const AdminLayout: React.FC = () => {
   const hasExplicitModules = Array.isArray(activeModules);
   const tippingAllowed = !hasExplicitModules || activeModules.includes('tipping');
   const reviewsAllowed = !hasExplicitModules || activeModules.includes('reviews');
+  const orderingAllowed = !hasExplicitModules || activeModules.includes('ordering');
   const isReviewLinkMissing =
     !restaurant?.googleReviewUrl || restaurant.googleReviewUrl.trim() === '';
   const showReviewBanner = hasPaid && reviewsAllowed && isReviewLinkMissing;
@@ -70,6 +71,23 @@ export const AdminLayout: React.FC = () => {
             active:
               location.pathname.startsWith('/staff') ||
               location.pathname.startsWith('/admin/staff'),
+          },
+        ]
+      : []),
+    ...(orderingAllowed
+      ? [
+          {
+            label: 'Menu',
+            path: '/menu',
+            active:
+              location.pathname.startsWith('/menu') || location.pathname.startsWith('/admin/menu'),
+          },
+          {
+            label: 'Inventory',
+            path: '/inventory',
+            active:
+              location.pathname.startsWith('/inventory') ||
+              location.pathname.startsWith('/admin/inventory'),
           },
         ]
       : []),

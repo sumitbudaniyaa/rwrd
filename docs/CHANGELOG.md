@@ -6,6 +6,23 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-02 - Menu, Modifier Catalog & Inventory Foundation (`M8-T04`)
+
+- **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Shared Contracts & Money Precision (`@tiptable/shared`)**:
+    - Created [`menu.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/menu.ts) and exported it via [`index.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/index.ts), defining `DIETARY_TYPES` (`veg`, `non_veg`, `egg`, `vegan`), `MODIFIER_SELECTION_TYPES`, `INVENTORY_UNITS`, `INVENTORY_ADJUSTMENT_REASONS`, paise/INR helpers (`rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`), `MenuMediaUrlSchema`, and strict Zod validation schemas for categories, menu items, modifier groups/options, recipe links, and inventory stock adjustments.
+  - **PostgreSQL Schema, Live Migration & FORCE RLS (`apps/api`)**:
+    - Added [`menu.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/menu.ts) (`categories`, `menu_items`, `modifier_groups`, `modifier_options`), [`inventory.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/inventory.ts) (`inventory_items`, `recipe_ingredients`), generated [`0011_menu_modifiers_inventory.sql`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/migrations/0011_menu_modifiers_inventory.sql) with `ENABLE` + `FORCE ROW LEVEL SECURITY` (`tenant_isolation_policy` under `tiptable_app`), ran `pnpm db:migrate`, and verified live PostgreSQL schema and policies.
+  - **EXIF-Stripping Media Pipeline, Services & Routes (`apps/api`)**:
+    - Built [`mediaStorageService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/mediaStorageService.ts) (magic-byte image header check, `sharp` EXIF stripping & WebP conversion, `@aws-sdk/client-s3` S3/MinIO upload with non-prod local fallback, optional `S3_PUBLIC_BASE_URL` env support) and public streaming endpoint `GET /api/v1/public/media/:restaurantId/:filename` in [`public.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/public.ts).
+    - Built [`menuRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/menuRepository.ts), [`inventoryRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/inventoryRepository.ts), [`menuService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/menuService.ts), [`inventoryService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/inventoryService.ts), [`adminMedia.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminMedia.ts), [`adminMenu.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminMenu.ts), and [`adminInventory.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminInventory.ts) gated by `requireAuth('admin')`, `requireTenant`, `requireRole(RESTAURANT_MANAGEMENT_ROLES)`, and `requireModule('ordering')`.
+  - **Admin Menu & Inventory UI (`apps/admin`)**:
+    - Built [`MenuManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/MenuManagementScreen.tsx) (`/menu`) and [`InventoryManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/InventoryManagementScreen.tsx) (`/inventory`), wired routes in [`App.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/App.tsx), added plan-gated navigation in [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx), and extended [`api.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/services/api.ts).
+  - **Verification & Docs**:
+    - Added [`menu.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/menu.test.ts), [`adminMenuInventory.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/adminMenuInventory.test.ts), and [`menuInventory.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/menuInventory.test.tsx); updated `DATA_MODEL.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `ENV.md`, `.env.example`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-02 - Multi-Role Restaurant Accounts & Shift Staff Auth (`M8-T03`)
 
 - **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)

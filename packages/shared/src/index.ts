@@ -5,6 +5,7 @@ export * from './constants/limits.js';
 export * from './schemas/errors.js';
 export * from './schemas/billing.js';
 export * from './schemas/restaurantUsers.js';
+export * from './schemas/menu.js';
 export * from './schemas/upi.js';
 export * from './schemas/restaurant.js';
 export * from './schemas/staff.js';

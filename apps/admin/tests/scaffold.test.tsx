@@ -242,6 +242,38 @@ describe('Admin App Scaffolding & Minimal Design System', () => {
     });
 
     expect(screen.queryByText('Staff Roster')).not.toBeInTheDocument();
+    expect(screen.getByText('Menu')).toBeInTheDocument();
+    expect(screen.getByText('Inventory')).toBeInTheDocument();
+  });
+
+  it('hides Menu and Inventory nav items when plan excludes ordering', async () => {
+    vi.spyOn(api, 'getMe').mockResolvedValueOnce({
+      user: {
+        id: 'usr-1',
+        email: 'owner@tiponly.in',
+        fullName: 'Meera Tip',
+        role: 'owner',
+        hasActivePlan: true,
+        enabledModules: ['tipping', 'reviews'],
+      },
+      restaurant: {
+        id: 'rest-1',
+        name: 'Tip Only Cafe',
+        slug: 'tip-only-cafe',
+        adminLayout: 'sidebar',
+        enabledModules: ['tipping', 'reviews'],
+      },
+    });
+
+    window.history.pushState({}, 'Admin Overview', '/admin');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Staff Roster')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Menu')).not.toBeInTheDocument();
+    expect(screen.queryByText('Inventory')).not.toBeInTheDocument();
   });
 
   it('hides Team & Access and Audit Log for manager role and restricts waiter from Admin Console', async () => {

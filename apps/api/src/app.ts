@@ -20,6 +20,9 @@ import { adminQrRouter } from './routes/adminQr.js';
 import { adminAnalyticsRouter } from './routes/adminAnalytics.js';
 import { adminAuditRouter } from './routes/adminAudit.js';
 import { adminSupportRouter } from './routes/adminSupport.js';
+import { adminMenuRouter } from './routes/adminMenu.js';
+import { adminInventoryRouter } from './routes/adminInventory.js';
+import { adminMediaRouter } from './routes/adminMedia.js';
 import { authPortalRouter } from './routes/authPortal.js';
 import { portalRestaurantsRouter } from './routes/portalRestaurants.js';
 import { portalImpersonationRouter } from './routes/portalImpersonation.js';
@@ -157,6 +160,9 @@ export function createApp(): Express {
   app.use('/api/v1', adminAnalyticsRouter);
   app.use('/api/v1', adminAuditRouter);
   app.use('/api/v1', adminSupportRouter);
+  app.use('/api/v1', adminMediaRouter);
+  app.use('/api/v1', adminMenuRouter);
+  app.use('/api/v1', adminInventoryRouter);
 
   // Portal Management Routes
   app.use('/api/v1', portalRestaurantsRouter);

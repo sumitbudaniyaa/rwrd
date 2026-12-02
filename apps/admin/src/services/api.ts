@@ -11,6 +11,17 @@ import type {
   RestaurantUserRole,
   CreateRestaurantUserInput,
   UpdateRestaurantUserInput,
+  CategoryDTO,
+  MenuItemDTO,
+  DietaryType,
+  InventoryItemDTO,
+  CreateCategoryInput,
+  UpdateCategoryInput,
+  CreateMenuItemInput,
+  UpdateMenuItemInput,
+  CreateInventoryItemInput,
+  UpdateInventoryItemInput,
+  AdjustInventoryStockInput,
 } from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
@@ -852,6 +863,195 @@ export const api = {
   ): Promise<{ message: string; userId: string }> {
     return request<{ message: string; userId: string }>(
       `/admin/restaurants/${restaurantId}/users/${userId}`,
+      {
+        method: 'DELETE',
+      },
+    );
+  },
+
+  uploadMenuMedia(
+    restaurantId: string,
+    file: File,
+  ): Promise<{ url: string; key: string; contentType: string; sizeBytes: number }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request<{ url: string; key: string; contentType: string; sizeBytes: number }>(
+      `/admin/restaurants/${restaurantId}/media/upload`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+    );
+  },
+
+  getMenuCatalog(
+    restaurantId: string,
+    params?: {
+      categoryId?: string;
+      dietaryType?: DietaryType;
+      availableOnly?: boolean;
+      search?: string;
+    },
+  ): Promise<{ categories: CategoryDTO[]; items: MenuItemDTO[] }> {
+    const searchParams = new URLSearchParams();
+    if (params?.categoryId) searchParams.set('categoryId', params.categoryId);
+    if (params?.dietaryType) searchParams.set('dietaryType', params.dietaryType);
+    if (params?.availableOnly) searchParams.set('availableOnly', 'true');
+    if (params?.search) searchParams.set('search', params.search);
+    const qs = searchParams.toString();
+    return request<{ categories: CategoryDTO[]; items: MenuItemDTO[] }>(
+      `/admin/restaurants/${restaurantId}/menu${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+    );
+  },
+
+  createMenuCategory(
+    restaurantId: string,
+    payload: CreateCategoryInput,
+  ): Promise<{ category: CategoryDTO }> {
+    return request<{ category: CategoryDTO }>(
+      `/admin/restaurants/${restaurantId}/menu/categories`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  updateMenuCategory(
+    restaurantId: string,
+    categoryId: string,
+    payload: UpdateCategoryInput,
+  ): Promise<{ category: CategoryDTO }> {
+    return request<{ category: CategoryDTO }>(
+      `/admin/restaurants/${restaurantId}/menu/categories/${categoryId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  reorderMenuCategories(
+    restaurantId: string,
+    orderedIds: string[],
+  ): Promise<{ categories: CategoryDTO[] }> {
+    return request<{ categories: CategoryDTO[] }>(
+      `/admin/restaurants/${restaurantId}/menu/categories/reorder`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ orderedIds }),
+      },
+    );
+  },
+
+  deleteMenuCategory(restaurantId: string, categoryId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(
+      `/admin/restaurants/${restaurantId}/menu/categories/${categoryId}`,
+      {
+        method: 'DELETE',
+      },
+    );
+  },
+
+  createMenuItem(
+    restaurantId: string,
+    payload: CreateMenuItemInput,
+  ): Promise<{ item: MenuItemDTO }> {
+    return request<{ item: MenuItemDTO }>(`/admin/restaurants/${restaurantId}/menu/items`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateMenuItem(
+    restaurantId: string,
+    itemId: string,
+    payload: UpdateMenuItemInput,
+  ): Promise<{ item: MenuItemDTO }> {
+    return request<{ item: MenuItemDTO }>(
+      `/admin/restaurants/${restaurantId}/menu/items/${itemId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  toggleMenuItemAvailability(
+    restaurantId: string,
+    itemId: string,
+    isAvailable: boolean,
+  ): Promise<{ item: MenuItemDTO }> {
+    return request<{ item: MenuItemDTO }>(
+      `/admin/restaurants/${restaurantId}/menu/items/${itemId}/availability`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ isAvailable }),
+      },
+    );
+  },
+
+  deleteMenuItem(restaurantId: string, itemId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(
+      `/admin/restaurants/${restaurantId}/menu/items/${itemId}`,
+      {
+        method: 'DELETE',
+      },
+    );
+  },
+
+  getInventory(restaurantId: string): Promise<{
+    items: InventoryItemDTO[];
+    summary: { totalItems: number; lowStockCount: number; outOfStockCount: number };
+  }> {
+    return request<{
+      items: InventoryItemDTO[];
+      summary: { totalItems: number; lowStockCount: number; outOfStockCount: number };
+    }>(`/admin/restaurants/${restaurantId}/inventory`, { method: 'GET' });
+  },
+
+  createInventoryItem(
+    restaurantId: string,
+    payload: CreateInventoryItemInput,
+  ): Promise<{ item: InventoryItemDTO }> {
+    return request<{ item: InventoryItemDTO }>(`/admin/restaurants/${restaurantId}/inventory`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateInventoryItem(
+    restaurantId: string,
+    inventoryId: string,
+    payload: UpdateInventoryItemInput,
+  ): Promise<{ item: InventoryItemDTO }> {
+    return request<{ item: InventoryItemDTO }>(
+      `/admin/restaurants/${restaurantId}/inventory/${inventoryId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  adjustInventoryStock(
+    restaurantId: string,
+    inventoryId: string,
+    payload: AdjustInventoryStockInput,
+  ): Promise<{ item: InventoryItemDTO }> {
+    return request<{ item: InventoryItemDTO }>(
+      `/admin/restaurants/${restaurantId}/inventory/${inventoryId}/adjust`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  deleteInventoryItem(restaurantId: string, inventoryId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(
+      `/admin/restaurants/${restaurantId}/inventory/${inventoryId}`,
       {
         method: 'DELETE',
       },

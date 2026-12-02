@@ -8,3 +8,5 @@ export * from './reviewTapRepository.js';
 export * from './pageEventRepository.js';
 export * from './analyticsRepository.js';
 export * from './platformMetricsRepository.js';
+export * from './menuRepository.js';
+export * from './inventoryRepository.js';
