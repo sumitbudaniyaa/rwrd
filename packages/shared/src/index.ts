@@ -7,6 +7,7 @@ export * from './schemas/billing.js';
 export * from './schemas/restaurantUsers.js';
 export * from './schemas/menu.js';
 export * from './schemas/tableSessions.js';
+export * from './schemas/orders.js';
 export * from './schemas/upi.js';
 export * from './schemas/restaurant.js';
 export * from './schemas/staff.js';

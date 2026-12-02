@@ -11,4 +11,10 @@ export const TIP_BOUNDS = {
   MAX_INR: 10000,
 } as const;
 
+export const ORDER_BOUNDS = {
+  MAX_ITEMS_PER_ORDER: 50,
+  MAX_ITEM_QUANTITY: 25,
+  DEFAULT_GST_BPS: 500,
+} as const;
+
 export const VPA_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;

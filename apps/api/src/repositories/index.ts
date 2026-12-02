@@ -12,3 +12,4 @@ export * from './menuRepository.js';
 export * from './inventoryRepository.js';
 export * from './tableSessionRepository.js';
 export * from './waiterCallRepository.js';
+export * from './orderRepository.js';

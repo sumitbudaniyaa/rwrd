@@ -10,7 +10,7 @@ This document defines the PostgreSQL 16 relational data model managed via **Driz
 2. **Multi-Tenancy Invariant**:
    - All tenant-scoped child tables link via `restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE` (`NOT NULL` on operational tables; nullable on `audit_logs` and `sessions` for platform-level entries).
    - All Drizzle queries in `apps/api/src/repositories` parameterize `WHERE restaurant_id = :tenant_id` AND wrap operations via `withTenantContext(restaurantId, ...)`.
-   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 23 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`, `categories`, `menu_items`, `modifier_groups`, `modifier_options`, `inventory_items`, `recipe_ingredients`, `table_sessions`, `waiter_calls`) under the non-superuser `tiptable_app` role:
+   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 26 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`, `categories`, `menu_items`, `modifier_groups`, `modifier_options`, `inventory_items`, `recipe_ingredients`, `table_sessions`, `waiter_calls`, `orders`, `order_items`, `order_payments`) under the non-superuser `tiptable_app` role:
      ```sql
      ALTER TABLE staff ENABLE ROW LEVEL SECURITY;
      ALTER TABLE staff FORCE ROW LEVEL SECURITY;
@@ -75,6 +75,12 @@ erDiagram
     tables ||--o{ table_sessions : "hosts"
     tables ||--o{ waiter_calls : "raises"
     table_sessions ||--o{ waiter_calls : "tracks"
+    restaurants ||--o{ orders : "fulfills"
+    table_sessions ||--o{ orders : "accumulates"
+    tables ||--o{ orders : "receives"
+    orders ||--|{ order_items : "contains"
+    menu_items ||--o{ order_items : "ordered as"
+    orders ||--o{ order_payments : "settled via"
 ```
 
 ---
@@ -687,4 +693,106 @@ CREATE TABLE waiter_calls (
 
 CREATE INDEX idx_waiter_calls_tenant_status_time ON waiter_calls(restaurant_id, status, created_at);
 CREATE INDEX idx_waiter_calls_table_status ON waiter_calls(restaurant_id, table_id, status);
+```
+
+### 3.25 `orders` (`M9-T01`)
+
+Stores tenant-isolated customer QR and waitstaff POS orders with integer-paise monetary totals, CGST/SGST splits, and SHA-256 request-hashed idempotency keys.
+
+```sql
+CREATE TABLE orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    table_id UUID REFERENCES tables(id) ON DELETE SET NULL,
+    table_session_id UUID REFERENCES table_sessions(id) ON DELETE SET NULL,
+    order_number VARCHAR(32) NOT NULL,
+    idempotency_key VARCHAR(128) NOT NULL,
+    request_hash VARCHAR(64) NOT NULL,
+    order_type VARCHAR(20) DEFAULT 'dine_in' NOT NULL, -- 'dine_in' | 'takeaway'
+    placed_by VARCHAR(20) DEFAULT 'diner' NOT NULL, -- 'diner' | 'waiter' | 'admin'
+    placed_by_user_id UUID REFERENCES restaurant_users(id) ON DELETE SET NULL,
+    guest_name VARCHAR(100),
+    guest_notes VARCHAR(500),
+    status VARCHAR(20) DEFAULT 'pending' NOT NULL, -- 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled'
+    payment_mode VARCHAR(20) DEFAULT 'counter' NOT NULL, -- 'online' | 'counter'
+    payment_status VARCHAR(20) DEFAULT 'unpaid' NOT NULL, -- 'unpaid' | 'pending_online' | 'paid' | 'failed' | 'refunded'
+    subtotal_paise INT NOT NULL,
+    gst_rate_bps INT NOT NULL,
+    cgst_paise INT NOT NULL,
+    sgst_paise INT NOT NULL,
+    tax_paise INT NOT NULL,
+    discount_paise INT DEFAULT 0 NOT NULL,
+    total_paise INT NOT NULL,
+    confirmed_at TIMESTAMP WITH TIME ZONE,
+    preparing_at TIMESTAMP WITH TIME ZONE,
+    ready_at TIMESTAMP WITH TIME ZONE,
+    served_at TIMESTAMP WITH TIME ZONE,
+    cancelled_at TIMESTAMP WITH TIME ZONE,
+    cancel_reason VARCHAR(250),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    CONSTRAINT uq_orders_tenant_idempotency UNIQUE (restaurant_id, idempotency_key),
+    CONSTRAINT uq_orders_tenant_order_number UNIQUE (restaurant_id, order_number)
+);
+
+CREATE INDEX idx_orders_tenant_status_created ON orders(restaurant_id, status, created_at);
+CREATE INDEX idx_orders_tenant_session ON orders(restaurant_id, table_session_id);
+CREATE INDEX idx_orders_tenant_table ON orders(restaurant_id, table_id);
+```
+
+### 3.26 `order_items` (`M9-T01`)
+
+Persists authoritative price, modifier, and deducted-stock snapshots for each line item in an order, alongside per-dish KDS preparation tracking.
+
+```sql
+CREATE TABLE order_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    menu_item_id UUID REFERENCES menu_items(id) ON DELETE SET NULL,
+    item_name VARCHAR(120) NOT NULL,
+    dietary_type VARCHAR(20) NOT NULL,
+    quantity INT NOT NULL,
+    unit_base_price_paise INT NOT NULL,
+    modifiers_total_paise INT NOT NULL,
+    line_total_paise INT NOT NULL,
+    selected_modifiers JSONB DEFAULT '[]'::jsonb NOT NULL,
+    deducted_ingredients JSONB DEFAULT '[]'::jsonb NOT NULL,
+    track_stock_deducted BOOLEAN DEFAULT FALSE NOT NULL,
+    special_instructions VARCHAR(300),
+    kitchen_status VARCHAR(20) DEFAULT 'pending' NOT NULL,
+    inventory_deducted BOOLEAN DEFAULT FALSE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_order_items_tenant_order ON order_items(restaurant_id, order_id);
+CREATE INDEX idx_order_items_tenant_kitchen_status ON order_items(restaurant_id, kitchen_status);
+```
+
+### 3.27 `order_payments` (`M9-T01`)
+
+Tracks food order settlements separately from zero-commission P2P waitstaff UPI tip intents.
+
+```sql
+CREATE TABLE order_payments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    provider VARCHAR(30) DEFAULT 'counter_cash' NOT NULL, -- 'counter_cash' | 'counter_upi' | 'counter_card' | 'razorpay'
+    status VARCHAR(30) DEFAULT 'pending' NOT NULL, -- 'pending' | 'authorized' | 'captured' | 'failed' | 'refunded'
+    amount_paise INT NOT NULL,
+    currency VARCHAR(10) DEFAULT 'INR' NOT NULL,
+    gateway_order_id VARCHAR(128),
+    gateway_payment_id VARCHAR(128),
+    gateway_signature VARCHAR(256),
+    collected_by_user_id UUID REFERENCES restaurant_users(id) ON DELETE SET NULL,
+    notes VARCHAR(250),
+    paid_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_order_payments_tenant_order ON order_payments(restaurant_id, order_id);
+CREATE INDEX idx_order_payments_gateway_order ON order_payments(gateway_order_id);
 ```

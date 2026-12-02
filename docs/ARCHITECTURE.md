@@ -255,3 +255,8 @@ To ensure strict separation of concerns, testability, and enterprise maintainabi
 
 - **Atomic Single-Live-Session Invariant**: PostgreSQL partial unique index `uq_table_sessions_one_live_per_table` (`WHERE status IN ('open', 'billing')`) enforces at most one live session per physical table, clearing reservation holds upon seating and resolving lingering waiter calls on close.
 - **Least-Privilege Floor RBAC (`RESTAURANT_FLOOR_ROLES`)**: Operational endpoints (`/tables/floor`, `/seat`, `/request-bill`, `/free`, `/waiter-calls/*`) grant `admin`, `owner`, `manager`, and `waiter` access when the `ordering` module is active, while keeping `kitchen` blocked (`403`) and reserving structural table creation/deletion/QR rotation for `RESTAURANT_MANAGEMENT_ROLES`.
+
+### 6.7 Transactional Order Engine, Zero Client Price Trust & Stock Atomicity (`M9-T01`)
+
+- **Authoritative Server Pricing & GST Split**: Customer and staff placement endpoints accept item IDs, quantities, and modifier option IDs only; `orderRepository` locks catalog rows and computes `unitBasePricePaise`, `modifiersTotalPaise`, `lineTotalPaise`, `subtotalPaise`, and tax-exclusive GST (`ORDER_DEFAULT_GST_BPS`, evenly split into `cgstPaise + sgstPaise`) strictly in integer paise.
+- **Advisory-Locked Idempotency & Inventory Atomicity**: Each order runs inside `withTenantContext` with PostgreSQL advisory locks on `(restaurant_id, idempotency_key)` and `(restaurant_id, 'order_num')`, deterministic UUID-ordered `FOR UPDATE` locks across `menu_items` and `inventory_items`, auto-86 disablement when tracked dish stock hits `0`, and exact restock snapshots (`deducted_ingredients`, `track_stock_deducted`, `inventory_deducted`) for safe one-time reversal upon cancellation.

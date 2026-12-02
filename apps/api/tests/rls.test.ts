@@ -245,4 +245,19 @@ describe('PostgreSQL FORCE RLS & Context Guardrails (M7-T94)', () => {
       expect(migrationSql).toContain(`CREATE POLICY "tenant_isolation_policy" ON "${table}"`);
     }
   });
+
+  it('enforces ENABLE + FORCE ROW LEVEL SECURITY across orders, order_items, and order_payments in migration 0013', () => {
+    const migrationPath = path.resolve(
+      __dirname,
+      '../src/db/migrations/0013_orders_and_order_payments.sql',
+    );
+    expect(fs.existsSync(migrationPath)).toBe(true);
+
+    const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
+    for (const table of ['orders', 'order_items', 'order_payments']) {
+      expect(migrationSql).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`);
+      expect(migrationSql).toContain(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;`);
+      expect(migrationSql).toContain(`CREATE POLICY "tenant_isolation_policy" ON "${table}"`);
+    }
+  });
 });

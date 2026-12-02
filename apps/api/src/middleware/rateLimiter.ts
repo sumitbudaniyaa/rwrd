@@ -159,6 +159,13 @@ export const tipIntentRateLimiter = createRateLimiter({
   keyPrefix: 'tip-intent',
 });
 
+/** Public order placement rate limiter */
+export const orderPlacementRateLimiter = createRateLimiter({
+  windowMs: env.RATE_LIMIT_ORDER_WINDOW_MS,
+  max: env.RATE_LIMIT_ORDER_MAX,
+  keyPrefix: 'public-order',
+});
+
 /** Helper to reset memory store in tests */
 export function clearRateLimitMemoryStore(): void {
   memoryStore.clear();

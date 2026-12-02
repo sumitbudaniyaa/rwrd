@@ -11,6 +11,7 @@ import { ReviewTapRepository } from '../repositories/reviewTapRepository.js';
 import { PageEventRepository } from '../repositories/pageEventRepository.js';
 import { tableSessionRepository } from '../repositories/tableSessionRepository.js';
 import { tableSessionService } from '../services/tableSessionService.js';
+import { orderService } from '../services/orderService.js';
 import {
   ForbiddenError,
   ModuleNotIncludedError,
@@ -20,9 +21,10 @@ import {
 import { entitlementService } from '../services/entitlementService.js';
 import { decryptVpa } from '../services/crypto.js';
 import { mediaStorageService } from '../services/mediaStorageService.js';
-import { tipIntentRateLimiter } from '../middleware/rateLimiter.js';
+import { orderPlacementRateLimiter, tipIntentRateLimiter } from '../middleware/rateLimiter.js';
 import { logger } from '../utils/logger.js';
 import {
+  DietaryTypeSchema,
   MODULE_METADATA,
   type ResolveTokenResponse,
   type StaffPublic,
@@ -30,6 +32,7 @@ import {
   CreateTipIntentSchema,
   CreateWaiterCallPublicSchema,
   JoinTableSessionPublicSchema,
+  PlacePublicOrderSchema,
   ReviewTapRequestSchema,
   buildUpiDeepLink,
 } from '@tiptable/shared';
@@ -515,6 +518,113 @@ publicRouter.get(
       }
       const status = await tableSessionService.getPublicWaiterCallStatus(token);
       res.status(200).json(status);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+const OrderIdParamSchema = z.object({
+  orderId: z.string().uuid('Invalid order ID'),
+});
+
+/**
+ * GET /api/v1/public/restaurants/:id/menu
+ * Returns diner-facing menu categories and items for ordering-enabled establishments.
+ */
+publicRouter.get(
+  '/public/restaurants/:id/menu',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id: restaurantId } = RestaurantIdParamSchema.parse(req.params);
+      const categoryId =
+        typeof req.query.categoryId === 'string' && req.query.categoryId.trim() !== ''
+          ? z.string().uuid('Invalid categoryId filter').parse(req.query.categoryId.trim())
+          : undefined;
+      const dietaryType =
+        typeof req.query.dietaryType === 'string' && req.query.dietaryType.trim() !== ''
+          ? DietaryTypeSchema.parse(req.query.dietaryType.trim())
+          : undefined;
+      const search =
+        typeof req.query.search === 'string' && req.query.search.trim() !== ''
+          ? req.query.search.trim()
+          : undefined;
+      const includeUnavailable = req.query.includeUnavailable === 'true';
+
+      const catalog = await orderService.getPublicMenu(restaurantId, {
+        categoryId,
+        dietaryType,
+        search,
+        includeUnavailable,
+      });
+
+      res.status(200).json(catalog);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/public/orders
+ * Validates QR token, recalculates prices + GST strictly server-side, deducts stock transactionally,
+ * and enforces idempotency-key replay protection.
+ */
+publicRouter.post(
+  '/public/orders',
+  orderPlacementRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = PlacePublicOrderSchema.parse(req.body);
+      const result = await orderService.placePublicOrder(input);
+      res.status(result.idempotentReplay ? 200 : 201).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/public/orders/session?token=...
+ * Returns orders placed under the active dining session for a scanned table QR token.
+ */
+publicRouter.get(
+  '/public/orders/session',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const token =
+        typeof req.query.token === 'string' && req.query.token.trim() !== ''
+          ? req.query.token.trim()
+          : '';
+      if (!token) {
+        throw new ValidationError('QR token query parameter is required');
+      }
+      const sessionOrders = await orderService.getPublicSessionOrders(token);
+      res.status(200).json(sessionOrders);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/public/orders/:orderId?token=...
+ * Returns order detail & live KDS status scoped strictly to the resolved table QR token.
+ */
+publicRouter.get(
+  '/public/orders/:orderId',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { orderId } = OrderIdParamSchema.parse(req.params);
+      const token =
+        typeof req.query.token === 'string' && req.query.token.trim() !== ''
+          ? req.query.token.trim()
+          : '';
+      if (!token) {
+        throw new ValidationError('QR token query parameter is required');
+      }
+      const order = await orderService.getPublicOrderById(token, orderId);
+      res.status(200).json({ order });
     } catch (error) {
       next(error);
     }

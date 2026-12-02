@@ -44,6 +44,9 @@ This document specifies all environment variables utilized across the backend AP
 | `RATE_LIMIT_AUTH_WINDOW_MS`   |   Yes    | Number        | Sliding window duration for authentication endpoints       | `900000`                                                                                  |
 | `RATE_LIMIT_INTENT_MAX`       |   Yes    | Number        | Max tip intent creations per IP per window                 | `10`                                                                                      |
 | `RATE_LIMIT_INTENT_WINDOW_MS` |   Yes    | Number        | Sliding window duration for tip intent endpoints           | `60000`                                                                                   |
+| `ORDER_DEFAULT_GST_BPS`       |    No    | Number        | Default tax-exclusive GST rate in basis points (500 = 5%)  | `500`                                                                                     |
+| `RATE_LIMIT_ORDER_MAX`        |    No    | Number        | Max public order placement attempts per IP per window      | `30`                                                                                      |
+| `RATE_LIMIT_ORDER_WINDOW_MS`  |    No    | Number        | Sliding window duration for public order endpoints         | `60000`                                                                                   |
 
 ---
 

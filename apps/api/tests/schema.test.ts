@@ -28,10 +28,13 @@ import {
   recipeIngredients,
   tableSessions,
   waiterCalls,
+  orders,
+  orderItems,
+  orderPayments,
 } from '../src/db/schema/index.js';
 
 describe('Drizzle Database Schema Definitions', () => {
-  it('exports all 27 checked database tables with correct SQL names', () => {
+  it('exports all 30 checked database tables with correct SQL names', () => {
     expect(getTableName(restaurants)).toBe('restaurants');
     expect(getTableName(restaurantUsers)).toBe('restaurant_users');
     expect(getTableName(platformUsers)).toBe('platform_users');
@@ -59,6 +62,9 @@ describe('Drizzle Database Schema Definitions', () => {
     expect(getTableName(recipeIngredients)).toBe('recipe_ingredients');
     expect(getTableName(tableSessions)).toBe('table_sessions');
     expect(getTableName(waiterCalls)).toBe('waiter_calls');
+    expect(getTableName(orders)).toBe('orders');
+    expect(getTableName(orderItems)).toBe('order_items');
+    expect(getTableName(orderPayments)).toBe('order_payments');
   });
 
   it('validates restaurant schema defaults', () => {

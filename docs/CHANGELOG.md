@@ -6,6 +6,22 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-02 - Backend Orders, Order Items & Idempotent Placement Engine (`M9-T01`)
+
+- **Milestone**: Milestone 9 (Customer QR Self-Ordering & Integrated Checkout Experience)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Shared Order Contracts & Integer-Paise Pricing (`@tiptable/shared`)**:
+    - Added [`orders.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/orders.ts) and order bounds in [`limits.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/constants/limits.ts) defining `ORDER_STATUSES`, `ORDER_ITEM_KITCHEN_STATUSES`, `ORDER_PAYMENT_MODES`, `ORDER_PAYMENT_PROVIDERS`, `ALLOWED_ORDER_STATUS_TRANSITIONS`, `computeOrderLineTotalPaise`, `calculateOrderPricing` (even CGST/SGST split), and placement/status/counter-payment Zod schemas.
+  - **Environment Config, Drizzle Schema & Migration `0013` (`apps/api`)**:
+    - Added `ORDER_DEFAULT_GST_BPS`, `RATE_LIMIT_ORDER_MAX`, and `RATE_LIMIT_ORDER_WINDOW_MS` in [`env.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/config/env.ts), [`.env.example`](file:///Users/Sumit/Desktop/rwrd/.env.example), and [`ENV.md`](file:///Users/Sumit/Desktop/rwrd/docs/ENV.md).
+    - Created [`orders.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/orders.ts) (`orders`, `order_items`, `order_payments` with `uq_orders_tenant_idempotency` and `uq_orders_tenant_order_number`) and applied [`0013_orders_and_order_payments.sql`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/migrations/0013_orders_and_order_payments.sql) with `ENABLE` + `FORCE ROW LEVEL SECURITY` against live PostgreSQL.
+  - **Transactional Placement Engine, Stock Management & Routes (`apps/api`)**:
+    - Built [`orderRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/orderRepository.ts) and [`orderService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/orderService.ts) implementing advisory-locked idempotency (`IDEMPOTENCY_KEY_CONFLICT` on hash mismatch), table-session attachment/`TABLE_BILLING_LOCKED`, sorted `FOR UPDATE` locking, tracked dish auto-86 & recipe ingredient deductions, atomic cancellation restock, KDS item-to-order status sync, and counter payment settlement.
+    - Added [`adminOrders.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminOrders.ts) (mounted in [`app.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/app.ts)) with `RESTAURANT_ORDER_VIEW_ROLES` / `RESTAURANT_KITCHEN_ROLES` in [`rbac.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/middleware/rbac.ts), and added `/public/restaurants/:id/menu`, `POST /public/orders` (`orderPlacementRateLimiter`), `GET /public/orders/session`, and `GET /public/orders/:orderId` in [`public.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/public.ts).
+  - **Verification & Docs**:
+    - Added [`orders.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/orders.test.ts) and [`orders.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/orders.test.ts), updated [`schema.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/schema.test.ts) (`30` tables) and [`rls.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/rls.test.ts), verified live PostgreSQL placement/idempotency/restock execution, and updated `DATA_MODEL.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `ENV.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-02 - Active Dining Table Sessions & Diner Waiter-Call Queue (`M8-T05`)
 
 - **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)

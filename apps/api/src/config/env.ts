@@ -66,7 +66,8 @@ const EnvSchema = z.object({
   S3_FORCE_PATH_STYLE: z.coerce.boolean().default(true),
   S3_PUBLIC_BASE_URL: z.string().url().optional().or(z.literal('')),
 
-  // Rate Limiting
+  // Ordering & Rate Limiting
+  ORDER_DEFAULT_GST_BPS: z.coerce.number().int().min(0).max(5000).default(500),
   RATE_LIMIT_GLOBAL_MAX: z.coerce.number().int().positive().default(1000),
   RATE_LIMIT_GLOBAL_WINDOW_MS: z.coerce.number().int().positive().default(60000),
   RATE_LIMIT_AUTH_MAX: z.coerce.number().int().positive().default(100),
@@ -77,6 +78,8 @@ const EnvSchema = z.object({
     .default(15 * 60 * 1000),
   RATE_LIMIT_INTENT_MAX: z.coerce.number().int().positive().default(10),
   RATE_LIMIT_INTENT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
+  RATE_LIMIT_ORDER_MAX: z.coerce.number().int().positive().default(30),
+  RATE_LIMIT_ORDER_WINDOW_MS: z.coerce.number().int().positive().default(60000),
 
   // Optional External Services
   GOOGLE_PLACES_API_KEY: z.string().optional().or(z.literal('')),
