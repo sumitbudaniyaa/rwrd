@@ -6,6 +6,23 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-02 - Active Dining Table Sessions & Diner Waiter-Call Queue (`M8-T05`)
+
+- **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Shared Floor & Service Contracts (`@tiptable/shared`)**:
+    - Added [`tableSessions.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/tableSessions.ts) and extended [`restaurant.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/restaurant.ts) (`TablePublicSchema` optional `seats`, `status`, `activeSession`) for table floor occupancy, bulk generation, reservations, live seating lifecycle, and diner waiter calls.
+  - **Database Schema, Migration `0012` & Live PostgreSQL Verification (`apps/api`)**:
+    - Extended [`tables.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/tables.ts) (`seats`, `is_reserved`, `reservation_*`) and created [`tableSessions.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/tableSessions.ts) (`table_sessions` with partial unique index `uq_table_sessions_one_live_per_table`, plus `waiter_calls`). Generated [`0012_table_sessions_and_waiter_calls.sql`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/migrations/0012_table_sessions_and_waiter_calls.sql) with `ENABLE` + `FORCE ROW LEVEL SECURITY`, executed `pnpm db:migrate`, and verified live PostgreSQL catalog.
+  - **Floor RBAC, Repositories, Service & Routes (`apps/api`)**:
+    - Added `RESTAURANT_FLOOR_ROLES` in [`rbac.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/middleware/rbac.ts), updated [`tableRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/tableRepository.ts), built [`tableSessionRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/tableSessionRepository.ts), [`waiterCallRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/waiterCallRepository.ts), [`tableSessionService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/tableSessionService.ts), and [`adminTables.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminTables.ts) (mounted in [`app.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/app.ts)).
+    - Enriched `GET /api/v1/public/restaurants/token/:token` and added `POST /public/table-sessions/join`, `POST /public/waiter-calls`, and `GET /public/waiter-calls/status` in [`public.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/public.ts).
+  - **Enhanced Admin Floor Occupancy & Service Queue (`apps/admin`)**:
+    - Added `Live Floor Occupancy`, `Diner Service Queue` (`Acknowledge` / `Resolve`), `Bulk Generate`, seating/bill/free table lifecycle, and reservation holds in [`QrManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/QrManagementScreen.tsx) & [`api.ts`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/services/api.ts).
+  - **Verification & Docs**:
+    - Added [`tableSessions.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/tableSessions.test.ts), [`adminTableSessions.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/adminTableSessions.test.ts), and extended [`qrManagement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/qrManagement.test.tsx), [`schema.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/schema.test.ts), and [`rls.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/rls.test.ts); synced `DATA_MODEL.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-02 - Menu, Modifier Catalog & Inventory Foundation (`M8-T04`)
 
 - **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)

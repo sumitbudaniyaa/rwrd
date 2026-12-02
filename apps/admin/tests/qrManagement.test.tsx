@@ -337,4 +337,129 @@ describe('QrManagementScreen', () => {
     expect(urlBox.className).toContain('sm:min-w-[200px]');
     expect(urlBox.className).not.toMatch(/(?:^|\s)min-w-\[200px\](?:\s|$)/);
   });
+
+  it('renders Live Floor Occupancy, Diner Service Queue, and waiter actions when ordering is enabled', async () => {
+    vi.spyOn(api, 'getQrList').mockResolvedValueOnce(mockQrData);
+    vi.spyOn(api, 'getFloorState').mockResolvedValueOnce({
+      tables: [
+        {
+          id: 'tbl-1',
+          restaurantId: 'rest-123',
+          tableNumber: 'Table 4',
+          sectionName: 'Terrace',
+          seats: 4,
+          isActive: true,
+          isReserved: false,
+          reservationName: null,
+          reservationPartySize: null,
+          reservationTime: null,
+          reservationNote: null,
+          effectiveStatus: 'occupied',
+          activeSession: {
+            id: 'sess-1',
+            restaurantId: 'rest-123',
+            tableId: 'tbl-1',
+            status: 'open',
+            partySize: 4,
+            openedBy: 'qr',
+            openedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+            billingRequestedAt: null,
+            closedAt: null,
+          },
+          pendingCallsCount: 1,
+          qrToken: 'table-token-abc',
+          customerUrl: 'http://localhost:3000/r/table-token-abc',
+        },
+      ],
+      waiterCalls: [
+        {
+          id: 'call-1',
+          restaurantId: 'rest-123',
+          tableId: 'tbl-1',
+          tableNumber: 'Table 4',
+          sectionName: 'Terrace',
+          tableSessionId: 'sess-1',
+          reason: 'water',
+          note: 'Two glasses please',
+          status: 'pending',
+          acknowledgedByUserId: null,
+          acknowledgedAt: null,
+          resolvedAt: null,
+          createdAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+          updatedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+        },
+      ],
+      summary: {
+        totalTables: 1,
+        vacantCount: 0,
+        occupiedCount: 1,
+        billingCount: 0,
+        reservedCount: 0,
+        pendingCallsCount: 1,
+      },
+    });
+    const ackSpy = vi.spyOn(api, 'respondWaiterCall').mockResolvedValueOnce({
+      waiterCall: {
+        id: 'call-1',
+        restaurantId: 'rest-123',
+        tableId: 'tbl-1',
+        tableNumber: 'Table 4',
+        sectionName: 'Terrace',
+        tableSessionId: 'sess-1',
+        reason: 'water',
+        note: 'Two glasses please',
+        status: 'acknowledged',
+        acknowledgedByUserId: 'usr-1',
+        acknowledgedAt: new Date().toISOString(),
+        resolvedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    const freeSpy = vi.spyOn(api, 'freeTableSession').mockResolvedValueOnce({
+      closedSession: null,
+      freed: true,
+    });
+
+    const orderingAuthContext = {
+      ...mockAuthContext,
+      user: { ...mockAuthContext.user, enabledModules: ['ordering' as const] },
+      restaurant: { ...mockAuthContext.restaurant, enabledModules: ['ordering' as const] },
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={orderingAuthContext}>
+          <BrowserRouter>
+            <QrManagementScreen />
+          </BrowserRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Live Floor Occupancy')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Diner Service Queue')).toBeInTheDocument();
+    expect(screen.getByText('Occupied: 1')).toBeInTheDocument();
+    expect(screen.getByText(/Two glasses please/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }));
+    await waitFor(() => {
+      expect(ackSpy).toHaveBeenCalledWith('rest-123', 'call-1', 'acknowledge');
+    });
+
+    const floorButtons = screen.getAllByRole('button', { name: /Table 4/i });
+    fireEvent.click(floorButtons[0]!);
+    expect(screen.getByRole('button', { name: 'Free Table' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Free Table' }));
+
+    await waitFor(() => {
+      expect(freeSpy).toHaveBeenCalledWith('rest-123', 'tbl-1');
+    });
+  });
 });

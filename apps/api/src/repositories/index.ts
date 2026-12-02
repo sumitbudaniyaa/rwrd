@@ -10,3 +10,5 @@ export * from './analyticsRepository.js';
 export * from './platformMetricsRepository.js';
 export * from './menuRepository.js';
 export * from './inventoryRepository.js';
+export * from './tableSessionRepository.js';
+export * from './waiterCallRepository.js';

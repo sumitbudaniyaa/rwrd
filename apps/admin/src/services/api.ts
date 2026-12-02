@@ -22,6 +22,11 @@ import type {
   CreateInventoryItemInput,
   UpdateInventoryItemInput,
   AdjustInventoryStockInput,
+  TableWithSessionDTO,
+  TableSessionDTO,
+  WaiterCallDTO,
+  BulkGenerateTablesInput,
+  UpdateTableConfigInput,
 } from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
@@ -635,17 +640,102 @@ export const api = {
 
   createTable(
     restaurantId: string,
-    data: { tableNumber: string; sectionName?: string },
+    data: { tableNumber: string; sectionName?: string; seats?: number },
   ): Promise<{
-    table: { id: string; tableNumber: string; sectionName: string | null };
+    table: { id: string; tableNumber: string; sectionName: string | null; seats?: number };
     token: QrTokenItem;
   }> {
     return request<{
-      table: { id: string; tableNumber: string; sectionName: string | null };
+      table: { id: string; tableNumber: string; sectionName: string | null; seats?: number };
       token: QrTokenItem;
     }>(`/admin/restaurants/${restaurantId}/tables`, {
       method: 'POST',
       body: JSON.stringify(data),
+    });
+  },
+
+  getFloorState(restaurantId: string): Promise<{
+    tables: TableWithSessionDTO[];
+    waiterCalls: WaiterCallDTO[];
+    summary: {
+      totalTables: number;
+      vacantCount: number;
+      occupiedCount: number;
+      billingCount: number;
+      reservedCount: number;
+      pendingCallsCount: number;
+    };
+  }> {
+    return request(`/admin/restaurants/${restaurantId}/tables/floor`, {
+      method: 'GET',
+    });
+  },
+
+  bulkCreateTables(
+    restaurantId: string,
+    payload: BulkGenerateTablesInput,
+  ): Promise<{
+    created: Array<{
+      table: { id: string; tableNumber: string; sectionName: string | null; seats: number };
+      token: QrTokenItem;
+    }>;
+  }> {
+    return request(`/admin/restaurants/${restaurantId}/tables/bulk`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateTableConfig(
+    restaurantId: string,
+    tableId: string,
+    payload: UpdateTableConfigInput,
+  ): Promise<{ table: TableWithSessionDTO }> {
+    return request<{ table: TableWithSessionDTO }>(
+      `/admin/restaurants/${restaurantId}/tables/${tableId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  seatTableSession(
+    restaurantId: string,
+    tableId: string,
+    partySize?: number,
+  ): Promise<{ session: TableSessionDTO; created: boolean }> {
+    return request(`/admin/restaurants/${restaurantId}/tables/${tableId}/seat`, {
+      method: 'POST',
+      body: JSON.stringify(partySize ? { partySize } : {}),
+    });
+  },
+
+  requestTableBill(restaurantId: string, tableId: string): Promise<{ session: TableSessionDTO }> {
+    return request(`/admin/restaurants/${restaurantId}/tables/${tableId}/request-bill`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  freeTableSession(
+    restaurantId: string,
+    tableId: string,
+  ): Promise<{ closedSession: TableSessionDTO | null; freed: boolean }> {
+    return request(`/admin/restaurants/${restaurantId}/tables/${tableId}/free`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  respondWaiterCall(
+    restaurantId: string,
+    callId: string,
+    action: 'acknowledge' | 'resolve',
+  ): Promise<{ waiterCall: WaiterCallDTO }> {
+    return request(`/admin/restaurants/${restaurantId}/waiter-calls/${callId}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
     });
   },
 

@@ -15,7 +15,16 @@ import {
   Delete02Icon,
   Copy01Icon,
   ArrowUpRight01Icon,
+  Clock01Icon,
+  UserGroupIcon,
 } from '@hugeicons/core-free-icons';
+import {
+  WAITER_CALL_REASON_METADATA,
+  type BulkGenerateTablesInput,
+  type TableFloorStatus,
+  type TableWithSessionDTO,
+  type UpdateTableConfigInput,
+} from '@tiptable/shared';
 import { Badge, GlupLogo, SlideUp, useToast } from '@tiptable/ui';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
@@ -38,15 +47,38 @@ export const QrManagementScreen: React.FC = () => {
   const [isAddTableOpen, setIsAddTableOpen] = useState(false);
   const [tableNumber, setTableNumber] = useState('');
   const [sectionName, setSectionName] = useState('');
+  const [tableSeats, setTableSeats] = useState('2');
+  const [isBulkOpen, setIsBulkOpen] = useState(false);
+  const [bulkCount, setBulkCount] = useState('5');
+  const [bulkPrefix, setBulkPrefix] = useState('Table');
+  const [bulkSection, setBulkSection] = useState('');
+  const [bulkSeats, setBulkSeats] = useState('4');
+  const [selectedFloorTable, setSelectedFloorTable] = useState<TableWithSessionDTO | null>(null);
+  const [seatPartySize, setSeatPartySize] = useState('');
+  const [editSeatsValue, setEditSeatsValue] = useState('2');
+  const [resName, setResName] = useState('');
+  const [resPartySize, setResPartySize] = useState('');
+  const [resTime, setResTime] = useState('');
+  const [resNote, setResNote] = useState('');
   const [placardData, setPlacardData] = useState<PlacardModalData | null>(null);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const activeModules = restaurant?.enabledModules ?? user?.enabledModules;
+  const orderingActive = Array.isArray(activeModules) && activeModules.includes('ordering');
+
   const { data, isLoading } = useQuery({
     queryKey: ['admin-qr', restaurantId],
     queryFn: () => (restaurantId ? api.getQrList(restaurantId) : Promise.reject()),
     enabled: Boolean(restaurantId),
+  });
+
+  const { data: floorData } = useQuery({
+    queryKey: ['admin-table-floor', restaurantId],
+    queryFn: () => (restaurantId ? api.getFloorState(restaurantId) : Promise.reject()),
+    enabled: Boolean(restaurantId) && orderingActive,
+    refetchInterval: 10000,
   });
 
   const tokens = data?.tokens || [];
@@ -73,13 +105,15 @@ export const QrManagementScreen: React.FC = () => {
   });
 
   const createTableMutation = useMutation({
-    mutationFn: (newTable: { tableNumber: string; sectionName?: string }) =>
+    mutationFn: (newTable: { tableNumber: string; sectionName?: string; seats?: number }) =>
       api.createTable(restaurantId, newTable),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin-qr', restaurantId] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
       setIsAddTableOpen(false);
       setTableNumber('');
       setSectionName('');
+      setTableSeats('2');
       setSuccessMessage('New dining table created with provisioned QR code.');
       setTimeout(() => setSuccessMessage(null), 4000);
       toast.success('Dining Table Created', 'Table provisioned with new QR code.');
@@ -94,10 +128,103 @@ export const QrManagementScreen: React.FC = () => {
     },
   });
 
+  const bulkCreateMutation = useMutation({
+    mutationFn: (payload: BulkGenerateTablesInput) => api.bulkCreateTables(restaurantId, payload),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-qr', restaurantId] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
+      setIsBulkOpen(false);
+      toast.success('Tables Provisioned', `Generated ${res.created.length} tables with QR tokens.`);
+    },
+    onError: (err) => {
+      const msg =
+        err instanceof ApiError ? err.problem.detail || err.problem.title : 'Bulk creation failed.';
+      setFormError(msg);
+      toast.error('Bulk Generation Failed', msg);
+    },
+  });
+
+  const updateTableConfigMutation = useMutation({
+    mutationFn: (vars: { tableId: string; payload: UpdateTableConfigInput }) =>
+      api.updateTableConfig(restaurantId, vars.tableId, vars.payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-qr', restaurantId] });
+      setSelectedFloorTable(null);
+      toast.success('Table Updated', 'Floor settings saved.');
+    },
+    onError: (err) => {
+      const msg =
+        err instanceof ApiError ? err.problem.detail || err.problem.title : 'Table update failed.';
+      toast.error('Update Failed', msg);
+    },
+  });
+
+  const seatMutation = useMutation({
+    mutationFn: (vars: { tableId: string; partySize?: number }) =>
+      api.seatTableSession(restaurantId, vars.tableId, vars.partySize),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
+      setSelectedFloorTable(null);
+      toast.success('Table Seated', 'Active dining session started.');
+    },
+    onError: (err) => {
+      const msg =
+        err instanceof ApiError ? err.problem.detail || err.problem.title : 'Failed to seat table.';
+      toast.error('Seating Failed', msg);
+    },
+  });
+
+  const requestBillMutation = useMutation({
+    mutationFn: (tableId: string) => api.requestTableBill(restaurantId, tableId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
+      setSelectedFloorTable(null);
+      toast.info('Billing Requested', 'Table flagged for bill settlement.');
+    },
+    onError: (err) => {
+      const msg =
+        err instanceof ApiError ? err.problem.detail || err.problem.title : 'Request bill failed.';
+      toast.error('Action Failed', msg);
+    },
+  });
+
+  const freeMutation = useMutation({
+    mutationFn: (tableId: string) => api.freeTableSession(restaurantId, tableId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
+      setSelectedFloorTable(null);
+      toast.success('Table Freed', 'Session closed and table marked vacant.');
+    },
+    onError: (err) => {
+      const msg =
+        err instanceof ApiError ? err.problem.detail || err.problem.title : 'Failed to free table.';
+      toast.error('Action Failed', msg);
+    },
+  });
+
+  const respondCallMutation = useMutation({
+    mutationFn: (vars: { callId: string; action: 'acknowledge' | 'resolve' }) =>
+      api.respondWaiterCall(restaurantId, vars.callId, vars.action),
+    onSuccess: (_, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
+      toast.success(
+        vars.action === 'acknowledge' ? 'Call Acknowledged' : 'Call Resolved',
+        'Waiter queue updated.',
+      );
+    },
+    onError: (err) => {
+      const msg =
+        err instanceof ApiError ? err.problem.detail || err.problem.title : 'Update failed.';
+      toast.error('Queue Action Failed', msg);
+    },
+  });
+
   const deleteTableMutation = useMutation({
     mutationFn: (tableId: string) => api.deleteTable(restaurantId, tableId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin-qr', restaurantId] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
       setDeletingTable(null);
       setSuccessMessage('Dining table deleted and its QR codes deactivated.');
       setTimeout(() => setSuccessMessage(null), 4000);
@@ -172,6 +299,38 @@ export const QrManagementScreen: React.FC = () => {
     }
   };
 
+  const openFloorTableModal = (tbl: TableWithSessionDTO) => {
+    setSelectedFloorTable(tbl);
+    setSeatPartySize(
+      tbl.activeSession?.partySize
+        ? String(tbl.activeSession.partySize)
+        : tbl.reservationPartySize
+          ? String(tbl.reservationPartySize)
+          : '',
+    );
+    setEditSeatsValue(String(tbl.seats));
+    setResName(tbl.reservationName ?? '');
+    setResPartySize(tbl.reservationPartySize ? String(tbl.reservationPartySize) : '');
+    setResTime(tbl.reservationTime ?? '');
+    setResNote(tbl.reservationNote ?? '');
+  };
+
+  const formatElapsed = (iso: string) => {
+    const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+  };
+
+  const floorStatusBadge: Record<TableFloorStatus, string> = {
+    vacant:
+      'bg-stone-50 dark:bg-stone-800/70 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200',
+    occupied:
+      'bg-stone-900 dark:bg-stone-100 border-stone-900 dark:border-stone-100 text-white dark:text-stone-900',
+    billing:
+      'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200',
+    reserved:
+      'bg-sky-50 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800 text-sky-900 dark:text-sky-200',
+  };
+
   const handleCreateTableSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -179,11 +338,15 @@ export const QrManagementScreen: React.FC = () => {
       setFormError('Table number is required.');
       return;
     }
-    const payload: { tableNumber: string; sectionName?: string } = {
+    const payload: { tableNumber: string; sectionName?: string; seats?: number } = {
       tableNumber: tableNumber.trim(),
     };
     if (sectionName.trim()) {
       payload.sectionName = sectionName.trim();
+    }
+    const parsedSeats = Number(tableSeats);
+    if (orderingActive || (Number.isInteger(parsedSeats) && parsedSeats !== 2 && parsedSeats > 0)) {
+      payload.seats = Number.isInteger(parsedSeats) && parsedSeats > 0 ? parsedSeats : 2;
     }
     createTableMutation.mutate(payload);
   };
@@ -202,7 +365,21 @@ export const QrManagementScreen: React.FC = () => {
               revocation.
             </p>
           </div>
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {orderingActive && (
+              <MotionButton
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setFormError(null);
+                  setIsBulkOpen(true);
+                }}
+                className="px-3.5 py-2"
+              >
+                <HugeiconsIcon icon={UserGroupIcon} className="w-4 h-4" strokeWidth={1.5} />
+                <span>Bulk Generate</span>
+              </MotionButton>
+            )}
             <MotionButton
               variant="primary"
               size="sm"
@@ -253,6 +430,150 @@ export const QrManagementScreen: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* Live Floor Occupancy & Diner Waiter-Call Queue (Ordering Module) */}
+          {orderingActive && floorData && (
+            <SlideUp delay={30}>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* Seat Occupancy Grid */}
+                <div className="lg:col-span-2 p-5 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 shadow-2xs space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                        Live Floor Occupancy
+                      </h3>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                        Click a table to seat guests, mark bill requested, reserve, or free.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
+                      <span>Vacant: {floorData.summary.vacantCount}</span>
+                      <span>·</span>
+                      <span>Occupied: {floorData.summary.occupiedCount}</span>
+                      <span>·</span>
+                      <span>Billing: {floorData.summary.billingCount}</span>
+                      <span>·</span>
+                      <span>Reserved: {floorData.summary.reservedCount}</span>
+                    </div>
+                  </div>
+
+                  {floorData.tables.length === 0 ? (
+                    <p className="text-xs text-stone-400 py-6 text-center">
+                      No active tables on floor yet.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+                      {floorData.tables.map((tbl) => (
+                        <button
+                          key={tbl.id}
+                          type="button"
+                          onClick={() => openFloorTableModal(tbl)}
+                          className={`relative p-3 rounded-xl border text-left transition-all cursor-pointer ${floorStatusBadge[tbl.effectiveStatus]}`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-semibold truncate">
+                              {tbl.tableNumber}
+                            </span>
+                            {tbl.pendingCallsCount > 0 && (
+                              <span
+                                aria-label={`${tbl.pendingCallsCount} active call`}
+                                className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"
+                              />
+                            )}
+                          </div>
+                          <div className="text-[10px] opacity-80 mt-0.5 truncate">
+                            {tbl.seats} seats ·{' '}
+                            {tbl.activeSession
+                              ? `${formatElapsed(tbl.activeSession.openedAt)}${tbl.activeSession.partySize ? ` (${tbl.activeSession.partySize}p)` : ''}`
+                              : tbl.effectiveStatus === 'reserved'
+                                ? tbl.reservationName || 'Reserved'
+                                : 'Free'}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Diner Waiter-Call Queue */}
+                <div className="p-5 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 shadow-2xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                      Diner Service Queue
+                    </h3>
+                    <Badge
+                      variant={floorData.summary.pendingCallsCount > 0 ? 'warning' : 'neutral'}
+                    >
+                      {floorData.waiterCalls.length} active
+                    </Badge>
+                  </div>
+
+                  {floorData.waiterCalls.length === 0 ? (
+                    <p className="text-xs text-stone-400 dark:text-stone-500 py-8 text-center">
+                      No open waiter requests.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                      {floorData.waiterCalls.map((call) => (
+                        <div
+                          key={call.id}
+                          className="p-3 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/50 space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                                {call.tableNumber} ·{' '}
+                                {WAITER_CALL_REASON_METADATA[call.reason].shortLabel}
+                              </p>
+                              <p className="text-[11px] text-stone-500 dark:text-stone-400 flex items-center gap-1 mt-0.5">
+                                <HugeiconsIcon icon={Clock01Icon} className="w-3 h-3" />
+                                {formatElapsed(call.createdAt)} ago · {call.status}
+                              </p>
+                            </div>
+                          </div>
+                          {call.note && (
+                            <p className="text-[11px] text-stone-600 dark:text-stone-300 italic">
+                              &ldquo;{call.note}&rdquo;
+                            </p>
+                          )}
+                          <div className="flex items-center gap-1.5">
+                            {call.status === 'pending' && (
+                              <MotionButton
+                                variant="secondary"
+                                size="sm"
+                                isLoading={respondCallMutation.isPending}
+                                onClick={() =>
+                                  respondCallMutation.mutate({
+                                    callId: call.id,
+                                    action: 'acknowledge',
+                                  })
+                                }
+                              >
+                                Acknowledge
+                              </MotionButton>
+                            )}
+                            <MotionButton
+                              variant="primary"
+                              size="sm"
+                              isLoading={respondCallMutation.isPending}
+                              onClick={() =>
+                                respondCallMutation.mutate({
+                                  callId: call.id,
+                                  action: 'resolve',
+                                })
+                              }
+                            >
+                              Resolve
+                            </MotionButton>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </SlideUp>
+          )}
+
           {/* Main Restaurant QR Card */}
           {rootToken && (
             <SlideUp delay={50}>
@@ -622,6 +943,22 @@ export const QrManagementScreen: React.FC = () => {
                   />
                 </div>
 
+                {orderingActive && (
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                      Seating Capacity (Seats)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="30"
+                      value={tableSeats}
+                      onChange={(e) => setTableSeats(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100"
+                    />
+                  </div>
+                )}
+
                 <div className="pt-2 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
                   <MotionButton variant="ghost" size="sm" onClick={() => setIsAddTableOpen(false)}>
                     Cancel
@@ -725,6 +1062,298 @@ export const QrManagementScreen: React.FC = () => {
 
       {/* Printable Placard Modal / Print Preview */}
       {placardData && <PlacardModal data={placardData} onClose={() => setPlacardData(null)} />}
+
+      {/* Bulk Generate Tables Modal */}
+      {isBulkOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm">
+            <div className="w-full max-w-sm bg-white/95 dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                  Bulk Generate Tables
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsBulkOpen(false)}
+                  className="text-stone-400 hover:text-stone-700 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  bulkCreateMutation.mutate({
+                    count: Math.max(1, Math.min(100, Number(bulkCount || 1))),
+                    prefix: bulkPrefix.trim() || 'Table',
+                    seats: Math.max(1, Math.min(30, Number(bulkSeats || 2))),
+                    ...(bulkSection.trim() ? { sectionName: bulkSection.trim() } : {}),
+                  });
+                }}
+                className="space-y-3"
+              >
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                      Table Count
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      required
+                      value={bulkCount}
+                      onChange={(e) => setBulkCount(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                      Seats Each
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="30"
+                      required
+                      value={bulkSeats}
+                      onChange={(e) => setBulkSeats(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Name Prefix
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bulkPrefix}
+                    onChange={(e) => setBulkPrefix(e.target.value)}
+                    placeholder="Table"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Section (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={bulkSection}
+                    onChange={(e) => setBulkSection(e.target.value)}
+                    placeholder="Main Hall"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                  />
+                </div>
+                <div className="pt-2 flex items-center justify-end gap-2 border-t border-stone-100 dark:border-stone-800">
+                  <MotionButton variant="ghost" size="sm" onClick={() => setIsBulkOpen(false)}>
+                    Cancel
+                  </MotionButton>
+                  <MotionButton
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    isLoading={bulkCreateMutation.isPending}
+                  >
+                    Generate Tables
+                  </MotionButton>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* Live Floor Table Service Modal */}
+      {selectedFloorTable &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/50 dark:bg-black/75 backdrop-blur-sm">
+            <div className="w-full max-w-md bg-white/95 dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+                <div>
+                  <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                    {selectedFloorTable.tableNumber}
+                  </h3>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                    Status:{' '}
+                    <strong className="capitalize">{selectedFloorTable.effectiveStatus}</strong> ·{' '}
+                    {selectedFloorTable.seats} seats
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFloorTable(null)}
+                  className="text-stone-400 hover:text-stone-700 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+
+              {selectedFloorTable.activeSession ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-800 p-3 text-xs space-y-1">
+                    <p>
+                      Active session opened via{' '}
+                      <strong className="uppercase">
+                        {selectedFloorTable.activeSession.openedBy}
+                      </strong>{' '}
+                      ({formatElapsed(selectedFloorTable.activeSession.openedAt)} ago)
+                    </p>
+                    {selectedFloorTable.activeSession.partySize && (
+                      <p>Party size: {selectedFloorTable.activeSession.partySize} guests</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedFloorTable.activeSession.status === 'open' && (
+                      <MotionButton
+                        variant="secondary"
+                        size="sm"
+                        isLoading={requestBillMutation.isPending}
+                        onClick={() => requestBillMutation.mutate(selectedFloorTable.id)}
+                      >
+                        Mark Billing
+                      </MotionButton>
+                    )}
+                    <MotionButton
+                      variant="primary"
+                      size="sm"
+                      isLoading={freeMutation.isPending}
+                      onClick={() => freeMutation.mutate(selectedFloorTable.id)}
+                    >
+                      Free Table
+                    </MotionButton>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                        Party Size (Optional)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        value={seatPartySize}
+                        onChange={(e) => setSeatPartySize(e.target.value)}
+                        placeholder={String(selectedFloorTable.seats)}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                      />
+                    </div>
+                    <MotionButton
+                      variant="primary"
+                      size="sm"
+                      isLoading={seatMutation.isPending}
+                      onClick={() =>
+                        seatMutation.mutate({
+                          tableId: selectedFloorTable.id,
+                          ...(seatPartySize.trim() ? { partySize: Number(seatPartySize) } : {}),
+                        })
+                      }
+                    >
+                      Seat Party
+                    </MotionButton>
+                  </div>
+
+                  <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2.5">
+                    <p className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                      Reservation &amp; Capacity
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Guest name"
+                        value={resName}
+                        onChange={(e) => setResName(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Time (e.g. 20:00)"
+                        value={resTime}
+                        onChange={(e) => setResTime(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        placeholder="Party size"
+                        value={resPartySize}
+                        onChange={(e) => setResPartySize(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        placeholder="Table seats"
+                        value={editSeatsValue}
+                        onChange={(e) => setEditSeatsValue(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Reservation note"
+                      value={resNote}
+                      onChange={(e) => setResNote(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <MotionButton
+                        variant="secondary"
+                        size="sm"
+                        isLoading={updateTableConfigMutation.isPending}
+                        onClick={() =>
+                          updateTableConfigMutation.mutate({
+                            tableId: selectedFloorTable.id,
+                            payload: {
+                              seats: Math.max(
+                                1,
+                                Number(editSeatsValue || selectedFloorTable.seats),
+                              ),
+                              isReserved: true,
+                              reservationName: resName.trim() || null,
+                              reservationTime: resTime.trim() || null,
+                              reservationPartySize: resPartySize.trim()
+                                ? Number(resPartySize)
+                                : null,
+                              reservationNote: resNote.trim() || null,
+                            },
+                          })
+                        }
+                      >
+                        Hold Reservation
+                      </MotionButton>
+                      {selectedFloorTable.isReserved && (
+                        <MotionButton
+                          variant="ghost"
+                          size="sm"
+                          isLoading={updateTableConfigMutation.isPending}
+                          onClick={() =>
+                            updateTableConfigMutation.mutate({
+                              tableId: selectedFloorTable.id,
+                              payload: { isReserved: false },
+                            })
+                          }
+                        >
+                          Clear Hold
+                        </MotionButton>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

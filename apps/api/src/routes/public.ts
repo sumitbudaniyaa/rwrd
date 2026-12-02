@@ -9,6 +9,8 @@ import { RestaurantRepository } from '../repositories/restaurantRepository.js';
 import { TipIntentRepository } from '../repositories/tipIntentRepository.js';
 import { ReviewTapRepository } from '../repositories/reviewTapRepository.js';
 import { PageEventRepository } from '../repositories/pageEventRepository.js';
+import { tableSessionRepository } from '../repositories/tableSessionRepository.js';
+import { tableSessionService } from '../services/tableSessionService.js';
 import {
   ForbiddenError,
   ModuleNotIncludedError,
@@ -26,6 +28,8 @@ import {
   type StaffPublic,
   type TipIntentResponse,
   CreateTipIntentSchema,
+  CreateWaiterCallPublicSchema,
+  JoinTableSessionPublicSchema,
   ReviewTapRequestSchema,
   buildUpiDeepLink,
 } from '@tiptable/shared';
@@ -186,6 +190,39 @@ publicRouter.get(
       const hasActiveStaff = await staffRepo.hasActiveStaff(restaurant.id);
       const tippingAllowed = enabledModules.includes('tipping');
       const reviewsAllowed = enabledModules.includes('reviews');
+      const orderingAllowed = enabledModules.includes('ordering');
+
+      let resolvedTablePayload: ResolveTokenResponse['table'] = null;
+      if (table) {
+        if (orderingAllowed && table.isActive) {
+          const liveSession = await tableSessionRepository.findLiveByTable(restaurant.id, table.id);
+          const effectiveStatus = tableSessionService.computeEffectiveStatus(
+            table.isReserved,
+            liveSession,
+          );
+          resolvedTablePayload = {
+            id: table.id,
+            tableNumber: table.tableNumber,
+            section: table.sectionName,
+            seats: table.seats,
+            status: effectiveStatus,
+            activeSession: liveSession
+              ? {
+                  id: liveSession.id,
+                  status: liveSession.status,
+                  partySize: liveSession.partySize,
+                  openedAt: liveSession.openedAt,
+                }
+              : null,
+          };
+        } else {
+          resolvedTablePayload = {
+            id: table.id,
+            tableNumber: table.tableNumber,
+            section: table.sectionName,
+          };
+        }
+      }
 
       const response: ResolveTokenResponse = {
         restaurant: {
@@ -202,13 +239,7 @@ publicRouter.get(
           enabledModules,
           hasActiveStaff,
         },
-        table: table
-          ? {
-              id: table.id,
-              tableNumber: table.tableNumber,
-              section: table.sectionName,
-            }
-          : null,
+        table: resolvedTablePayload,
       };
 
       res.status(200).json(response);
@@ -425,6 +456,65 @@ publicRouter.post(
       });
 
       res.status(204).send();
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/public/table-sessions/join
+ * Idempotently opens or joins an active dining session for the table associated with the QR token.
+ */
+publicRouter.post(
+  '/public/table-sessions/join',
+  tipIntentRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = JoinTableSessionPublicSchema.parse(req.body);
+      const result = await tableSessionService.joinPublicTableSession(input);
+      res.status(result.created ? 201 : 200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/public/waiter-calls
+ * Creates or deduplicates a diner waiter-call request for a table QR token.
+ */
+publicRouter.post(
+  '/public/waiter-calls',
+  tipIntentRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = CreateWaiterCallPublicSchema.parse(req.body);
+      const result = await tableSessionService.createPublicWaiterCall(input);
+      res.status(result.deduplicated ? 200 : 201).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/public/waiter-calls/status?token=...
+ * Returns active service call status and live session state for the diner's table.
+ */
+publicRouter.get(
+  '/public/waiter-calls/status',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const token =
+        typeof req.query.token === 'string' && req.query.token.trim() !== ''
+          ? req.query.token.trim()
+          : '';
+      if (!token) {
+        throw new ValidationError('QR token query parameter is required');
+      }
+      const status = await tableSessionService.getPublicWaiterCallStatus(token);
+      res.status(200).json(status);
     } catch (error) {
       next(error);
     }

@@ -16,3 +16,4 @@ export * from './impersonationRequests';
 export * from './supportTickets';
 export * from './menu';
 export * from './inventory';
+export * from './tableSessions';

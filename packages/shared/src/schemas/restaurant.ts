@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TIP_BOUNDS, DEFAULT_TIP_PRESETS } from '../constants/limits.js';
 import { PlanModuleKeySchema } from './billing.js';
+import { PublicTableSessionSummarySchema, TableFloorStatusSchema } from './tableSessions.js';
 
 export const AdminLayoutSchema = z.enum(['pill', 'sidebar']);
 export type AdminLayout = z.infer<typeof AdminLayoutSchema>;
@@ -30,6 +31,9 @@ export const TablePublicSchema = z.object({
   id: z.string().uuid(),
   tableNumber: z.string().min(1).max(50),
   section: z.string().max(100).nullable().optional(),
+  seats: z.number().int().positive().optional(),
+  status: TableFloorStatusSchema.optional(),
+  activeSession: PublicTableSessionSummarySchema.nullable().optional(),
 });
 
 export type TablePublic = z.infer<typeof TablePublicSchema>;

@@ -10,7 +10,7 @@ This document defines the PostgreSQL 16 relational data model managed via **Driz
 2. **Multi-Tenancy Invariant**:
    - All tenant-scoped child tables link via `restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE` (`NOT NULL` on operational tables; nullable on `audit_logs` and `sessions` for platform-level entries).
    - All Drizzle queries in `apps/api/src/repositories` parameterize `WHERE restaurant_id = :tenant_id` AND wrap operations via `withTenantContext(restaurantId, ...)`.
-   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 21 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`, `categories`, `menu_items`, `modifier_groups`, `modifier_options`, `inventory_items`, `recipe_ingredients`) under the non-superuser `tiptable_app` role:
+   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 23 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`, `categories`, `menu_items`, `modifier_groups`, `modifier_options`, `inventory_items`, `recipe_ingredients`, `table_sessions`, `waiter_calls`) under the non-superuser `tiptable_app` role:
      ```sql
      ALTER TABLE staff ENABLE ROW LEVEL SECURITY;
      ALTER TABLE staff FORCE ROW LEVEL SECURITY;
@@ -71,6 +71,10 @@ erDiagram
     modifier_groups ||--o{ modifier_options : "offers"
     menu_items ||--o{ recipe_ingredients : "consumes"
     inventory_items ||--o{ recipe_ingredients : "allocated in"
+
+    tables ||--o{ table_sessions : "hosts"
+    tables ||--o{ waiter_calls : "raises"
+    table_sessions ||--o{ waiter_calls : "tracks"
 ```
 
 ---
@@ -219,7 +223,13 @@ CREATE TABLE tables (
     restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
     table_number VARCHAR(50) NOT NULL,
     section_name VARCHAR(100),
+    seats INT DEFAULT 2 NOT NULL,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    is_reserved BOOLEAN DEFAULT FALSE NOT NULL,
+    reservation_name VARCHAR(120),
+    reservation_party_size INT,
+    reservation_time VARCHAR(50),
+    reservation_note VARCHAR(250),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
     CONSTRAINT uq_restaurant_table_number UNIQUE (restaurant_id, table_number)
@@ -626,4 +636,55 @@ CREATE TABLE recipe_ingredients (
 
 CREATE INDEX idx_recipe_ingredients_tenant ON recipe_ingredients(restaurant_id, menu_item_id);
 CREATE INDEX idx_recipe_ingredients_inventory ON recipe_ingredients(restaurant_id, inventory_item_id);
+```
+
+### 3.23 `table_sessions` (`M8-T05`)
+
+Tracks active and historical dining sessions per table (`open -> billing -> closed`), enforcing at most one live session per table via a partial unique index.
+
+```sql
+CREATE TABLE table_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    table_id UUID NOT NULL REFERENCES tables(id) ON DELETE CASCADE,
+    status VARCHAR(20) DEFAULT 'open' NOT NULL, -- 'open' | 'billing' | 'closed'
+    party_size INT,
+    opened_by VARCHAR(20) DEFAULT 'staff' NOT NULL, -- 'qr' | 'staff'
+    opened_by_user_id UUID REFERENCES restaurant_users(id) ON DELETE SET NULL,
+    closed_by_user_id UUID REFERENCES restaurant_users(id) ON DELETE SET NULL,
+    opened_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    billing_requested_at TIMESTAMP WITH TIME ZONE,
+    closed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE UNIQUE INDEX uq_table_sessions_one_live_per_table
+    ON table_sessions(restaurant_id, table_id)
+    WHERE status IN ('open', 'billing');
+CREATE INDEX idx_table_sessions_tenant_status ON table_sessions(restaurant_id, status);
+```
+
+### 3.24 `waiter_calls` (`M8-T05`)
+
+Diner service requests (`assistance`, `water`, `cutlery`, `bill`, `other`) routed to restaurant floor staff with `pending -> acknowledged -> resolved` workflow tracking.
+
+```sql
+CREATE TABLE waiter_calls (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    table_id UUID NOT NULL REFERENCES tables(id) ON DELETE CASCADE,
+    table_session_id UUID REFERENCES table_sessions(id) ON DELETE SET NULL,
+    reason VARCHAR(30) DEFAULT 'assistance' NOT NULL,
+    note VARCHAR(250),
+    status VARCHAR(20) DEFAULT 'pending' NOT NULL, -- 'pending' | 'acknowledged' | 'resolved'
+    acknowledged_by_user_id UUID REFERENCES restaurant_users(id) ON DELETE SET NULL,
+    acknowledged_at TIMESTAMP WITH TIME ZONE,
+    resolved_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_waiter_calls_tenant_status_time ON waiter_calls(restaurant_id, status, created_at);
+CREATE INDEX idx_waiter_calls_table_status ON waiter_calls(restaurant_id, table_id, status);
 ```

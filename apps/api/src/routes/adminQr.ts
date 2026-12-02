@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { CreateTableRequestSchema } from '@tiptable/shared';
 import { qrTokenRepository } from '../repositories/qrTokenRepository.js';
 import { tableRepository } from '../repositories/tableRepository.js';
 import { restaurantRepository } from '../repositories/restaurantRepository.js';
@@ -18,11 +19,6 @@ export const adminQrRouter = Router();
 
 const RotateQrSchema = z.object({
   tableId: z.string().uuid().nullable().optional(),
-});
-
-const CreateTableSchema = z.object({
-  tableNumber: z.string().trim().min(1, 'Table number is required').max(50),
-  sectionName: z.string().trim().max(100).optional(),
 });
 
 interface QrItemDTO {
@@ -175,11 +171,12 @@ adminQrRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
-      const body = CreateTableSchema.parse(req.body);
+      const body = CreateTableRequestSchema.parse(req.body);
 
       const createdTable = await tableRepository.create(restaurantId, {
         tableNumber: body.tableNumber,
         sectionName: body.sectionName || null,
+        seats: body.seats,
         isActive: true,
       });
 
@@ -208,6 +205,7 @@ adminQrRouter.post(
           id: createdTable.id,
           tableNumber: createdTable.tableNumber,
           sectionName: createdTable.sectionName,
+          seats: createdTable.seats,
         },
         token: {
           id: qrRow.id,

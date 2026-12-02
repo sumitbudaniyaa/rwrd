@@ -91,6 +91,7 @@ export function requireAuth(realm: AuthRealm): RequestHandler {
  */
 export const RESTAURANT_OWNER_ROLES = ['admin', 'owner'] as const;
 export const RESTAURANT_MANAGEMENT_ROLES = ['admin', 'owner', 'manager'] as const;
+export const RESTAURANT_FLOOR_ROLES = ['admin', 'owner', 'manager', 'waiter'] as const;
 
 /**
  * Requires the authenticated user to possess one of the allowed roles.

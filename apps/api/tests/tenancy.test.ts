@@ -49,16 +49,23 @@ describe('Multi-Tenancy Invariant Tests', () => {
   });
 
   it('proves TableRepository strictly enforces restaurant_id scoping', async () => {
+    const orderBy = vi.fn().mockResolvedValue([]);
     const mockDb = {
       select: vi.fn().mockReturnThis(),
       from: vi.fn().mockReturnThis(),
-      where: vi.fn().mockResolvedValue([]),
+      where: vi.fn().mockImplementation((condition) => {
+        expect(condition).toBeDefined();
+        return {
+          orderBy,
+        };
+      }),
     } as unknown as Database;
 
     const repo = new TableRepository(mockDb);
     const tables = await repo.findByRestaurant(tenantAId);
 
     expect(tables).toEqual([]);
+    expect(orderBy).toHaveBeenCalledTimes(1);
     expect((mockDb as unknown as { where: unknown }).where).toBeDefined();
   });
 
