@@ -239,6 +239,19 @@ export const RecordCounterPaymentSchema = z.object({
 });
 export type RecordCounterPaymentInput = z.infer<typeof RecordCounterPaymentSchema>;
 
+export const CreateRazorpayOrderSchema = z.object({
+  token: z.string().trim().min(1, 'QR token is required').max(128),
+});
+export type CreateRazorpayOrderInput = z.infer<typeof CreateRazorpayOrderSchema>;
+
+export const VerifyRazorpayPaymentSchema = z.object({
+  token: z.string().trim().min(1, 'QR token is required').max(128),
+  razorpayOrderId: z.string().trim().min(4, 'Razorpay order ID is required').max(128),
+  razorpayPaymentId: z.string().trim().min(4, 'Razorpay payment ID is required').max(128),
+  razorpaySignature: z.string().trim().min(16, 'Razorpay signature is required').max(256),
+});
+export type VerifyRazorpayPaymentInput = z.infer<typeof VerifyRazorpayPaymentSchema>;
+
 export interface OrderItemDTO {
   id: string;
   orderId: string;
@@ -311,4 +324,19 @@ export interface OrderDTO {
 export interface PlaceOrderResponse {
   order: OrderDTO;
   idempotentReplay: boolean;
+}
+
+export interface CreateRazorpayOrderResponse {
+  keyId: string;
+  gatewayOrderId: string;
+  amountPaise: number;
+  currency: string;
+  orderId: string;
+  orderNumber: string;
+  restaurantName: string;
+}
+
+export interface VerifyRazorpayPaymentResponse {
+  order: OrderDTO;
+  alreadyCaptured: boolean;
 }

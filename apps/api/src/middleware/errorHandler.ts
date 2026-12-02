@@ -87,6 +87,8 @@ function getTitleForStatus(status: number): string {
       return 'Unprocessable Entity';
     case 429:
       return 'Too Many Requests';
+    case 502:
+      return 'Bad Gateway';
     case 503:
       return 'Service Unavailable';
     default:

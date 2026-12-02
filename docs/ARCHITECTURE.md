@@ -260,3 +260,8 @@ To ensure strict separation of concerns, testability, and enterprise maintainabi
 
 - **Authoritative Server Pricing & GST Split**: Customer and staff placement endpoints accept item IDs, quantities, and modifier option IDs only; `orderRepository` locks catalog rows and computes `unitBasePricePaise`, `modifiersTotalPaise`, `lineTotalPaise`, `subtotalPaise`, and tax-exclusive GST (`ORDER_DEFAULT_GST_BPS`, evenly split into `cgstPaise + sgstPaise`) strictly in integer paise.
 - **Advisory-Locked Idempotency & Inventory Atomicity**: Each order runs inside `withTenantContext` with PostgreSQL advisory locks on `(restaurant_id, idempotency_key)` and `(restaurant_id, 'order_num')`, deterministic UUID-ordered `FOR UPDATE` locks across `menu_items` and `inventory_items`, auto-86 disablement when tracked dish stock hits `0`, and exact restock snapshots (`deducted_ingredients`, `track_stock_deducted`, `inventory_deducted`) for safe one-time reversal upon cancellation.
+
+### 6.8 Razorpay Checkout & Raw-Body Webhook Pipeline (`M9-T02`)
+
+- **Strict Isolation From Staff UPI Tipping**: Peer-to-peer staff tips continue executing exclusively via non-custodial `upi://pay` deep links (`tip_intents`), while Razorpay checkout and webhooks operate solely on `orders` / `order_payments` when the `ordering` module is active.
+- **Raw-Body HMAC & System-to-Tenant Webhook Handoff**: `app.ts` preserves exact request bytes (`req.rawBody`) for `timingSafeEqual` HMAC-SHA256 signature verification against `RAZORPAY_WEBHOOK_SECRET`, resolves `(restaurantId, orderId)` read-only inside `withSystemContext`, and executes deduplicated `payment_webhook_events` + `order_payments` capture/failure/refund transitions inside `withTenantContext`.

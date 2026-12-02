@@ -10,7 +10,7 @@ This document defines the PostgreSQL 16 relational data model managed via **Driz
 2. **Multi-Tenancy Invariant**:
    - All tenant-scoped child tables link via `restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE` (`NOT NULL` on operational tables; nullable on `audit_logs` and `sessions` for platform-level entries).
    - All Drizzle queries in `apps/api/src/repositories` parameterize `WHERE restaurant_id = :tenant_id` AND wrap operations via `withTenantContext(restaurantId, ...)`.
-   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 26 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`, `categories`, `menu_items`, `modifier_groups`, `modifier_options`, `inventory_items`, `recipe_ingredients`, `table_sessions`, `waiter_calls`, `orders`, `order_items`, `order_payments`) under the non-superuser `tiptable_app` role:
+   - PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) is enforced across all 27 tenant tables (`restaurants`, `restaurant_users`, `staff`, `tables`, `qr_tokens`, `tip_intents`, `review_taps`, `page_events`, `subscriptions`, `invoices`, `feature_flags`, `impersonation_requests`, `support_tickets`, `audit_logs`, `sessions`, `categories`, `menu_items`, `modifier_groups`, `modifier_options`, `inventory_items`, `recipe_ingredients`, `table_sessions`, `waiter_calls`, `orders`, `order_items`, `order_payments`, `payment_webhook_events`) under the non-superuser `tiptable_app` role:
      ```sql
      ALTER TABLE staff ENABLE ROW LEVEL SECURITY;
      ALTER TABLE staff FORCE ROW LEVEL SECURITY;
@@ -786,6 +786,7 @@ CREATE TABLE order_payments (
     gateway_order_id VARCHAR(128),
     gateway_payment_id VARCHAR(128),
     gateway_signature VARCHAR(256),
+    gateway_event_id VARCHAR(128),
     collected_by_user_id UUID REFERENCES restaurant_users(id) ON DELETE SET NULL,
     notes VARCHAR(250),
     paid_at TIMESTAMP WITH TIME ZONE,
@@ -795,4 +796,25 @@ CREATE TABLE order_payments (
 
 CREATE INDEX idx_order_payments_tenant_order ON order_payments(restaurant_id, order_id);
 CREATE INDEX idx_order_payments_gateway_order ON order_payments(gateway_order_id);
+```
+
+### 3.28 `payment_webhook_events` (`M9-T02`)
+
+Tracks processed Razorpay server-to-server webhook event IDs (`x-razorpay-event-id`) with RLS and `UNIQUE(event_id)` deduplication.
+
+```sql
+CREATE TABLE payment_webhook_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id VARCHAR(128) NOT NULL UNIQUE,
+    provider VARCHAR(30) DEFAULT 'razorpay' NOT NULL,
+    event_type VARCHAR(80) NOT NULL,
+    restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE,
+    order_id UUID REFERENCES orders(id) ON DELETE CASCADE,
+    gateway_order_id VARCHAR(128),
+    gateway_payment_id VARCHAR(128),
+    payload_hash VARCHAR(64) NOT NULL,
+    processed_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_payment_webhook_events_gateway_order ON payment_webhook_events(gateway_order_id);
 ```

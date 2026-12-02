@@ -153,6 +153,7 @@ export const orderPayments = pgTable(
     gatewayOrderId: varchar('gateway_order_id', { length: 128 }),
     gatewayPaymentId: varchar('gateway_payment_id', { length: 128 }),
     gatewaySignature: varchar('gateway_signature', { length: 256 }),
+    gatewayEventId: varchar('gateway_event_id', { length: 128 }),
     collectedByUserId: uuid('collected_by_user_id').references(() => restaurantUsers.id, {
       onDelete: 'set null',
     }),
@@ -167,9 +168,31 @@ export const orderPayments = pgTable(
   ],
 );
 
+export const paymentWebhookEvents = pgTable(
+  'payment_webhook_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    eventId: varchar('event_id', { length: 128 }).notNull(),
+    provider: varchar('provider', { length: 30 }).default('razorpay').notNull(),
+    eventType: varchar('event_type', { length: 80 }).notNull(),
+    restaurantId: uuid('restaurant_id').references(() => restaurants.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+    gatewayOrderId: varchar('gateway_order_id', { length: 128 }),
+    gatewayPaymentId: varchar('gateway_payment_id', { length: 128 }),
+    payloadHash: varchar('payload_hash', { length: 64 }).notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique('uq_payment_webhook_events_event_id').on(table.eventId),
+    index('idx_payment_webhook_events_gateway_order').on(table.gatewayOrderId),
+  ],
+);
+
 export type OrderRow = typeof orders.$inferSelect;
 export type NewOrderRow = typeof orders.$inferInsert;
 export type OrderItemRow = typeof orderItems.$inferSelect;
 export type NewOrderItemRow = typeof orderItems.$inferInsert;
 export type OrderPaymentRow = typeof orderPayments.$inferSelect;
 export type NewOrderPaymentRow = typeof orderPayments.$inferInsert;
+export type PaymentWebhookEventRow = typeof paymentWebhookEvents.$inferSelect;
+export type NewPaymentWebhookEventRow = typeof paymentWebhookEvents.$inferInsert;

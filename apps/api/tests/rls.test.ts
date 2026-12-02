@@ -260,4 +260,23 @@ describe('PostgreSQL FORCE RLS & Context Guardrails (M7-T94)', () => {
       expect(migrationSql).toContain(`CREATE POLICY "tenant_isolation_policy" ON "${table}"`);
     }
   });
+
+  it('enforces ENABLE + FORCE ROW LEVEL SECURITY across payment_webhook_events in migration 0014', () => {
+    const migrationPath = path.resolve(
+      __dirname,
+      '../src/db/migrations/0014_razorpay_webhook_events.sql',
+    );
+    expect(fs.existsSync(migrationPath)).toBe(true);
+
+    const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
+    expect(migrationSql).toContain(
+      'ALTER TABLE "payment_webhook_events" ENABLE ROW LEVEL SECURITY;',
+    );
+    expect(migrationSql).toContain(
+      'ALTER TABLE "payment_webhook_events" FORCE ROW LEVEL SECURITY;',
+    );
+    expect(migrationSql).toContain(
+      'CREATE POLICY "tenant_isolation_policy" ON "payment_webhook_events"',
+    );
+  });
 });

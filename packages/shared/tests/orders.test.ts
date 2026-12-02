@@ -4,6 +4,8 @@ import {
   computeOrderLineTotalPaise,
   PlacePublicOrderSchema,
   PlaceStaffOrderSchema,
+  CreateRazorpayOrderSchema,
+  VerifyRazorpayPaymentSchema,
   ALLOWED_ORDER_STATUS_TRANSITIONS,
 } from '../src/index.js';
 
@@ -75,5 +77,26 @@ describe('Order Schemas & Pricing Helpers (M9-T01)', () => {
     expect(ALLOWED_ORDER_STATUS_TRANSITIONS.served).toEqual([]);
     expect(ALLOWED_ORDER_STATUS_TRANSITIONS.cancelled).toEqual([]);
     expect(ALLOWED_ORDER_STATUS_TRANSITIONS.pending).toContain('confirmed');
+  });
+
+  it('validates Razorpay checkout initiation and verification payloads', () => {
+    const createParsed = CreateRazorpayOrderSchema.parse({ token: 'qr-table-9' });
+    expect(createParsed.token).toBe('qr-table-9');
+
+    const verifyParsed = VerifyRazorpayPaymentSchema.parse({
+      token: 'qr-table-9',
+      razorpayOrderId: 'order_QzAbc12345',
+      razorpayPaymentId: 'pay_QzDef67890',
+      razorpaySignature: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    });
+    expect(verifyParsed.razorpayOrderId).toBe('order_QzAbc12345');
+
+    const badVerify = VerifyRazorpayPaymentSchema.safeParse({
+      token: 'qr-table-9',
+      razorpayOrderId: 'ok_order',
+      razorpayPaymentId: 'ok_pay',
+      razorpaySignature: 'short',
+    });
+    expect(badVerify.success).toBe(false);
   });
 });

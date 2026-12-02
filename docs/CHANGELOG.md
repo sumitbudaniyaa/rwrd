@@ -6,6 +6,22 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-02 - Online Payment Gateway Integration (Razorpay Checkout & Webhooks) (`M9-T02`)
+
+- **Milestone**: Milestone 9 (Customer QR Self-Ordering & Integrated Checkout Experience)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Shared Razorpay Contracts & Error Types (`@tiptable/shared`, `apps/api`)**:
+    - Added `CreateRazorpayOrderSchema`, `VerifyRazorpayPaymentSchema`, `CreateRazorpayOrderResponse`, and `VerifyRazorpayPaymentResponse` in [`orders.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/orders.ts), plus `BadGatewayError` (`502`) & `ServiceUnavailableError` (`503`) in [`appError.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/errors/appError.ts) and [`errorHandler.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/middleware/errorHandler.ts).
+  - **Environment Config, Schema & Migration `0014` (`apps/api`)**:
+    - Added `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and `RAZORPAY_API_BASE_URL` to [`env.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/config/env.ts), [`.env.example`](file:///Users/Sumit/Desktop/rwrd/.env.example), and [`ENV.md`](file:///Users/Sumit/Desktop/rwrd/docs/ENV.md).
+    - Added `payment_webhook_events` and `order_payments.gateway_event_id` in [`orders.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/orders.ts) and executed [`0014_razorpay_webhook_events.sql`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/migrations/0014_razorpay_webhook_events.sql) with `ENABLE` + `FORCE ROW LEVEL SECURITY` on live PostgreSQL.
+  - **Gateway Service, Repository Methods & Endpoints (`apps/api`)**:
+    - Implemented [`razorpayService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/razorpayService.ts) (integer-paise Orders API + `timingSafeEqual` HMAC-SHA256 verification), extended [`orderRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/orderRepository.ts) and [`orderService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/orderService.ts) with idempotent gateway-order reuse, capture/fail/refund handlers, amount validation, and webhook deduplication.
+    - Captured exact `req.rawBody` bytes in [`app.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/app.ts), exempted `/api/v1/webhooks/` from browser cookie CSRF in [`csrf.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/middleware/csrf.ts), added [`webhooks.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/webhooks.ts) (`POST /webhooks/razorpay`), and added `POST /public/orders/:orderId/payments/razorpay/create` & `/verify` in [`public.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/public.ts), strictly isolated from P2P staff UPI tipping.
+  - **Verification & Docs**:
+    - Added unit, repository, HTTP & P2P-tipping isolation coverage in [`razorpayPayments.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/razorpayPayments.test.ts), extended [`orders.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/orders.test.ts), [`schema.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/schema.test.ts) (`31` tables), and [`rls.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/rls.test.ts), verified live PostgreSQL webhook deduplication, and synced `DATA_MODEL.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `ENV.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-02 - Backend Orders, Order Items & Idempotent Placement Engine (`M9-T01`)
 
 - **Milestone**: Milestone 9 (Customer QR Self-Ordering & Integrated Checkout Experience)

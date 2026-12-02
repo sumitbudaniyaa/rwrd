@@ -29,11 +29,13 @@ import {
   type ResolveTokenResponse,
   type StaffPublic,
   type TipIntentResponse,
+  CreateRazorpayOrderSchema,
   CreateTipIntentSchema,
   CreateWaiterCallPublicSchema,
   JoinTableSessionPublicSchema,
   PlacePublicOrderSchema,
   ReviewTapRequestSchema,
+  VerifyRazorpayPaymentSchema,
   buildUpiDeepLink,
 } from '@tiptable/shared';
 
@@ -625,6 +627,46 @@ publicRouter.get(
       }
       const order = await orderService.getPublicOrderById(token, orderId);
       res.status(200).json({ order });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/public/orders/:orderId/payments/razorpay/create
+ * Initiates (or reuses) a Razorpay payment order for an unpaid table food order.
+ * Strictly separated from zero-fee peer-to-peer staff UPI tipping.
+ */
+publicRouter.post(
+  '/public/orders/:orderId/payments/razorpay/create',
+  orderPlacementRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { orderId } = OrderIdParamSchema.parse(req.params);
+      const input = CreateRazorpayOrderSchema.parse(req.body);
+      const checkout = await orderService.createPublicRazorpayOrder(orderId, input);
+      res.status(200).json(checkout);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/public/orders/:orderId/payments/razorpay/verify
+ * Performs timing-safe HMAC-SHA256 verification of the Razorpay Checkout callback
+ * and captures the order payment atomically inside PostgreSQL RLS.
+ */
+publicRouter.post(
+  '/public/orders/:orderId/payments/razorpay/verify',
+  orderPlacementRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { orderId } = OrderIdParamSchema.parse(req.params);
+      const input = VerifyRazorpayPaymentSchema.parse(req.body);
+      const verification = await orderService.verifyPublicRazorpayPayment(orderId, input);
+      res.status(200).json(verification);
     } catch (error) {
       next(error);
     }

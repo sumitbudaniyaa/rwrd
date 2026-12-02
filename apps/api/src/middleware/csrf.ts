@@ -31,7 +31,7 @@ export function setCsrfCookie(req: Request, res: Response, next: NextFunction): 
  * when browser cookies are involved.
  */
 export function verifyCsrf(req: Request, _res: Response, next: NextFunction): void {
-  if (SAFE_METHODS.has(req.method)) {
+  if (SAFE_METHODS.has(req.method) || req.path.startsWith('/api/v1/webhooks/')) {
     return next();
   }
 

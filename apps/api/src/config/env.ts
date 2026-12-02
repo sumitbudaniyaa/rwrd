@@ -81,7 +81,11 @@ const EnvSchema = z.object({
   RATE_LIMIT_ORDER_MAX: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_ORDER_WINDOW_MS: z.coerce.number().int().positive().default(60000),
 
-  // Optional External Services
+  // Optional External Services & Online Payment Gateway (Razorpay)
+  RAZORPAY_KEY_ID: z.string().trim().optional().or(z.literal('')),
+  RAZORPAY_KEY_SECRET: z.string().trim().optional().or(z.literal('')),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional().or(z.literal('')),
+  RAZORPAY_API_BASE_URL: z.string().url().default('https://api.razorpay.com/v1'),
   GOOGLE_PLACES_API_KEY: z.string().optional().or(z.literal('')),
   TURNSTILE_SECRET_KEY: z.string().optional().or(z.literal('')),
   PORTAL_ALLOWED_IPS: z

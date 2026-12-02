@@ -12,6 +12,7 @@ import { globalRateLimiter, authRateLimiter } from './middleware/rateLimiter.js'
 import { setCsrfCookie, verifyCsrf } from './middleware/csrf.js';
 import { healthRouter } from './routes/health.js';
 import { publicRouter } from './routes/public.js';
+import { webhooksRouter } from './routes/webhooks.js';
 import { authAdminRouter } from './routes/authAdmin.js';
 import { adminStaffRouter } from './routes/adminStaff.js';
 import { adminUsersRouter } from './routes/adminUsers.js';
@@ -105,8 +106,17 @@ export function createApp(): Express {
     }),
   );
 
-  // Body Parsing & Parameter Pollution Protection
-  app.use(express.json({ limit: '1mb' }));
+  // Body Parsing & Parameter Pollution Protection (retain exact raw bytes for HMAC webhook verification)
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        if (buf.length > 0) {
+          (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+        }
+      },
+    }),
+  );
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
   app.use(hpp());
@@ -148,6 +158,9 @@ export function createApp(): Express {
 
   // Public Customer Routes
   app.use('/api/v1', publicRouter);
+
+  // Payment Gateway Webhooks (HMAC-SHA256 authenticated)
+  app.use('/api/v1', webhooksRouter);
 
   // Auth Routes with rate limiting
   app.use('/api/v1', authRateLimiter, authAdminRouter);

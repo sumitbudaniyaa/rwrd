@@ -90,3 +90,18 @@ export class RateLimitError extends AppError {
     super({ statusCode: 429, message, code: 'RATE_LIMITED' });
   }
 }
+
+export class BadGatewayError extends AppError {
+  constructor(
+    message = 'Upstream payment gateway returned an error',
+    code = 'PAYMENT_GATEWAY_ERROR',
+  ) {
+    super({ statusCode: 502, message, code });
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Service temporarily unavailable', code = 'SERVICE_UNAVAILABLE') {
+    super({ statusCode: 503, message, code });
+  }
+}

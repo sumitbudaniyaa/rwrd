@@ -73,6 +73,10 @@ The API supports three distinct authentication contexts:
   - `POST /api/v1/public/orders`: Rate-limited (`RATE_LIMIT_ORDER_MAX`), idempotent QR order placement (`{ token, idempotencyKey, paymentMode, guestName?, guestNotes?, items }`) computing authoritative paise totals + GST server-side and deducting dish/ingredient stock atomically. Returns `201 Created` on initial placement or `200 OK` (`idempotentReplay: true`) on identical replay (`409 IDEMPOTENCY_KEY_CONFLICT` if payload differs; `409 TABLE_BILLING_LOCKED` if session is settling bill).
   - `GET /api/v1/public/orders/session?token=...`: Lists orders attached to the current live session of the diner's table.
   - `GET /api/v1/public/orders/:orderId?token=...`: Retrieves live kitchen item and order status scoped strictly to the resolved table token.
+- **Public Online Checkout & Webhook Endpoints (`M9-T02`, requires `ordering` module + valid QR token, strictly isolated from 0%-cut P2P UPI tipping)**:
+  - `POST /api/v1/public/orders/:orderId/payments/razorpay/create`: Creates or reuses an unpaid table order's Razorpay `gatewayOrderId` (`{ token }`) and returns public Checkout options (`keyId`, `gatewayOrderId`, `amountPaise`, `currency`). Fails closed with `503 PAYMENT_GATEWAY_NOT_CONFIGURED` if keys are unset.
+  - `POST /api/v1/public/orders/:orderId/payments/razorpay/verify`: Performs timing-safe HMAC-SHA256 verification (`{ token, razorpayOrderId, razorpayPaymentId, razorpaySignature }`), records capture, sets `orders.paymentStatus = 'paid'`, and auto-confirms `'pending'` orders.
+  - `POST /api/v1/webhooks/razorpay`: Server-to-server webhook endpoint authenticating exact raw HTTP request bytes via `x-razorpay-signature` HMAC-SHA256, enforcing `x-razorpay-event-id` replay deduplication and amount matching across `payment.captured`, `order.paid`, `payment.failed`, and `refund.processed`.
 - **Response `200 OK`**:
 
 ```json

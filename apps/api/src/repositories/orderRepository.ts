@@ -20,7 +20,7 @@ import {
   type SelectedModifierSnapshot,
 } from '@tiptable/shared';
 import { db, type Database } from '../db/index.js';
-import { withTenantContext } from '../db/rls.js';
+import { withSystemContext, withTenantContext } from '../db/rls.js';
 import {
   categories,
   inventoryItems,
@@ -30,6 +30,7 @@ import {
   orderItems,
   orderPayments,
   orders,
+  paymentWebhookEvents,
   recipeIngredients,
   tableSessions,
   tables,
@@ -162,6 +163,10 @@ export class OrderRepository {
 
   private runTenant<T>(restaurantId: string, fn: (executor: Database) => Promise<T>): Promise<T> {
     return this.database !== db ? fn(this.database) : withTenantContext(restaurantId, fn);
+  }
+
+  private runSystem<T>(reason: string, fn: (executor: Database) => Promise<T>): Promise<T> {
+    return this.database !== db ? fn(this.database) : withSystemContext(reason, fn);
   }
 
   private async acquireAdvisoryLock(
@@ -1284,6 +1289,436 @@ export class OrderRepository {
         updatedOrder ?? existing,
       ]);
       return hydrated ?? null;
+    });
+  }
+
+  /**
+   * Reuses an active Razorpay order ID or creates and binds a new gateway_order_id inside RLS.
+   */
+  async prepareRazorpayOrder(
+    restaurantId: string,
+    orderId: string,
+    allocateGatewayOrder: (order: {
+      orderNumber: string;
+      totalPaise: number;
+    }) => Promise<{ gatewayOrderId: string }>,
+  ): Promise<{ order: OrderDTO; gatewayOrderId: string; reusedGatewayOrder: boolean } | null> {
+    return await this.runTenant(restaurantId, async (executor) => {
+      const [existing] = await executor
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+        .limit(1);
+
+      if (!existing) {
+        return null;
+      }
+      if (existing.status === 'cancelled') {
+        throw new ConflictError(
+          'Cannot initiate online payment for a cancelled order',
+          'ORDER_CANCELLED',
+        );
+      }
+      if (existing.paymentStatus === 'paid') {
+        throw new ConflictError('Order has already been paid', 'ORDER_ALREADY_PAID');
+      }
+      if (existing.totalPaise <= 0) {
+        throw new ValidationError('Zero-total orders do not require online payment');
+      }
+
+      const existingPayments = await executor
+        .select()
+        .from(orderPayments)
+        .where(
+          and(eq(orderPayments.restaurantId, restaurantId), eq(orderPayments.orderId, orderId)),
+        );
+
+      const reusable = existingPayments.find(
+        (p) =>
+          p.provider === 'razorpay' &&
+          (p.status === 'pending' || p.status === 'authorized') &&
+          Boolean(p.gatewayOrderId) &&
+          p.amountPaise === existing.totalPaise,
+      );
+
+      let gatewayOrderId: string;
+      let reusedGatewayOrder = false;
+      const now = new Date();
+
+      if (reusable?.gatewayOrderId) {
+        gatewayOrderId = reusable.gatewayOrderId;
+        reusedGatewayOrder = true;
+      } else {
+        const createdGateway = await allocateGatewayOrder({
+          orderNumber: existing.orderNumber,
+          totalPaise: existing.totalPaise,
+        });
+        gatewayOrderId = createdGateway.gatewayOrderId;
+
+        const updatablePending = existingPayments.find(
+          (p) => p.status === 'pending' || p.status === 'authorized',
+        );
+
+        if (updatablePending) {
+          await executor
+            .update(orderPayments)
+            .set({
+              provider: 'razorpay',
+              status: 'pending',
+              amountPaise: existing.totalPaise,
+              gatewayOrderId,
+              gatewayPaymentId: null,
+              gatewaySignature: null,
+              notes: null,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(orderPayments.id, updatablePending.id),
+                eq(orderPayments.restaurantId, restaurantId),
+              ),
+            );
+        } else {
+          await executor.insert(orderPayments).values({
+            restaurantId,
+            orderId,
+            provider: 'razorpay',
+            status: 'pending',
+            amountPaise: existing.totalPaise,
+            currency: CURRENCY,
+            gatewayOrderId,
+          });
+        }
+      }
+
+      let finalOrderRow = existing;
+      if (existing.paymentMode !== 'online' || existing.paymentStatus !== 'pending_online') {
+        const [updatedOrder] = await executor
+          .update(orders)
+          .set({
+            paymentMode: 'online',
+            paymentStatus: 'pending_online',
+            updatedAt: now,
+          })
+          .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+          .returning();
+        if (updatedOrder) {
+          finalOrderRow = updatedOrder;
+        }
+      }
+
+      const [hydrated] = await this.hydrateOrders(executor, restaurantId, [finalOrderRow]);
+      return {
+        order: hydrated!,
+        gatewayOrderId,
+        reusedGatewayOrder,
+      };
+    });
+  }
+
+  /**
+   * Captures a verified Razorpay Checkout or webhook payment idempotently and promotes pending orders to confirmed.
+   */
+  async captureRazorpayPayment(
+    restaurantId: string,
+    params: {
+      orderId: string;
+      gatewayOrderId: string;
+      gatewayPaymentId: string;
+      gatewaySignature?: string | null | undefined;
+      gatewayEventId?: string | null | undefined;
+    },
+  ): Promise<{ order: OrderDTO; alreadyCaptured: boolean } | null> {
+    return await this.runTenant(restaurantId, async (executor) => {
+      const [existing] = await executor
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, params.orderId), eq(orders.restaurantId, restaurantId)))
+        .limit(1);
+
+      if (!existing) {
+        return null;
+      }
+
+      const paymentRows = await executor
+        .select()
+        .from(orderPayments)
+        .where(
+          and(
+            eq(orderPayments.restaurantId, restaurantId),
+            eq(orderPayments.orderId, params.orderId),
+          ),
+        );
+
+      const capturedRow = paymentRows.find((p) => p.status === 'captured');
+      if (capturedRow || existing.paymentStatus === 'paid') {
+        if (
+          capturedRow?.gatewayPaymentId &&
+          capturedRow.gatewayPaymentId !== params.gatewayPaymentId
+        ) {
+          throw new ConflictError(
+            'Order was already paid via a different transaction',
+            'ORDER_ALREADY_PAID',
+          );
+        }
+        const [hydrated] = await this.hydrateOrders(executor, restaurantId, [existing]);
+        return { order: hydrated!, alreadyCaptured: true };
+      }
+
+      if (existing.status === 'cancelled') {
+        throw new ConflictError('Cannot capture payment for a cancelled order', 'ORDER_CANCELLED');
+      }
+
+      const matchingPayment = paymentRows.find(
+        (p) => p.provider === 'razorpay' && p.gatewayOrderId === params.gatewayOrderId,
+      );
+      if (!matchingPayment) {
+        throw new ConflictError(
+          'Razorpay gateway order ID does not match this order',
+          'GATEWAY_ORDER_MISMATCH',
+        );
+      }
+
+      const now = new Date();
+      await executor
+        .update(orderPayments)
+        .set({
+          status: 'captured',
+          gatewayPaymentId: params.gatewayPaymentId,
+          ...(params.gatewaySignature ? { gatewaySignature: params.gatewaySignature } : {}),
+          ...(params.gatewayEventId ? { gatewayEventId: params.gatewayEventId } : {}),
+          paidAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(orderPayments.id, matchingPayment.id),
+            eq(orderPayments.restaurantId, restaurantId),
+          ),
+        );
+
+      const [updatedOrder] = await executor
+        .update(orders)
+        .set({
+          paymentMode: 'online',
+          paymentStatus: 'paid',
+          ...(existing.status === 'pending' ? { status: 'confirmed', confirmedAt: now } : {}),
+          updatedAt: now,
+        })
+        .where(and(eq(orders.id, params.orderId), eq(orders.restaurantId, restaurantId)))
+        .returning();
+
+      const [hydrated] = await this.hydrateOrders(executor, restaurantId, [
+        updatedOrder ?? existing,
+      ]);
+      return { order: hydrated!, alreadyCaptured: false };
+    });
+  }
+
+  /**
+   * Resolves a webhook target safely inside system RLS context, verifies uniqueness of eventId,
+   * and executes tenant-scoped capture/failure/refund transitions atomically.
+   */
+  async processRazorpayWebhookEvent(params: {
+    eventId: string;
+    eventType: 'payment.captured' | 'order.paid' | 'payment.failed' | 'refund.processed';
+    gatewayOrderId: string | null;
+    gatewayPaymentId: string | null;
+    amountPaise: number | null;
+    currency: string | null;
+    payloadHash: string;
+    reason?: string | null | undefined;
+  }): Promise<{
+    deduplicated: boolean;
+    ignored: boolean;
+    restaurantId?: string | undefined;
+    order?: OrderDTO | undefined;
+  }> {
+    const lookup = await this.runSystem('razorpay_webhook_lookup', async (executor) => {
+      const [existingEvent] = await executor
+        .select({ id: paymentWebhookEvents.id })
+        .from(paymentWebhookEvents)
+        .where(eq(paymentWebhookEvents.eventId, params.eventId))
+        .limit(1);
+
+      if (existingEvent) {
+        return { alreadyProcessed: true as const, target: null };
+      }
+
+      const condition = params.gatewayOrderId
+        ? eq(orderPayments.gatewayOrderId, params.gatewayOrderId)
+        : params.gatewayPaymentId
+          ? eq(orderPayments.gatewayPaymentId, params.gatewayPaymentId)
+          : undefined;
+
+      if (!condition) {
+        return { alreadyProcessed: false as const, target: null };
+      }
+
+      const [paymentRow] = await executor.select().from(orderPayments).where(condition).limit(1);
+
+      if (!paymentRow) {
+        return { alreadyProcessed: false as const, target: null };
+      }
+
+      const [orderRow] = await executor
+        .select()
+        .from(orders)
+        .where(
+          and(eq(orders.id, paymentRow.orderId), eq(orders.restaurantId, paymentRow.restaurantId)),
+        )
+        .limit(1);
+
+      if (!orderRow) {
+        return { alreadyProcessed: false as const, target: null };
+      }
+
+      return {
+        alreadyProcessed: false as const,
+        target: {
+          restaurantId: orderRow.restaurantId,
+          orderId: orderRow.id,
+          paymentId: paymentRow.id,
+          gatewayOrderId: paymentRow.gatewayOrderId ?? params.gatewayOrderId,
+          totalPaise: orderRow.totalPaise,
+          currency: paymentRow.currency,
+        },
+      };
+    });
+
+    if (lookup.alreadyProcessed) {
+      return { deduplicated: true, ignored: false };
+    }
+    if (!lookup.target) {
+      return { deduplicated: false, ignored: true };
+    }
+
+    const { restaurantId, orderId, paymentId, gatewayOrderId, totalPaise, currency } =
+      lookup.target;
+
+    if (params.currency && params.currency.toUpperCase() !== currency.toUpperCase()) {
+      throw new ConflictError(
+        `Webhook currency '${params.currency}' does not match order currency '${currency}'`,
+        'PAYMENT_AMOUNT_MISMATCH',
+      );
+    }
+
+    if (
+      (params.eventType === 'payment.captured' || params.eventType === 'order.paid') &&
+      params.amountPaise !== null &&
+      params.amountPaise !== totalPaise
+    ) {
+      throw new ConflictError(
+        `Webhook amount (${params.amountPaise}) does not match order total (${totalPaise})`,
+        'PAYMENT_AMOUNT_MISMATCH',
+      );
+    }
+
+    return await this.runTenant(restaurantId, async (executor) => {
+      const [insertedEvent] = await executor
+        .insert(paymentWebhookEvents)
+        .values({
+          eventId: params.eventId,
+          provider: 'razorpay',
+          eventType: params.eventType,
+          restaurantId,
+          orderId,
+          gatewayOrderId,
+          gatewayPaymentId: params.gatewayPaymentId,
+          payloadHash: params.payloadHash,
+        })
+        .onConflictDoNothing()
+        .returning({ id: paymentWebhookEvents.id });
+
+      if (!insertedEvent) {
+        return { deduplicated: true, ignored: false };
+      }
+
+      const now = new Date();
+      if (params.eventType === 'payment.captured' || params.eventType === 'order.paid') {
+        if (!gatewayOrderId || !params.gatewayPaymentId) {
+          throw new ValidationError('Missing gateway order/payment identifiers in capture webhook');
+        }
+        const captured = await this.captureRazorpayPayment(restaurantId, {
+          orderId,
+          gatewayOrderId,
+          gatewayPaymentId: params.gatewayPaymentId,
+          gatewayEventId: params.eventId,
+        });
+        return {
+          deduplicated: false,
+          ignored: false,
+          restaurantId,
+          order: captured?.order,
+        };
+      }
+
+      if (params.eventType === 'payment.failed') {
+        const [orderRow] = await executor
+          .select()
+          .from(orders)
+          .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+          .limit(1);
+
+        if (orderRow && orderRow.paymentStatus !== 'paid') {
+          await executor
+            .update(orderPayments)
+            .set({
+              status: 'failed',
+              gatewayPaymentId: params.gatewayPaymentId,
+              gatewayEventId: params.eventId,
+              notes: params.reason ?? 'Razorpay payment failed',
+              updatedAt: now,
+            })
+            .where(
+              and(eq(orderPayments.id, paymentId), eq(orderPayments.restaurantId, restaurantId)),
+            );
+
+          await executor
+            .update(orders)
+            .set({
+              paymentMode: 'online',
+              paymentStatus: 'failed',
+              updatedAt: now,
+            })
+            .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)));
+        }
+
+        const updatedOrder = await this.findById(restaurantId, orderId);
+        return {
+          deduplicated: false,
+          ignored: false,
+          restaurantId,
+          order: updatedOrder ?? undefined,
+        };
+      }
+
+      // refund.processed
+      await executor
+        .update(orderPayments)
+        .set({
+          status: 'refunded',
+          gatewayEventId: params.eventId,
+          notes: params.reason ?? 'Refund processed via Razorpay webhook',
+          updatedAt: now,
+        })
+        .where(and(eq(orderPayments.id, paymentId), eq(orderPayments.restaurantId, restaurantId)));
+
+      await executor
+        .update(orders)
+        .set({
+          paymentStatus: 'refunded',
+          updatedAt: now,
+        })
+        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)));
+
+      const refundedOrder = await this.findById(restaurantId, orderId);
+      return {
+        deduplicated: false,
+        ignored: false,
+        restaurantId,
+        order: refundedOrder ?? undefined,
+      };
     });
   }
 }
