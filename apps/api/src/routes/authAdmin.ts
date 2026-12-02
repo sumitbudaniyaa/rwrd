@@ -5,7 +5,7 @@ import { eq, and } from 'drizzle-orm';
 import { authService } from '../services/authService.js';
 import { auditService } from '../services/auditService.js';
 import { staffRepository } from '../repositories/staffRepository.js';
-import { requireAuth } from '../middleware/rbac.js';
+import { RESTAURANT_OWNER_ROLES, requireAuth, requireRole } from '../middleware/rbac.js';
 import { db } from '../db/index.js';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
 import {
@@ -29,6 +29,7 @@ import {
   OnboardingPayRequestSchema,
   PlanDurationMonthsSchema,
   CustomModulesArraySchema,
+  ShiftPinLoginSchema,
 } from '@tiptable/shared';
 
 export const authAdminRouter = Router();
@@ -83,6 +84,40 @@ authAdminRouter.post(
       }
 
       // Set rotating refresh token in httpOnly, secure, SameSite=Strict cookie
+      res.cookie(
+        'tiptable_admin_rf',
+        result.tokens!.refreshToken,
+        authService.getCookieOptions('admin'),
+      );
+
+      res.status(200).json({
+        mfaRequired: false,
+        accessToken: result.tokens!.accessToken,
+        expiresInSeconds: result.tokens!.expiresInSeconds,
+        user: result.user,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/admin/auth/pin-login
+ * Authenticates floor, kitchen, or manager users using tenant slug + identifier + shift PIN.
+ */
+authAdminRouter.post(
+  '/admin/auth/pin-login',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { restaurantSlug, identifier, pin } = ShiftPinLoginSchema.parse(req.body);
+      const metadata = {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      };
+
+      const result = await authService.loginAdminByPin(restaurantSlug, identifier, pin, metadata);
+
       res.cookie(
         'tiptable_admin_rf',
         result.tokens!.refreshToken,
@@ -332,7 +367,8 @@ authAdminRouter.get(
     try {
       let userProfile: {
         id: string;
-        email: string;
+        email: string | null;
+        staffCode?: string | null;
         fullName: string;
         role: string;
         restaurantId: string;
@@ -379,6 +415,7 @@ authAdminRouter.get(
         userProfile = {
           id: record.user.id,
           email: record.user.email,
+          staffCode: record.user.staffCode ?? null,
           fullName: record.user.fullName,
           role: record.user.role,
           restaurantId: record.restaurant.id,
@@ -415,6 +452,7 @@ authAdminRouter.get(
         userProfile = {
           id: req.user.id,
           email: req.user.impersonatorEmail || 'support@glup.in',
+          staffCode: null,
           fullName: 'Platform Support Staff',
           role: 'admin',
           restaurantId: targetRest.id,
@@ -501,6 +539,7 @@ const QuoteCustomPlanSchema = z.object({
 authAdminRouter.get(
   '/admin/billing/modules',
   requireAuth('admin'),
+  requireRole(RESTAURANT_OWNER_ROLES),
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const catalog = await entitlementService.getModuleCatalogAndDiscounts();
@@ -521,6 +560,7 @@ authAdminRouter.get(
 authAdminRouter.post(
   '/admin/billing/quote',
   requireAuth('admin'),
+  requireRole(RESTAURANT_OWNER_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { modules, durationMonths } = QuoteCustomPlanSchema.parse(req.body);
@@ -539,6 +579,7 @@ authAdminRouter.post(
 authAdminRouter.post(
   '/admin/billing/onboarding/pay',
   requireAuth('admin'),
+  requireRole(RESTAURANT_OWNER_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsedPayload = OnboardingPayRequestSchema.parse(req.body);

@@ -7,6 +7,10 @@ import type {
   ModuleCatalogItem,
   DurationDiscountTier,
   CustomPlanQuoteResult,
+  RestaurantUserDTO,
+  RestaurantUserRole,
+  CreateRestaurantUserInput,
+  UpdateRestaurantUserInput,
 } from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
@@ -42,7 +46,8 @@ export class ApiError extends Error {
 
 export interface AdminUser {
   id: string;
-  email: string;
+  email: string | null;
+  staffCode?: string | null;
   fullName: string;
   role: string;
   restaurantId?: string;
@@ -803,6 +808,53 @@ export const api = {
     return request<{ ticket: SupportTicketItem }>(
       `/admin/restaurants/${restaurantId}/support/tickets/${ticketId}`,
       { method: 'GET' },
+    );
+  },
+
+  getTeamUsers(
+    restaurantId: string,
+    role?: RestaurantUserRole,
+  ): Promise<{ users: RestaurantUserDTO[] }> {
+    const qs = role ? `?role=${encodeURIComponent(role)}` : '';
+    return request<{ users: RestaurantUserDTO[] }>(
+      `/admin/restaurants/${restaurantId}/users${qs}`,
+      { method: 'GET' },
+    );
+  },
+
+  createTeamUser(
+    restaurantId: string,
+    payload: CreateRestaurantUserInput,
+  ): Promise<{ user: RestaurantUserDTO }> {
+    return request<{ user: RestaurantUserDTO }>(`/admin/restaurants/${restaurantId}/users`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateTeamUser(
+    restaurantId: string,
+    userId: string,
+    payload: UpdateRestaurantUserInput,
+  ): Promise<{ user: RestaurantUserDTO }> {
+    return request<{ user: RestaurantUserDTO }>(
+      `/admin/restaurants/${restaurantId}/users/${userId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  deleteTeamUser(
+    restaurantId: string,
+    userId: string,
+  ): Promise<{ message: string; userId: string }> {
+    return request<{ message: string; userId: string }>(
+      `/admin/restaurants/${restaurantId}/users/${userId}`,
+      {
+        method: 'DELETE',
+      },
     );
   },
 };

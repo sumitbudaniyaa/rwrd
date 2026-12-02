@@ -4,7 +4,12 @@ import { z } from 'zod';
 import { desc, eq, and, count } from 'drizzle-orm';
 import { withTenantContext } from '../db/rls.js';
 import { supportTickets } from '../db/schema/index.js';
-import { requireAuth, requireTenant } from '../middleware/rbac.js';
+import {
+  RESTAURANT_MANAGEMENT_ROLES,
+  requireAuth,
+  requireRole,
+  requireTenant,
+} from '../middleware/rbac.js';
 import { ValidationError, NotFoundError, BadRequestError } from '../errors/appError.js';
 import { auditService } from '../services/auditService.js';
 
@@ -27,6 +32,7 @@ adminSupportRouter.get(
   '/admin/restaurants/:restaurantId/support/tickets',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -69,6 +75,7 @@ adminSupportRouter.post(
   '/admin/restaurants/:restaurantId/support/tickets',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -137,6 +144,7 @@ adminSupportRouter.get(
   '/admin/restaurants/:restaurantId/support/tickets/:ticketId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;

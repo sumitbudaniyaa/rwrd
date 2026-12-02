@@ -243,4 +243,59 @@ describe('Admin App Scaffolding & Minimal Design System', () => {
 
     expect(screen.queryByText('Staff Roster')).not.toBeInTheDocument();
   });
+
+  it('hides Team & Access and Audit Log for manager role and restricts waiter from Admin Console', async () => {
+    vi.spyOn(api, 'getMe').mockResolvedValueOnce({
+      user: {
+        id: 'usr-mgr-1',
+        email: 'manager@bistro.in',
+        fullName: 'Rohan Manager',
+        role: 'manager',
+        hasActivePlan: true,
+        enabledModules: ['tipping', 'ordering'],
+      },
+      restaurant: {
+        id: 'rest-1',
+        name: 'Bistro',
+        slug: 'bistro',
+        adminLayout: 'sidebar',
+        enabledModules: ['tipping', 'ordering'],
+      },
+    });
+
+    window.history.pushState({}, 'Admin Overview', '/admin');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('QR Management')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Team & Access')).not.toBeInTheDocument();
+    expect(screen.queryByText('Audit Log')).not.toBeInTheDocument();
+
+    vi.spyOn(api, 'getMe').mockResolvedValueOnce({
+      user: {
+        id: 'usr-waiter-1',
+        email: null,
+        staffCode: 'w-01',
+        fullName: 'Arjun Captain',
+        role: 'waiter',
+        hasActivePlan: true,
+        enabledModules: ['ordering'],
+      },
+      restaurant: {
+        id: 'rest-1',
+        name: 'Bistro',
+        slug: 'bistro',
+        enabledModules: ['ordering'],
+      },
+    });
+
+    window.history.pushState({}, 'Admin Overview', '/admin');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Admin Console Access Restricted')).toBeInTheDocument();
+    });
+  });
 });

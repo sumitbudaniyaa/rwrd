@@ -96,7 +96,7 @@ export interface PortalRestaurantsResponse {
 export interface RestaurantOwnerDetails {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
   role: string;
   totpEnabled: boolean;
   isActive: boolean;

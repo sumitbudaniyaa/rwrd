@@ -5,7 +5,13 @@ import { staffRepository } from '../repositories/staffRepository.js';
 import { restaurantRepository } from '../repositories/restaurantRepository.js';
 import { encryptVpa, maskVpa } from '../services/crypto.js';
 import { auditService } from '../services/auditService.js';
-import { requireAuth, requireModule, requireTenant } from '../middleware/rbac.js';
+import {
+  RESTAURANT_MANAGEMENT_ROLES,
+  requireAuth,
+  requireModule,
+  requireRole,
+  requireTenant,
+} from '../middleware/rbac.js';
 import { BadRequestError, NotFoundError } from '../errors/appError.js';
 
 export const adminStaffRouter = Router();
@@ -70,6 +76,7 @@ adminStaffRouter.get(
   '/admin/restaurants/:restaurantId/staff',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -103,6 +110,7 @@ adminStaffRouter.post(
   '/admin/restaurants/:restaurantId/staff',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -176,6 +184,7 @@ adminStaffRouter.get(
   '/admin/restaurants/:restaurantId/staff/:staffId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -214,6 +223,7 @@ adminStaffRouter.put(
   '/admin/restaurants/:restaurantId/staff/:staffId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -312,6 +322,7 @@ adminStaffRouter.delete(
   '/admin/restaurants/:restaurantId/staff/:staffId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -369,6 +380,7 @@ adminStaffRouter.post(
   '/admin/restaurants/:restaurantId/staff/:staffId/toggle-active',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   requireModule('tipping'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

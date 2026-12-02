@@ -218,10 +218,13 @@ To ensure strict separation of concerns, testability, and enterprise maintainabi
 - **Zero Diner Identification**: Diners are completely anonymous. No customer name, email, phone number, or payment card data is ever requested, captured, or stored anywhere in the application or database.
 - **Direct UPI Intent**: Diners interact solely with waiter selection and amount presets before launching out-of-band UPI deep links (`upi://pay`).
 
-### 6.2 Single Restaurant Admin Model
+### 6.2 Multi-Role Restaurant Accounts & Least-Privilege RBAC (`M8-T03`)
 
-- **Strictly One Admin User per Tenant**: A PostgreSQL unique constraint (`uq_restaurant_users_restaurant_id`) enforces that every restaurant has at most one administrator account.
-- **Unified Role**: The previous two-tier `owner` vs `manager` role hierarchy is replaced with a single unified `admin` role with full administrative authority over their restaurant's profile, staff roster, and QR placements.
+- **Role Tiers**: `restaurant_users` supports `admin` (with `'owner'` preserved as an equivalent alias), `manager`, `waiter`, and `kitchen` accounts per restaurant.
+- **Route-Level Enforcement**:
+  - **Owner / Primary Admin (`['admin', 'owner']`)**: User & access management (`/users`), audit logs (`/audit`), billing/subscription checkout (`/admin/billing/*`), and impersonation approvals (`/impersonation-requests/*`).
+  - **Restaurant Management (`['admin', 'owner', 'manager']`)**: Staff roster, QR placements & tables, analytics, venue settings, places search, and support tickets.
+  - **Floor / Kitchen (`waiter`, `kitchen`)**: Denied (`403`) across all `/api/v1/admin/*` endpoints and `apps/admin` screens; authenticates via email+password or tenant-scoped `staffCode` + 4–6 digit Argon2id shift PIN (`POST /api/v1/admin/auth/pin-login`) for dedicated operational portals.
 
 ### 6.3 Motion & Floating Navigation Architecture
 

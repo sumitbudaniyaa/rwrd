@@ -73,7 +73,8 @@ export interface AdminLoginResult {
 
 export interface AuthenticatedUser {
   id: string;
-  email: string;
+  email: string | null;
+  staffCode?: string | null;
   fullName: string;
   role: string;
   restaurantId?: string;
@@ -209,7 +210,9 @@ export class AuthService {
       );
     }
 
-    const isValidPassword = await verifyPassword(plainPassword, user.user.passwordHash);
+    const isValidPassword = user.user.passwordHash
+      ? await verifyPassword(plainPassword, user.user.passwordHash)
+      : false;
     if (!isValidPassword) {
       const nextAttempts = (user.user.failedLoginAttempts ?? 0) + 1;
       const lockedUntil =
@@ -344,9 +347,168 @@ export class AuthService {
       user: {
         id: user.user.id,
         email: user.user.email,
+        staffCode: user.user.staffCode ?? null,
         fullName: user.user.fullName,
         role: user.user.role,
         restaurantId: user.restaurant.id,
+        hasActivePlan: planInfo.hasActivePlan,
+        enabledModules: planInfo.enabledModules,
+        subscriptionStatus: planInfo.subscriptionStatus,
+        inGracePeriod: planInfo.inGracePeriod,
+        currentPeriodEnd: planInfo.currentPeriodEnd,
+        gracePeriodEndsAt: planInfo.gracePeriodEndsAt,
+        lastPlanId: planInfo.lastPlanId,
+      },
+    };
+  }
+
+  /**
+   * Authenticates a floor, kitchen, or manager user using tenant slug, email/staffCode, and 4-6 digit PIN.
+   */
+  async loginAdminByPin(
+    restaurantSlug: string,
+    identifier: string,
+    plainPin: string,
+    metadata?: { ipAddress?: string | undefined; userAgent?: string | undefined } | undefined,
+  ): Promise<AdminLoginResult> {
+    const [restaurant] = await withSystemContext('pin_login_restaurant_lookup', (executor) =>
+      executor
+        .select()
+        .from(restaurants)
+        .where(eq(restaurants.slug, restaurantSlug.toLowerCase().trim()))
+        .limit(1),
+    );
+
+    if (!restaurant || !restaurant.isActive) {
+      throw new UnauthorizedError('Invalid restaurant code, staff ID, or PIN');
+    }
+
+    if (restaurant.isSuspended) {
+      throw new ForbiddenError('Suspended account. Please contact support.', 'ACCOUNT_SUSPENDED');
+    }
+
+    const normalizedId = identifier.toLowerCase().trim();
+    const tenantUsers = await withTenantContext(restaurant.id, (executor) =>
+      executor
+        .select()
+        .from(restaurantUsers)
+        .where(
+          and(
+            eq(restaurantUsers.restaurantId, restaurant.id),
+            eq(restaurantUsers.isActive, true),
+            isNull(restaurantUsers.deletedAt),
+          ),
+        ),
+    );
+
+    const matchedUser = tenantUsers.find(
+      (u) => u.staffCode?.toLowerCase() === normalizedId || u.email?.toLowerCase() === normalizedId,
+    );
+
+    if (!matchedUser || !matchedUser.pinHash) {
+      throw new UnauthorizedError('Invalid restaurant code, staff ID, or PIN');
+    }
+
+    if (matchedUser.lockedUntil && new Date(matchedUser.lockedUntil).getTime() > Date.now()) {
+      throw new RateLimitError(
+        'Account temporarily locked due to multiple failed login attempts. Please try again later.',
+      );
+    }
+
+    const isValidPin = await verifyPassword(plainPin, matchedUser.pinHash);
+    if (!isValidPin) {
+      const nextAttempts = (matchedUser.failedLoginAttempts ?? 0) + 1;
+      const lockedUntil =
+        nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
+          ? new Date(Date.now() + ACCOUNT_LOCKOUT_MS)
+          : null;
+      await withTenantContext(restaurant.id, (executor) =>
+        executor
+          .update(restaurantUsers)
+          .set({
+            failedLoginAttempts: nextAttempts,
+            lockedUntil,
+            updatedAt: new Date(),
+          })
+          .where(eq(restaurantUsers.id, matchedUser.id)),
+      );
+
+      if (lockedUntil) {
+        throw new RateLimitError(
+          'Account temporarily locked due to multiple failed login attempts. Please try again later.',
+        );
+      }
+      throw new UnauthorizedError('Invalid restaurant code, staff ID, or PIN');
+    }
+
+    await withTenantContext(restaurant.id, (executor) =>
+      executor
+        .update(restaurantUsers)
+        .set({
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(restaurantUsers.id, matchedUser.id)),
+    );
+
+    const planInfo = await this.getRestaurantSubscriptionStatus(restaurant.id);
+    if (!planInfo.hasActivePlan) {
+      const isExpired = await accountLifecycleService.isRestaurantExpiredUnpaid(restaurant.id);
+      if (isExpired) {
+        await accountLifecycleService.purgeSingleRestaurant(
+          restaurant.id,
+          'Unpaid account attempted login after 14-day expiration threshold',
+        );
+        throw new UnauthorizedError(
+          'Your 14-day unpaid trial has expired and this account has been deleted.',
+        );
+      }
+    }
+
+    const familyId = randomUUID();
+    const rawRefreshToken = generateSecureToken(32);
+    const refreshTokenHash = hashToken(rawRefreshToken);
+    const adminRefreshMs = parseDurationMs(env.ADMIN_REFRESH_EXPIRES_IN, 7 * 24 * 60 * 60 * 1000);
+    const adminAccessSecs = parseDurationSeconds(env.ADMIN_JWT_EXPIRES_IN, 900);
+    const expiresAt = new Date(Date.now() + adminRefreshMs);
+
+    await withTenantContext(restaurant.id, (executor) =>
+      executor.insert(sessions).values({
+        userType: 'restaurant_user',
+        userId: matchedUser.id,
+        restaurantId: restaurant.id,
+        refreshTokenHash,
+        familyId,
+        ipAddress: metadata?.ipAddress,
+        userAgent: metadata?.userAgent,
+        expiresAt,
+      }),
+    );
+
+    const accessToken = this.generateAccessToken({
+      sub: matchedUser.id,
+      role: matchedUser.role,
+      realm: 'admin',
+      restaurantId: restaurant.id,
+      hasActivePlan: planInfo.hasActivePlan,
+    });
+
+    return {
+      mfaRequired: false,
+      tokens: {
+        accessToken,
+        refreshToken: rawRefreshToken,
+        expiresInSeconds: adminAccessSecs,
+      },
+      user: {
+        id: matchedUser.id,
+        email: matchedUser.email,
+        staffCode: matchedUser.staffCode ?? null,
+        fullName: matchedUser.fullName,
+        role: matchedUser.role,
+        restaurantId: restaurant.id,
         hasActivePlan: planInfo.hasActivePlan,
         enabledModules: planInfo.enabledModules,
         subscriptionStatus: planInfo.subscriptionStatus,

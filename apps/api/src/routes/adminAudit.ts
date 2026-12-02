@@ -4,7 +4,12 @@ import { eq } from 'drizzle-orm';
 import { withTenantContext } from '../db/rls.js';
 import { restaurantUsers } from '../db/schema/index.js';
 import { auditService } from '../services/auditService.js';
-import { requireAuth, requireTenant } from '../middleware/rbac.js';
+import {
+  RESTAURANT_OWNER_ROLES,
+  requireAuth,
+  requireRole,
+  requireTenant,
+} from '../middleware/rbac.js';
 import { ValidationError } from '../errors/appError.js';
 
 export const adminAuditRouter = Router();
@@ -40,6 +45,7 @@ adminAuditRouter.get(
   '/admin/restaurants/:restaurantId/audit',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_OWNER_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;

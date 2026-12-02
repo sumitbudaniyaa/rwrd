@@ -5,7 +5,12 @@ import { qrTokenRepository } from '../repositories/qrTokenRepository.js';
 import { tableRepository } from '../repositories/tableRepository.js';
 import { restaurantRepository } from '../repositories/restaurantRepository.js';
 import { auditService } from '../services/auditService.js';
-import { requireAuth, requireTenant } from '../middleware/rbac.js';
+import {
+  RESTAURANT_MANAGEMENT_ROLES,
+  requireAuth,
+  requireRole,
+  requireTenant,
+} from '../middleware/rbac.js';
 import { NotFoundError } from '../errors/appError.js';
 import { env } from '../config/env.js';
 
@@ -40,6 +45,7 @@ adminQrRouter.get(
   '/admin/restaurants/:restaurantId/qr',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -103,6 +109,7 @@ adminQrRouter.post(
   '/admin/restaurants/:restaurantId/qr/rotate',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -164,6 +171,7 @@ adminQrRouter.post(
   '/admin/restaurants/:restaurantId/tables',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -223,6 +231,7 @@ adminQrRouter.delete(
   '/admin/restaurants/:restaurantId/tables/:tableId',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;

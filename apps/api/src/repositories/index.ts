@@ -1,4 +1,5 @@
 export * from './restaurantRepository.js';
+export * from './restaurantUserRepository.js';
 export * from './staffRepository.js';
 export * from './tableRepository.js';
 export * from './qrTokenRepository.js';

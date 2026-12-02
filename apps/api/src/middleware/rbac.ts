@@ -86,10 +86,17 @@ export function requireAuth(realm: AuthRealm): RequestHandler {
 }
 
 /**
+ * Canonical role sets for Restaurant Realm RBAC enforcement.
+ * Legacy `'owner'` is preserved equivalently alongside `'admin'`.
+ */
+export const RESTAURANT_OWNER_ROLES = ['admin', 'owner'] as const;
+export const RESTAURANT_MANAGEMENT_ROLES = ['admin', 'owner', 'manager'] as const;
+
+/**
  * Requires the authenticated user to possess one of the allowed roles.
  * Must be preceded by `requireAuth()`.
  */
-export function requireRole(allowedRoles: string[]): RequestHandler {
+export function requireRole(allowedRoles: readonly string[]): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       throw new UnauthorizedError('Authentication required');

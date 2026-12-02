@@ -99,30 +99,34 @@ CREATE INDEX idx_restaurants_active ON restaurants(is_active) WHERE is_suspended
 
 ### 3.2 `restaurant_users`
 
-The primary administrator account belonging to a specific restaurant. Structurally enforced to allow **strictly one admin account per restaurant** via `uq_restaurant_users_restaurant_id`.
+Multi-role restaurant team and shift accounts (`admin`, `manager`, `waiter`, `kitchen`, preserving `'owner'` as an equivalent administrative alias). Supports password+TOTP login (with email) and/or tenant-scoped `staff_code` + Argon2id 4–6 digit shift PIN authentication (`M8-T03`).
 
 ```sql
 CREATE TABLE restaurant_users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
-    email VARCHAR(255) NOT NULL,
-    password_hash VARCHAR(255) NOT NULL, -- Argon2id
+    email VARCHAR(255),
+    staff_code VARCHAR(32), -- Tenant-scoped login identifier for shift accounts (waiter/kitchen)
+    password_hash VARCHAR(255), -- Argon2id (nullable for PIN-only shift staff)
+    pin_hash VARCHAR(255), -- Argon2id 4-6 digit shift PIN (nullable)
     full_name VARCHAR(255) NOT NULL,
-    role VARCHAR(50) DEFAULT 'admin' NOT NULL, -- 'admin'
+    role VARCHAR(50) DEFAULT 'admin' NOT NULL, -- 'admin' | 'owner' | 'manager' | 'waiter' | 'kitchen'
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
     totp_secret_encrypted VARCHAR(512),
     totp_enabled BOOLEAN DEFAULT FALSE NOT NULL,
     totp_recovery_codes_hash TEXT[],
     failed_login_attempts INT DEFAULT 0 NOT NULL,
     locked_until TIMESTAMP WITH TIME ZONE,
+    last_login_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
     deleted_at TIMESTAMP WITH TIME ZONE,
-    CONSTRAINT uq_restaurant_users_restaurant_id UNIQUE (restaurant_id),
-    CONSTRAINT uq_restaurant_user_email UNIQUE (email)
+    CONSTRAINT uq_restaurant_user_email UNIQUE (email),
+    CONSTRAINT uq_restaurant_users_tenant_staff_code UNIQUE (restaurant_id, staff_code)
 );
 
 CREATE INDEX idx_restaurant_users_lookup ON restaurant_users(email) WHERE deleted_at IS NULL;
+CREATE INDEX idx_restaurant_users_tenant_role ON restaurant_users(restaurant_id, role) WHERE deleted_at IS NULL;
 ```
 
 ### 3.3 `platform_users`

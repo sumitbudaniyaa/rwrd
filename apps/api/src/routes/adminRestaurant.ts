@@ -17,7 +17,14 @@ import { auditService } from '../services/auditService.js';
 import { authService } from '../services/authService.js';
 import { entitlementService } from '../services/entitlementService.js';
 import { impersonationSessionService } from '../services/impersonationSessionService.js';
-import { requireAuth, requireModule, requireTenant } from '../middleware/rbac.js';
+import {
+  RESTAURANT_MANAGEMENT_ROLES,
+  RESTAURANT_OWNER_ROLES,
+  requireAuth,
+  requireModule,
+  requireRole,
+  requireTenant,
+} from '../middleware/rbac.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/appError.js';
 import { evaluateSubscriptionLifecycle } from '../utils/subscriptionStatus.js';
 import { env } from '../config/env.js';
@@ -69,6 +76,7 @@ adminRestaurantRouter.get(
   '/admin/restaurants/:restaurantId/settings',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -143,6 +151,7 @@ adminRestaurantRouter.put(
   '/admin/restaurants/:restaurantId/settings',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -373,6 +382,7 @@ adminRestaurantRouter.post(
   '/admin/restaurants/:restaurantId/places-search',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   requireModule('reviews'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -539,6 +549,7 @@ adminRestaurantRouter.get(
   '/admin/restaurants/:restaurantId/impersonation-requests/pending',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_OWNER_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -612,6 +623,7 @@ adminRestaurantRouter.post(
   '/admin/restaurants/:restaurantId/impersonation-requests/:requestId/respond',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_OWNER_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = UuidParamSchema.parse(req.params.restaurantId);

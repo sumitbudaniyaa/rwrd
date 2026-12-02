@@ -1686,7 +1686,7 @@ export const RestaurantManagementScreen: React.FC = () => {
                                 {detailsData.owner.fullName}
                               </span>
                               <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">
-                                {detailsData.owner.email}
+                                {detailsData.owner.email ?? '—'}
                               </span>
                             </div>
                             <div className="flex items-center gap-2">

@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Cancel01Icon, Logout01Icon, Menu01Icon } from '@hugeicons/core-free-icons';
 import { useAuth } from '../context/AuthContext.js';
+import { isOwnerAdminRole } from '@tiptable/shared';
 import { FloatingMenu, type MenuItem } from '../components/ui/liquid-morph-floating-menu.js';
 import { SharedLayoutBg } from '../components/motion/shared-layout-bg.js';
 import { Drawer } from '../components/motion/drawer.js';
@@ -24,6 +25,7 @@ export const AdminLayout: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const hasPaid = Boolean(user?.hasActivePlan || user?.subscriptionStatus === 'active');
+  const isOwnerAdmin = !user?.role || isOwnerAdminRole(user.role);
   const activeModules = restaurant?.enabledModules ?? user?.enabledModules;
   const hasExplicitModules = Array.isArray(activeModules);
   const tippingAllowed = !hasExplicitModules || activeModules.includes('tipping');
@@ -90,12 +92,23 @@ export const AdminLayout: React.FC = () => {
         location.pathname.startsWith('/settings') ||
         location.pathname.startsWith('/admin/settings'),
     },
-    {
-      label: 'Audit Log',
-      path: '/audit',
-      active:
-        location.pathname.startsWith('/audit') || location.pathname.startsWith('/admin/audit'),
-    },
+    ...(isOwnerAdmin
+      ? [
+          {
+            label: 'Team & Access',
+            path: '/team',
+            active:
+              location.pathname.startsWith('/team') || location.pathname.startsWith('/admin/team'),
+          },
+          {
+            label: 'Audit Log',
+            path: '/audit',
+            active:
+              location.pathname.startsWith('/audit') ||
+              location.pathname.startsWith('/admin/audit'),
+          },
+        ]
+      : []),
     {
       label: 'Support',
       path: '/support',

@@ -52,9 +52,14 @@ describe('Drizzle Database Schema Definitions', () => {
     expect(restaurants.maxTipInr.default).toBe(10000);
   });
 
-  it('validates billing plans schema defaults', () => {
+  it('validates billing plans schema defaults and multi-role user columns', () => {
     expect(billingPlans.priceInr.default).toBe(99);
     expect(billingPlans.durationMonths.default).toBe(1);
     expect(billingPlans.isActive.default).toBe(true);
+    expect(restaurantUsers.staffCode.name).toBe('staff_code');
+    expect(restaurantUsers.pinHash.name).toBe('pin_hash');
+    expect(restaurantUsers.lastLoginAt.name).toBe('last_login_at');
+    expect(restaurantUsers.email.notNull).toBe(false);
+    expect(restaurantUsers.passwordHash.notNull).toBe(false);
   });
 });

@@ -6,6 +6,23 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-02 - Multi-Role Restaurant Accounts & Shift Staff Auth (`M8-T03`)
+
+- **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Shared Multi-Role Contracts (`@tiptable/shared`)**:
+    - Added [`restaurantUsers.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/restaurantUsers.ts) defining `RESTAURANT_USER_ROLES` (`admin`, `manager`, `waiter`, `kitchen`), `RESTAURANT_ROLE_METADATA`, `normalizeRestaurantRole`, `isOwnerAdminRole`, `isAdministrativeRole`, `StaffCodeSchema`, `ShiftPinSchema`, `CreateRestaurantUserSchema`, `UpdateRestaurantUserSchema`, and `ShiftPinLoginSchema`.
+  - **Database Schema & Live Migration (`apps/api`)**:
+    - Generated [`0010_multi_role_restaurant_users.sql`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/migrations/0010_multi_role_restaurant_users.sql), updated [`restaurantUsers.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/db/schema/restaurantUsers.ts) (dropped `uq_restaurant_users_restaurant_id`, made `email` & `password_hash` nullable, added `staff_code`, Argon2id `pin_hash`, `last_login_at`, `uq_restaurant_users_tenant_staff_code`, and `idx_restaurant_users_tenant_role`), ran `pnpm db:migrate`, and verified PostgreSQL columns and `FORCE ROW LEVEL SECURITY` constraints.
+  - **Team CRUD, Shift PIN Auth & Least-Privilege RBAC (`apps/api`)**:
+    - Added [`restaurantUserRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/restaurantUserRepository.ts), [`adminUsers.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminUsers.ts) (`GET/POST/PATCH/DELETE /api/v1/admin/restaurants/:restaurantId/users` with last-admin/self-lockout protection and immediate Redis/DB session revocation on deactivation, role change, or credential rotation), and `POST /api/v1/admin/auth/pin-login` in [`authAdmin.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/authAdmin.ts) & [`authService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/authService.ts).
+    - Enforced strict route-level `requireRole(...)` (`RESTAURANT_OWNER_ROLES` / `RESTAURANT_MANAGEMENT_ROLES`) across [`rbac.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/middleware/rbac.ts), [`adminUsers.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminUsers.ts), [`adminAudit.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminAudit.ts), [`adminStaff.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminStaff.ts), [`adminQr.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminQr.ts), [`adminAnalytics.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminAnalytics.ts), [`adminSupport.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminSupport.ts), [`adminRestaurant.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminRestaurant.ts), and [`authAdmin.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/authAdmin.ts), and prioritized `admin`/`owner` records in [`portalRestaurants.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/portalRestaurants.ts).
+  - **Admin Team & Access UI + Portal Safety (`apps/admin`, `apps/portal`)**:
+    - Created [`TeamManagementScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/screens/TeamManagementScreen.tsx) (`/team`, `/admin/team`), gated nav links in [`AdminLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/layouts/AdminLayout.tsx), enforced administrative-role blocking in [`ProtectedRoute.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/src/components/ProtectedRoute.tsx), and handled nullable `RestaurantOwnerDetails.email` in Company Portal.
+  - **Verification & Docs**:
+    - Added [`restaurantUsers.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/restaurantUsers.test.ts), [`adminUsers.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/adminUsers.test.ts), and [`teamManagement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/admin/tests/teamManagement.test.tsx); updated `DATA_MODEL.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-01 - Modular Custom Plans & Feature Entitlements (`M8-T02`)
 
 - **Milestone**: Milestone 8 (Brand Alignment, Modular Custom Plans & Multi-Role Foundation)

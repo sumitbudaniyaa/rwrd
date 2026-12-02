@@ -1,7 +1,12 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
 import { analyticsRepository } from '../repositories/analyticsRepository.js';
-import { requireAuth, requireTenant } from '../middleware/rbac.js';
+import {
+  RESTAURANT_MANAGEMENT_ROLES,
+  requireAuth,
+  requireRole,
+  requireTenant,
+} from '../middleware/rbac.js';
 import { ValidationError } from '../errors/appError.js';
 import { env } from '../config/env.js';
 import {
@@ -111,6 +116,7 @@ adminAnalyticsRouter.get(
   '/admin/restaurants/:restaurantId/analytics',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;
@@ -138,6 +144,7 @@ adminAnalyticsRouter.get(
   '/admin/restaurants/:restaurantId/analytics/export',
   requireAuth('admin'),
   requireTenant('restaurantId'),
+  requireRole(RESTAURANT_MANAGEMENT_ROLES),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;

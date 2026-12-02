@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { eq, and, ilike, isNull, desc, sql, or, gte, lt, type SQL } from 'drizzle-orm';
+import { eq, and, ilike, isNull, asc, desc, sql, or, gte, lt, type SQL } from 'drizzle-orm';
 import {
   isValidGoogleReviewUrl,
   normalizeEnabledModules,
@@ -450,7 +450,7 @@ portalRestaurantsRouter.get(
           .from(tables)
           .where(eq(tables.restaurantId, id));
 
-        // Fetch primary owner / admin
+        // Fetch primary owner / admin (prioritizing admin/owner over floor/kitchen users)
         const [owner] = await executor
           .select({
             id: restaurantUsers.id,
@@ -462,8 +462,11 @@ portalRestaurantsRouter.get(
             createdAt: restaurantUsers.createdAt,
           })
           .from(restaurantUsers)
-          .where(eq(restaurantUsers.restaurantId, id))
-          .orderBy(desc(restaurantUsers.createdAt))
+          .where(and(eq(restaurantUsers.restaurantId, id), isNull(restaurantUsers.deletedAt)))
+          .orderBy(
+            sql`CASE WHEN ${restaurantUsers.role} IN ('admin', 'owner') THEN 0 ELSE 1 END`,
+            asc(restaurantUsers.createdAt),
+          )
           .limit(1);
 
         // Fetch subscription & plan info

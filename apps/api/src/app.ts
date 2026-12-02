@@ -14,6 +14,7 @@ import { healthRouter } from './routes/health.js';
 import { publicRouter } from './routes/public.js';
 import { authAdminRouter } from './routes/authAdmin.js';
 import { adminStaffRouter } from './routes/adminStaff.js';
+import { adminUsersRouter } from './routes/adminUsers.js';
 import { adminRestaurantRouter } from './routes/adminRestaurant.js';
 import { adminQrRouter } from './routes/adminQr.js';
 import { adminAnalyticsRouter } from './routes/adminAnalytics.js';
@@ -150,6 +151,7 @@ export function createApp(): Express {
   // Admin Tenant Routes (Gated by active plan requirement)
   app.use('/api/v1/admin/restaurants', requireAuth('admin'), requireActiveSubscription());
   app.use('/api/v1', adminStaffRouter);
+  app.use('/api/v1', adminUsersRouter);
   app.use('/api/v1', adminRestaurantRouter);
   app.use('/api/v1', adminQrRouter);
   app.use('/api/v1', adminAnalyticsRouter);
