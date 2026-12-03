@@ -69,6 +69,7 @@ This runbook defines the verified, step-by-step procedures for local development
    - Restaurant Admin: `http://localhost:3001`
    - Company Portal: `http://localhost:3002`
    - Landing Site: `http://localhost:3003`
+   - Waiter Portal: `http://localhost:3004`
    - API Backend: `http://localhost:4000/api/v1`
 
 ---

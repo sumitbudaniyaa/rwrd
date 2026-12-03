@@ -1053,5 +1053,79 @@ describe('M9-T01 Backend Orders, Order Items & Idempotent Placement Engine', () 
       expect(noModuleRes.status).toBe(403);
       expect(noModuleRes.body.code).toBe('MODULE_NOT_INCLUDED');
     });
+
+    it('exposes sanitized floor POS menu catalog on GET /orders/menu to waiter/admin while denying kitchen and cross-tenant requests', async () => {
+      vi.spyOn(restaurantRepository, 'findActiveById').mockResolvedValue({
+        ...sampleRestaurant,
+        enabledModules: ['ordering'],
+      });
+      vi.spyOn(menuRepository, 'findCategoriesByRestaurant').mockResolvedValue([
+        {
+          id: categoryId,
+          restaurantId,
+          name: 'Mains',
+          description: null,
+          imageUrl: null,
+          sortOrder: 0,
+          isActive: true,
+          itemCount: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      ]);
+      vi.spyOn(menuRepository, 'findMenuItemsByRestaurant').mockResolvedValue([
+        {
+          id: menuItemId,
+          restaurantId,
+          categoryId,
+          name: 'Truffle Naan',
+          description: null,
+          imageUrl: null,
+          basePricePaise: 20000,
+          dietaryType: 'veg',
+          tags: ['bestseller'],
+          prepTimeMinutes: 12,
+          loyaltyPoints: 20,
+          trackStock: true,
+          stockQuantity: 12,
+          lowStockThreshold: 5,
+          isAvailable: true,
+          isFeatured: true,
+          sortOrder: 0,
+          modifierGroups: [],
+          recipeIngredients: [
+            {
+              id: 'rec-1',
+              menuItemId,
+              inventoryItemId: 'inv-1',
+              inventoryItemName: 'Black Truffle Butter',
+              inventoryUnit: 'g',
+              quantityRequired: 20,
+              currentStock: 500,
+            },
+          ],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      ]);
+
+      const waiterMenuRes = await request(app)
+        .get(`/api/v1/admin/restaurants/${restaurantId}/orders/menu`)
+        .set('Authorization', `Bearer ${waiterToken}`);
+      expect(waiterMenuRes.status).toBe(200);
+      expect(waiterMenuRes.body.items).toHaveLength(1);
+      expect(waiterMenuRes.body.items[0].recipeIngredients).toEqual([]);
+      expect(waiterMenuRes.body.items[0].stockQuantity).toBeNull();
+
+      const kitchenMenuRes = await request(app)
+        .get(`/api/v1/admin/restaurants/${restaurantId}/orders/menu`)
+        .set('Authorization', `Bearer ${kitchenToken}`);
+      expect(kitchenMenuRes.status).toBe(403);
+
+      const crossTenantMenuRes = await request(app)
+        .get(`/api/v1/admin/restaurants/${otherRestaurantId}/orders/menu`)
+        .set('Authorization', `Bearer ${waiterToken}`);
+      expect(crossTenantMenuRes.status).toBe(403);
+    });
   });
 });

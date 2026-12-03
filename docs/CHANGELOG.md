@@ -6,6 +6,19 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-03 - Dedicated Waiter Portal (`apps/waiter`) (`M10-T02`)
+
+- **Milestone**: Milestone 10 (Real-Time Bus, Waiter Portal & Kitchen KDS Portal)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Floor POS Catalog Endpoint (`apps/api`)**:
+    - Added read-only `GET /api/v1/admin/restaurants/:restaurantId/orders/menu` in [`adminOrders.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/adminOrders.ts) gated by `RESTAURANT_FLOOR_ROLES` and `requireModule('ordering')` (retaining 86 availability flags while keeping internal recipes/stock masked and keeping management CRUD routes locked to `RESTAURANT_MANAGEMENT_ROLES`), verified in [`orders.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/orders.test.ts).
+  - **Dedicated Waiter Application (`apps/waiter`, Port `3004`)**:
+    - Scaffolded `@tiptable/waiter` with Vite, Tailwind CSS, `@tiptable/ui`, `@hugeicons/react` (`strokeWidth={1.5}`), TanStack Query v5, and `socket.io-client` (`env.ts`, `api.ts`, `AuthContext.tsx`, `RealtimeContext.tsx`, `ProtectedRoute.tsx`).
+    - Built Shift PIN + Email login ([`LoginScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/screens/LoginScreen.tsx)), [`WaiterLayout.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/layouts/WaiterLayout.tsx), [`FloorScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/screens/FloorScreen.tsx), [`OrdersScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/screens/OrdersScreen.tsx), [`TableActionSheet.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/components/TableActionSheet.tsx), [`WaiterCallDrawer.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/components/WaiterCallDrawer.tsx), [`PosOrderBuilderModal.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/components/PosOrderBuilderModal.tsx), and [`BillSettlementDrawer.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/src/components/BillSettlementDrawer.tsx).
+  - **Verification & Docs**:
+    - Added [`auth.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/tests/auth.test.tsx), [`floor.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/tests/floor.test.tsx), and [`posAndSettlement.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/waiter/tests/posAndSettlement.test.tsx); updated `.env.example`, `ENV.md`, `API.md`, `ARCHITECTURE.md`, `RUNBOOK.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-03 - Tenant-Isolated Socket.IO Real-Time Event Hub (`M10-T01`)
 
 - **Milestone**: Milestone 10 (Real-Time Bus, Waiter Portal & Kitchen KDS Portal)

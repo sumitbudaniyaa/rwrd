@@ -6,7 +6,7 @@ This document provides a comprehensive architectural blueprint for **glup (`glup
 
 ## 1. System Overview
 
-glup is organized as a unified monorepo with client applications (`apps/customer`, `apps/admin`, `apps/portal`, `apps/landing`, plus planned `apps/waiter` and `apps/kitchen` portals in Milestone 10), 1 core API service, and 3 shared internal packages.
+glup is organized as a unified monorepo with client applications (`apps/customer`, `apps/admin`, `apps/portal`, `apps/landing`, `apps/waiter`, plus planned `apps/kitchen` KDS portal in Milestone 10), 1 core API service, and 3 shared internal packages.
 
 ```mermaid
 graph TD
@@ -68,6 +68,7 @@ rwrd/
 │   ├── customer/          # Public diner flow (375px mobile-first)
 │   ├── admin/             # Restaurant management portal (beUI + Hugeicons)
 │   ├── portal/            # Platform internal management (Super Admin / Support)
+│   ├── waiter/            # Waiter floor map, POS ordering & counter billing
 │   └── landing/           # Public marketing & lead generation site
 ├── packages/
 │   ├── shared/            # Shared Zod schemas, types, DTO contracts, UPI generators
@@ -275,3 +276,8 @@ To ensure strict separation of concerns, testability, and enterprise maintainabi
 
 - **Authenticated Multi-Tenant Room Boundaries**: Staff sockets authenticate on handshake via `admin`-realm JWTs (validating live impersonation revocation, `RESTAURANT_ORDER_VIEW_ROLES`, active subscription, and `ordering` module access) and auto-join exclusively `restaurant:<id>`, while explicit cross-tenant `room:join` requests fail closed (`FORBIDDEN_CROSS_TENANT`) and increment rejection telemetry.
 - **Isolated Diner Subscriptions & Post-Commit Dispatch**: Customer table sockets presenting active `ordering` QR tokens join only `diner:table:<restaurantId>:<tableId>` and receive sanitized order/call/session payloads (internal staff user IDs stripped), never accessing tenant-wide `restaurant:<id>` feeds. Domain services publish post-commit via `realtimeBus` with sliding-window emit latency metrics (`avgEmitLatencyMs`, `p95EmitLatencyMs`) surfaced on `GET /portal/system/health`, backed by `@socket.io/redis-adapter` with graceful memory fallback when Redis is unreachable.
+
+### 6.11 Dedicated Waiter Floor & POS Portal (`apps/waiter`, `M10-T02`)
+
+- **Floor RBAC & Ordering Entitlement Gating**: Waitstaff authenticate via 4–6 digit Shift PIN (`POST /api/v1/admin/auth/pin-login`) or Email/Password (`POST /api/v1/admin/auth/login`), while both API routes (`RESTAURANT_FLOOR_ROLES` + `requireModule('ordering')`) and `ProtectedRoute` reject `kitchen` accounts and venues without an active `'ordering'` subscription.
+- **Live Floor Operations & Least-Privilege POS**: `RealtimeContext` maintains a tenant-scoped Socket.IO subscription triggering instant query invalidation and toast alerts for incoming Waiter Calls (`waiter_call:created`) and kitchen-ready orders (`order:status_changed`). Waiters operate a live floor table map (`vacant`, `occupied`, `billing`, `reserved`), Waiter Call acknowledgment/resolution drawer, sanitized table-side POS builder (`GET /orders/menu`, modifier customization, 86'd locks, idempotent KOT submission), and counter settlement/table-freeing controls.

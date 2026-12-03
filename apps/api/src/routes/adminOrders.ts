@@ -2,13 +2,14 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import {
   CancelOrderSchema,
+  DietaryTypeSchema,
   OrderStatusSchema,
   PlaceStaffOrderSchema,
   RecordCounterPaymentSchema,
   UpdateOrderItemStatusSchema,
   UpdateOrderStatusSchema,
 } from '@tiptable/shared';
-import { BadRequestError } from '../errors/appError.js';
+import { BadRequestError, ValidationError } from '../errors/appError.js';
 import {
   RESTAURANT_FLOOR_ROLES,
   RESTAURANT_ORDER_VIEW_ROLES,
@@ -77,6 +78,49 @@ adminOrdersRouter.get(
       });
 
       res.status(200).json({ orders: ordersList });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/admin/restaurants/:restaurantId/orders/menu
+ * Read-only floor POS menu catalog accessible to waitstaff & managers (masks internal recipe costs).
+ */
+adminOrdersRouter.get(
+  '/admin/restaurants/:restaurantId/orders/menu',
+  requireAuth('admin'),
+  requireTenant('restaurantId'),
+  requireRole(RESTAURANT_FLOOR_ROLES),
+  requireModule('ordering'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId = parseUuidParam(req.params.restaurantId, 'restaurantId');
+      const categoryId =
+        typeof req.query.categoryId === 'string' && req.query.categoryId.trim() !== ''
+          ? parseUuidParam(req.query.categoryId.trim(), 'categoryId')
+          : undefined;
+      const dietaryRaw =
+        typeof req.query.dietaryType === 'string' && req.query.dietaryType.trim() !== ''
+          ? req.query.dietaryType.trim()
+          : undefined;
+      if (dietaryRaw && !DietaryTypeSchema.safeParse(dietaryRaw).success) {
+        throw new ValidationError('Invalid dietaryType filter');
+      }
+      const search =
+        typeof req.query.search === 'string' && req.query.search.trim() !== ''
+          ? req.query.search.trim()
+          : undefined;
+
+      const catalog = await orderService.getPublicMenu(restaurantId, {
+        categoryId,
+        dietaryType: dietaryRaw ? DietaryTypeSchema.parse(dietaryRaw) : undefined,
+        search,
+        includeUnavailable: true,
+      });
+
+      res.status(200).json(catalog);
     } catch (error) {
       next(error);
     }
