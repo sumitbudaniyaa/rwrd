@@ -19,8 +19,10 @@ import {
   type AdminLayout as AdminLayoutStyle,
   type PlanModuleKey,
 } from '@tiptable/shared';
+import { ModuleLockedCard } from '../components/ModuleLockedCard.js';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
+import { resolveAdminModules } from '../lib/modules.js';
 import {
   api,
   ApiError,
@@ -86,6 +88,11 @@ export const SettingsScreen: React.FC = () => {
   });
 
   const savedSettings = data?.restaurant;
+  const { tippingAllowed, reviewsAllowed } = resolveAdminModules({
+    subscriptionModules: data?.subscription?.enabledModules,
+    restaurantModules: data?.restaurant?.enabledModules ?? restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
 
   // Populate form from API query
   useEffect(() => {
@@ -720,363 +727,389 @@ export const SettingsScreen: React.FC = () => {
         </SlideUp>
 
         {/* Section 2: Google Review Link */}
-        <SlideUp delay={100}>
-          <div className="p-6 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs space-y-4 hover:shadow-xs transition-all duration-200">
-            <div className="border-b border-stone-100 dark:border-stone-800 pb-3">
-              <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
-                google review integration
-              </h3>
-              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                Diners tap &quot;Review us&quot; to go straight to your official Google review
-                submission screen.
-              </p>
-            </div>
+        {reviewsAllowed ? (
+          <SlideUp delay={100}>
+            <div className="p-6 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs space-y-4 hover:shadow-xs transition-all duration-200">
+              <div className="border-b border-stone-100 dark:border-stone-800 pb-3">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                  google review integration
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                  Diners tap &quot;Review us&quot; to go straight to your official Google review
+                  submission screen.
+                </p>
+              </div>
 
-            <div className="space-y-3">
-              {!isEditingGoogleReview ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 block uppercase tracking-wider">
-                      Google Review URL <span className="text-rose-500">*</span>
-                    </span>
-                    {googleReviewUrl ? (
-                      <a
-                        href={googleReviewUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="cursor-pointer text-xs font-mono text-stone-800 dark:text-stone-200 hover:text-stone-950 dark:hover:text-white truncate block mt-0.5 underline underline-offset-2"
-                      >
-                        {googleReviewUrl}
-                      </a>
-                    ) : (
-                      <span className="text-xs text-stone-400 dark:text-stone-500 block mt-0.5">
-                        Not configured
+              <div className="space-y-3">
+                {!isEditingGoogleReview ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 block uppercase tracking-wider">
+                        Google Review URL <span className="text-rose-500">*</span>
                       </span>
-                    )}
+                      {googleReviewUrl ? (
+                        <a
+                          href={googleReviewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="cursor-pointer text-xs font-mono text-stone-800 dark:text-stone-200 hover:text-stone-950 dark:hover:text-white truncate block mt-0.5 underline underline-offset-2"
+                        >
+                          {googleReviewUrl}
+                        </a>
+                      ) : (
+                        <span className="text-xs text-stone-400 dark:text-stone-500 block mt-0.5">
+                          Not configured
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <MotionButton
+                        variant={googleReviewUrl ? 'outline' : 'primary'}
+                        size="sm"
+                        onClick={handleOpenGenerator}
+                        className="px-3 py-1.5 text-xs flex items-center gap-1.5"
+                      >
+                        <HugeiconsIcon
+                          icon={Search01Icon}
+                          className="w-3.5 h-3.5"
+                          strokeWidth={1.5}
+                        />
+                        <span>{googleReviewUrl ? 'Find on Google' : 'Generate Review Link'}</span>
+                      </MotionButton>
+                      <MotionButton
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsEditingGoogleReview(true)}
+                        className="px-3 py-1.5 text-xs"
+                      >
+                        Edit
+                      </MotionButton>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <MotionButton
-                      variant={googleReviewUrl ? 'outline' : 'primary'}
-                      size="sm"
-                      onClick={handleOpenGenerator}
-                      className="px-3 py-1.5 text-xs flex items-center gap-1.5"
-                    >
-                      <HugeiconsIcon
-                        icon={Search01Icon}
-                        className="w-3.5 h-3.5"
-                        strokeWidth={1.5}
+                ) : (
+                  <div className="space-y-3 p-4 rounded-xl border border-stone-300/80 dark:border-stone-700 bg-white dark:bg-stone-950 shadow-2xs">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
+                          Google Review URL <span className="text-rose-500">*</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleOpenGenerator}
+                          className="text-[11px] text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white font-medium underline underline-offset-2 flex items-center gap-1 cursor-pointer"
+                        >
+                          <HugeiconsIcon
+                            icon={Search01Icon}
+                            className="w-3 h-3"
+                            strokeWidth={1.5}
+                          />
+                          <span>Find restaurant on Google</span>
+                        </button>
+                      </div>
+                      <input
+                        type="url"
+                        required
+                        autoFocus
+                        value={googleReviewUrl}
+                        onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                        placeholder="https://maps.app.goo.gl/... or https://search.google.com/local/writereview?placeid=..."
+                        className={`w-full px-3 py-2 rounded-xl text-xs border font-mono outline-none transition-all duration-150 ${
+                          !isGoogleUrlValid
+                            ? 'border-rose-400 dark:border-rose-500 bg-rose-50/30 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 focus:border-rose-500 focus:shadow-[0_0_0_3px_rgba(244,63,94,0.08)]'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 placeholder:font-sans placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)]'
+                        }`}
                       />
-                      <span>{googleReviewUrl ? 'Find on Google' : 'Generate Review Link'}</span>
-                    </MotionButton>
+                      {!isGoogleUrlValid && (
+                        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                          URL must be an official Google Maps / Business link (maps.app.goo.gl,
+                          g.page/r/, or google.com).
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-stone-100 dark:border-stone-800">
+                      <MotionButton
+                        variant="ghost"
+                        size="sm"
+                        disabled={savingField === 'googleReviewUrl'}
+                        onClick={() => {
+                          setGoogleReviewUrl(savedSettings?.googleReviewUrl || '');
+                          setIsEditingGoogleReview(false);
+                        }}
+                        className="px-3 py-1.5 text-xs text-stone-600 dark:text-stone-400"
+                      >
+                        Cancel
+                      </MotionButton>
+                      <MotionButton
+                        variant="primary"
+                        size="sm"
+                        disabled={!isGoogleDirty || savingField === 'googleReviewUrl'}
+                        isLoading={savingField === 'googleReviewUrl'}
+                        onClick={handleSaveGoogleReview}
+                        className="px-3.5 py-1.5 text-xs"
+                      >
+                        Save
+                      </MotionButton>
+                    </div>
+                  </div>
+                )}
+
+                {/* Policy Invariant Banner */}
+                <div className="p-3.5 rounded-xl bg-stone-50/80 dark:bg-stone-950/60 border border-stone-200/70 dark:border-stone-800 text-[11px] text-stone-600 dark:text-stone-300 leading-relaxed">
+                  <strong>Google Policy Compliance:</strong> Reviews are completely un-gated. The
+                  review button redirects straight to Google with no intermediaries or incentives.
+                </div>
+              </div>
+            </div>
+          </SlideUp>
+        ) : (
+          <SlideUp delay={100}>
+            <ModuleLockedCard
+              moduleKey="reviews"
+              compact
+              title="Google Review Integration Locked"
+              description="Add the Google Reviews Booster module to configure your Google Maps review link and diner review prompt."
+            />
+          </SlideUp>
+        )}
+
+        {/* Section 3: Tip Presets & Bounds */}
+        {tippingAllowed ? (
+          <SlideUp delay={150}>
+            <div className="p-6 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs space-y-5 hover:shadow-xs transition-all duration-200">
+              <div className="border-b border-stone-100 dark:border-stone-800 pb-3">
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                  tip presets & bounds
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                  Configure quick-pick chip amounts (1-6 chips) and operational limits in Indian
+                  Rupees (INR).
+                </p>
+              </div>
+
+              {/* Field 4: Quick-Pick Chips */}
+              <div className="space-y-3">
+                {!isEditingTipPresets ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
+                    <div>
+                      <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 block uppercase tracking-wider mb-2">
+                        Quick-Pick Tip Chips (INR)
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {tipPresets.map((preset) => (
+                          <span
+                            key={preset}
+                            className="inline-flex items-center px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700 text-xs font-semibold text-stone-800 dark:text-stone-200 shadow-2xs"
+                          >
+                            ₹{preset}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                     <MotionButton
                       variant="outline"
                       size="sm"
-                      onClick={() => setIsEditingGoogleReview(true)}
-                      className="px-3 py-1.5 text-xs"
+                      onClick={() => setIsEditingTipPresets(true)}
+                      className="px-3 py-1.5 text-xs shrink-0 self-start sm:self-auto"
                     >
                       Edit
                     </MotionButton>
                   </div>
-                </div>
-              ) : (
-                <div className="space-y-3 p-4 rounded-xl border border-stone-300/80 dark:border-stone-700 bg-white dark:bg-stone-950 shadow-2xs">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
-                        Google Review URL <span className="text-rose-500">*</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleOpenGenerator}
-                        className="text-[11px] text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white font-medium underline underline-offset-2 flex items-center gap-1 cursor-pointer"
-                      >
-                        <HugeiconsIcon icon={Search01Icon} className="w-3 h-3" strokeWidth={1.5} />
-                        <span>Find restaurant on Google</span>
-                      </button>
-                    </div>
-                    <input
-                      type="url"
-                      required
-                      autoFocus
-                      value={googleReviewUrl}
-                      onChange={(e) => setGoogleReviewUrl(e.target.value)}
-                      placeholder="https://maps.app.goo.gl/... or https://search.google.com/local/writereview?placeid=..."
-                      className={`w-full px-3 py-2 rounded-xl text-xs border font-mono outline-none transition-all duration-150 ${
-                        !isGoogleUrlValid
-                          ? 'border-rose-400 dark:border-rose-500 bg-rose-50/30 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 focus:border-rose-500 focus:shadow-[0_0_0_3px_rgba(244,63,94,0.08)]'
-                          : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 placeholder:font-sans placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)]'
-                      }`}
-                    />
-                    {!isGoogleUrlValid && (
-                      <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                        URL must be an official Google Maps / Business link (maps.app.goo.gl,
-                        g.page/r/, or google.com).
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-stone-100 dark:border-stone-800">
-                    <MotionButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={savingField === 'googleReviewUrl'}
-                      onClick={() => {
-                        setGoogleReviewUrl(savedSettings?.googleReviewUrl || '');
-                        setIsEditingGoogleReview(false);
-                      }}
-                      className="px-3 py-1.5 text-xs text-stone-600 dark:text-stone-400"
-                    >
-                      Cancel
-                    </MotionButton>
-                    <MotionButton
-                      variant="primary"
-                      size="sm"
-                      disabled={!isGoogleDirty || savingField === 'googleReviewUrl'}
-                      isLoading={savingField === 'googleReviewUrl'}
-                      onClick={handleSaveGoogleReview}
-                      className="px-3.5 py-1.5 text-xs"
-                    >
-                      Save
-                    </MotionButton>
-                  </div>
-                </div>
-              )}
-
-              {/* Policy Invariant Banner */}
-              <div className="p-3.5 rounded-xl bg-stone-50/80 dark:bg-stone-950/60 border border-stone-200/70 dark:border-stone-800 text-[11px] text-stone-600 dark:text-stone-300 leading-relaxed">
-                <strong>Google Policy Compliance:</strong> Reviews are completely un-gated. The
-                review button redirects straight to Google with no intermediaries or incentives.
-              </div>
-            </div>
-          </div>
-        </SlideUp>
-
-        {/* Section 3: Tip Presets & Bounds */}
-        <SlideUp delay={150}>
-          <div className="p-6 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs space-y-5 hover:shadow-xs transition-all duration-200">
-            <div className="border-b border-stone-100 dark:border-stone-800 pb-3">
-              <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
-                tip presets & bounds
-              </h3>
-              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                Configure quick-pick chip amounts (1-6 chips) and operational limits in Indian
-                Rupees (INR).
-              </p>
-            </div>
-
-            {/* Field 4: Quick-Pick Chips */}
-            <div className="space-y-3">
-              {!isEditingTipPresets ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
-                  <div>
-                    <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 block uppercase tracking-wider mb-2">
-                      Quick-Pick Tip Chips (INR)
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {tipPresets.map((preset) => (
-                        <span
-                          key={preset}
-                          className="inline-flex items-center px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700 text-xs font-semibold text-stone-800 dark:text-stone-200 shadow-2xs"
-                        >
-                          ₹{preset}
+                ) : (
+                  <div className="space-y-3 p-4 rounded-xl border border-stone-300/80 dark:border-stone-700 bg-white dark:bg-stone-950 shadow-2xs">
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-2">
+                        Quick-Pick Tip Chips (INR){' '}
+                        <span className="text-[11px] text-stone-400 dark:text-stone-500 font-normal">
+                          (1–6 chips)
                         </span>
-                      ))}
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {tipPresets.map((preset) => (
+                          <div
+                            key={preset}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700 text-xs font-semibold text-stone-800 dark:text-stone-200 shadow-2xs"
+                          >
+                            <span>₹{preset}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePreset(preset)}
+                              aria-label={`Remove ₹${preset}`}
+                              className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                            >
+                              <HugeiconsIcon
+                                icon={Cancel01Icon}
+                                className="w-3.5 h-3.5"
+                                strokeWidth={1.5}
+                              />
+                            </button>
+                          </div>
+                        ))}
+
+                        {tipPresets.length < 6 && (
+                          <div className="inline-flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min="1"
+                              max="10000"
+                              value={newPresetValue}
+                              onChange={(e) => setNewPresetValue(e.target.value)}
+                              placeholder="+ Add ₹"
+                              className="w-24 px-2.5 py-1.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)] transition-all duration-150"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddPreset}
+                              className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+                              title="Add chip"
+                            >
+                              <HugeiconsIcon
+                                icon={Add01Icon}
+                                className="w-3.5 h-3.5"
+                                strokeWidth={1.5}
+                              />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-stone-100 dark:border-stone-800">
+                      <MotionButton
+                        variant="ghost"
+                        size="sm"
+                        disabled={savingField === 'tipPresets'}
+                        onClick={() => {
+                          setTipPresets(savedSettings?.tipPresets || [20, 50, 100, 200]);
+                          setNewPresetValue('');
+                          setIsEditingTipPresets(false);
+                        }}
+                        className="px-3 py-1.5 text-xs text-stone-600 dark:text-stone-400"
+                      >
+                        Cancel
+                      </MotionButton>
+                      <MotionButton
+                        variant="primary"
+                        size="sm"
+                        disabled={!isPresetsDirty || savingField === 'tipPresets'}
+                        isLoading={savingField === 'tipPresets'}
+                        onClick={handleSavePresets}
+                        className="px-3.5 py-1.5 text-xs"
+                      >
+                        Save
+                      </MotionButton>
                     </div>
                   </div>
-                  <MotionButton
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsEditingTipPresets(true)}
-                    className="px-3 py-1.5 text-xs shrink-0 self-start sm:self-auto"
-                  >
-                    Edit
-                  </MotionButton>
-                </div>
-              ) : (
-                <div className="space-y-3 p-4 rounded-xl border border-stone-300/80 dark:border-stone-700 bg-white dark:bg-stone-950 shadow-2xs">
-                  <div>
-                    <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-2">
-                      Quick-Pick Tip Chips (INR){' '}
-                      <span className="text-[11px] text-stone-400 dark:text-stone-500 font-normal">
-                        (1–6 chips)
-                      </span>
-                    </label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {tipPresets.map((preset) => (
-                        <div
-                          key={preset}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700 text-xs font-semibold text-stone-800 dark:text-stone-200 shadow-2xs"
-                        >
-                          <span>₹{preset}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePreset(preset)}
-                            aria-label={`Remove ₹${preset}`}
-                            className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
-                          >
-                            <HugeiconsIcon
-                              icon={Cancel01Icon}
-                              className="w-3.5 h-3.5"
-                              strokeWidth={1.5}
-                            />
-                          </button>
-                        </div>
-                      ))}
+                )}
+              </div>
 
-                      {tipPresets.length < 6 && (
-                        <div className="inline-flex items-center gap-1.5">
+              {/* Field 5: Min and Max Limits */}
+              <div className="pt-2">
+                {!isEditingTipBounds ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
+                    <div>
+                      <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 block uppercase tracking-wider">
+                        Tipping Limits (INR)
+                      </span>
+                      <span className="text-sm font-semibold text-stone-900 dark:text-stone-100 mt-0.5 block">
+                        Min: ₹{minTipInr} · Max: ₹{maxTipInr}
+                      </span>
+                    </div>
+                    <MotionButton
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsEditingTipBounds(true)}
+                      className="px-3 py-1.5 text-xs shrink-0 self-start sm:self-auto"
+                    >
+                      Edit
+                    </MotionButton>
+                  </div>
+                ) : (
+                  <div className="space-y-3 p-4 rounded-xl border border-stone-300/80 dark:border-stone-700 bg-white dark:bg-stone-950 shadow-2xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
+                          Minimum Tip (INR)
+                        </label>
+                        <div className="relative">
+                          <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-xs text-stone-400 dark:text-stone-500">
+                            ₹
+                          </span>
                           <input
                             type="number"
                             min="1"
-                            max="10000"
-                            value={newPresetValue}
-                            onChange={(e) => setNewPresetValue(e.target.value)}
-                            placeholder="+ Add ₹"
-                            className="w-24 px-2.5 py-1.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)] transition-all duration-150"
+                            max={maxTipInr}
+                            required
+                            value={minTipInr}
+                            onChange={(e) => setMinTipInr(parseInt(e.target.value, 10) || 1)}
+                            className="w-full pl-7 pr-3 py-2 rounded-xl text-xs border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)] transition-all duration-150"
                           />
-                          <button
-                            type="button"
-                            onClick={handleAddPreset}
-                            className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-                            title="Add chip"
-                          >
-                            <HugeiconsIcon
-                              icon={Add01Icon}
-                              className="w-3.5 h-3.5"
-                              strokeWidth={1.5}
-                            />
-                          </button>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-stone-100 dark:border-stone-800">
-                    <MotionButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={savingField === 'tipPresets'}
-                      onClick={() => {
-                        setTipPresets(savedSettings?.tipPresets || [20, 50, 100, 200]);
-                        setNewPresetValue('');
-                        setIsEditingTipPresets(false);
-                      }}
-                      className="px-3 py-1.5 text-xs text-stone-600 dark:text-stone-400"
-                    >
-                      Cancel
-                    </MotionButton>
-                    <MotionButton
-                      variant="primary"
-                      size="sm"
-                      disabled={!isPresetsDirty || savingField === 'tipPresets'}
-                      isLoading={savingField === 'tipPresets'}
-                      onClick={handleSavePresets}
-                      className="px-3.5 py-1.5 text-xs"
-                    >
-                      Save
-                    </MotionButton>
-                  </div>
-                </div>
-              )}
-            </div>
+                      </div>
 
-            {/* Field 5: Min and Max Limits */}
-            <div className="pt-2">
-              {!isEditingTipBounds ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-stone-200/70 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-950/50">
-                  <div>
-                    <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 block uppercase tracking-wider">
-                      Tipping Limits (INR)
-                    </span>
-                    <span className="text-sm font-semibold text-stone-900 dark:text-stone-100 mt-0.5 block">
-                      Min: ₹{minTipInr} · Max: ₹{maxTipInr}
-                    </span>
-                  </div>
-                  <MotionButton
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsEditingTipBounds(true)}
-                    className="px-3 py-1.5 text-xs shrink-0 self-start sm:self-auto"
-                  >
-                    Edit
-                  </MotionButton>
-                </div>
-              ) : (
-                <div className="space-y-3 p-4 rounded-xl border border-stone-300/80 dark:border-stone-700 bg-white dark:bg-stone-950 shadow-2xs">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                      <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
-                        Minimum Tip (INR)
-                      </label>
-                      <div className="relative">
-                        <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-xs text-stone-400 dark:text-stone-500">
-                          ₹
-                        </span>
-                        <input
-                          type="number"
-                          min="1"
-                          max={maxTipInr}
-                          required
-                          value={minTipInr}
-                          onChange={(e) => setMinTipInr(parseInt(e.target.value, 10) || 1)}
-                          className="w-full pl-7 pr-3 py-2 rounded-xl text-xs border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)] transition-all duration-150"
-                        />
+                      <div className="space-y-1">
+                        <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
+                          Maximum Tip (INR)
+                        </label>
+                        <div className="relative">
+                          <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-xs text-stone-400 dark:text-stone-500">
+                            ₹
+                          </span>
+                          <input
+                            type="number"
+                            min={minTipInr}
+                            max="50000"
+                            required
+                            value={maxTipInr}
+                            onChange={(e) => setMaxTipInr(parseInt(e.target.value, 10) || 10000)}
+                            className="w-full pl-7 pr-3 py-2 rounded-xl text-xs border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)] transition-all duration-150"
+                          />
+                        </div>
                       </div>
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
-                        Maximum Tip (INR)
-                      </label>
-                      <div className="relative">
-                        <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-xs text-stone-400 dark:text-stone-500">
-                          ₹
-                        </span>
-                        <input
-                          type="number"
-                          min={minTipInr}
-                          max="50000"
-                          required
-                          value={maxTipInr}
-                          onChange={(e) => setMaxTipInr(parseInt(e.target.value, 10) || 10000)}
-                          className="w-full pl-7 pr-3 py-2 rounded-xl text-xs border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:shadow-[0_0_0_3px_rgba(0,0,0,0.04)] dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.06)] transition-all duration-150"
-                        />
-                      </div>
+                    {minTipInr > maxTipInr && (
+                      <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                        Minimum tip cannot exceed maximum tip.
+                      </p>
+                    )}
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-stone-100 dark:border-stone-800">
+                      <MotionButton
+                        variant="ghost"
+                        size="sm"
+                        disabled={savingField === 'tipBounds'}
+                        onClick={() => {
+                          setMinTipInr(savedSettings?.minTipInr || 10);
+                          setMaxTipInr(savedSettings?.maxTipInr || 5000);
+                          setIsEditingTipBounds(false);
+                        }}
+                        className="px-3 py-1.5 text-xs text-stone-600 dark:text-stone-400"
+                      >
+                        Cancel
+                      </MotionButton>
+                      <MotionButton
+                        variant="primary"
+                        size="sm"
+                        disabled={!isBoundsDirty || savingField === 'tipBounds'}
+                        isLoading={savingField === 'tipBounds'}
+                        onClick={handleSaveBounds}
+                        className="px-3.5 py-1.5 text-xs"
+                      >
+                        Save
+                      </MotionButton>
                     </div>
                   </div>
-                  {minTipInr > maxTipInr && (
-                    <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                      Minimum tip cannot exceed maximum tip.
-                    </p>
-                  )}
-                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-stone-100 dark:border-stone-800">
-                    <MotionButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={savingField === 'tipBounds'}
-                      onClick={() => {
-                        setMinTipInr(savedSettings?.minTipInr || 10);
-                        setMaxTipInr(savedSettings?.maxTipInr || 5000);
-                        setIsEditingTipBounds(false);
-                      }}
-                      className="px-3 py-1.5 text-xs text-stone-600 dark:text-stone-400"
-                    >
-                      Cancel
-                    </MotionButton>
-                    <MotionButton
-                      variant="primary"
-                      size="sm"
-                      disabled={!isBoundsDirty || savingField === 'tipBounds'}
-                      isLoading={savingField === 'tipBounds'}
-                      onClick={handleSaveBounds}
-                      className="px-3.5 py-1.5 text-xs"
-                    >
-                      Save
-                    </MotionButton>
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        </SlideUp>
+          </SlideUp>
+        ) : (
+          <SlideUp delay={150}>
+            <ModuleLockedCard
+              moduleKey="tipping"
+              compact
+              title="Tip Presets & Bounds Locked"
+              description="Add Direct UPI Tipping to configure quick-pick tip chips and min/max tipping amounts."
+            />
+          </SlideUp>
+        )}
 
         {/* Section 5: Guest Experience Controls */}
         <SlideUp delay={250}>

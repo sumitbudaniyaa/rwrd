@@ -4,16 +4,22 @@ import { useQuery } from '@tanstack/react-query';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
   Alert01Icon,
+  ArrowRight01Icon,
+  ArrowUpRight01Icon,
+  PackageAdd01Icon,
   QrCodeIcon,
-  UserGroupIcon,
+  Restaurant01Icon,
   SentIcon,
   StarIcon,
-  ArrowRight01Icon,
+  Tag01Icon,
+  UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import { SlideUp, StaggerList, Badge } from '@tiptable/ui';
+import { adminEnv } from '../config/env.js';
 import { MotionButton } from '../components/motion/button.js';
 import { RenewSubscriptionModal } from '../components/RenewSubscriptionModal.js';
 import { useAuth } from '../context/AuthContext.js';
+import { resolveAdminModules } from '../lib/modules.js';
 import { api } from '../services/api.js';
 
 function formatGraceTimeRemaining(
@@ -61,6 +67,11 @@ export const DashboardOverview: React.FC = () => {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [isRenewModalOpen, setIsRenewModalOpen] = useState(false);
 
+  const { tippingAllowed, reviewsAllowed, orderingAllowed } = resolveAdminModules({
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
+
   useEffect(() => {
     if (!user?.inGracePeriod) return;
     setNowMs(Date.now());
@@ -107,14 +118,156 @@ export const DashboardOverview: React.FC = () => {
       if (!restaurant?.id) return Promise.reject(new Error('Restaurant not selected'));
       return api.getStaffList(restaurant.id);
     },
-    enabled: Boolean(restaurant?.id),
+    enabled: Boolean(restaurant?.id) && tippingAllowed,
     staleTime: 30000,
   });
 
+  const { data: ordersData, isLoading: isOrdersLoading } = useQuery({
+    queryKey: ['admin-overview-orders', restaurant?.id],
+    queryFn: () => {
+      if (!restaurant?.id) return Promise.reject(new Error('Restaurant not selected'));
+      return api.getOrders(restaurant.id, { limit: 100 });
+    },
+    enabled: Boolean(restaurant?.id) && orderingAllowed,
+    staleTime: 15000,
+  });
+
+  const { data: menuData, isLoading: isMenuLoading } = useQuery({
+    queryKey: ['admin-menu-catalog', restaurant?.id],
+    queryFn: () => {
+      if (!restaurant?.id) return Promise.reject(new Error('Restaurant not selected'));
+      return api.getMenuCatalog(restaurant.id);
+    },
+    enabled: Boolean(restaurant?.id) && orderingAllowed,
+    staleTime: 30000,
+  });
+
+  const { data: inventoryData, isLoading: isInventoryLoading } = useQuery({
+    queryKey: ['admin-inventory', restaurant?.id],
+    queryFn: () => {
+      if (!restaurant?.id) return Promise.reject(new Error('Restaurant not selected'));
+      return api.getInventory(restaurant.id);
+    },
+    enabled: Boolean(restaurant?.id) && orderingAllowed,
+    staleTime: 30000,
+  });
+
+  const { data: floorData, isLoading: isFloorLoading } = useQuery({
+    queryKey: ['admin-table-floor', restaurant?.id],
+    queryFn: () => {
+      if (!restaurant?.id) return Promise.reject(new Error('Restaurant not selected'));
+      return api.getFloorState(restaurant.id);
+    },
+    enabled: Boolean(restaurant?.id) && orderingAllowed,
+    staleTime: 15000,
+  });
+
   const hasNoStaff =
-    !isStaffLoading && staffData?.staff !== undefined && staffData.staff.length === 0;
+    tippingAllowed &&
+    !isStaffLoading &&
+    staffData?.staff !== undefined &&
+    staffData.staff.length === 0;
+
+  // Derived Ordering KPIs
+  const ordersList = ordersData?.orders ?? [];
+  const activeOrders = ordersList.filter(
+    (o) =>
+      o.status === 'pending' ||
+      o.status === 'confirmed' ||
+      o.status === 'preparing' ||
+      o.status === 'ready',
+  );
+  const readyOrdersCount = activeOrders.filter((o) => o.status === 'ready').length;
+  const inKitchenCount = activeOrders.length - readyOrdersCount;
+
+  const menuItems = menuData?.items ?? [];
+  const unavailableDishes = menuItems.filter((item) => !item.isAvailable);
+  const availableDishesCount = menuItems.length - unavailableDishes.length;
+
+  const inventoryItems = inventoryData?.items ?? [];
+  const lowStockItems = inventoryItems.filter(
+    (i) => i.isLowStock || (i.isActive && i.currentStock <= 0),
+  );
+  const lowStockCount = inventoryData?.summary?.lowStockCount ?? lowStockItems.length;
+  const outOfStockCount = inventoryData?.summary?.outOfStockCount ?? 0;
+  const totalStockAlerts = Math.max(lowStockCount, outOfStockCount);
+
+  const floorSummary = floorData?.summary;
+  const occupiedTables = (floorSummary?.occupiedCount ?? 0) + (floorSummary?.billingCount ?? 0);
+  const totalTables = floorSummary?.totalTables ?? 0;
+  const pendingWaiterCalls = floorSummary?.pendingCallsCount ?? 0;
+
+  const overviewSubtitle = orderingAllowed
+    ? tippingAllowed || reviewsAllowed
+      ? "Live overview of your restaurant's ordering queue, waitstaff tipping, and Google reviews."
+      : "Live overview of your restaurant's ordering queue, digital menu, floor occupancy, and stock."
+    : !tippingAllowed && reviewsAllowed
+      ? "Here is your restaurant's QR scan and direct Google review performance overview."
+      : "Here is your restaurant's direct tipping and Google review performance overview.";
 
   const stats: StatItem[] = [
+    ...(orderingAllowed
+      ? [
+          {
+            title: 'Active Orders',
+            value: isOrdersLoading ? '...' : activeOrders.length.toLocaleString('en-IN'),
+            change:
+              readyOrdersCount > 0
+                ? `${readyOrdersCount} ready to serve`
+                : inKitchenCount > 0
+                  ? `${inKitchenCount} in kitchen`
+                  : 'Queue clear',
+            icon: Restaurant01Icon,
+            badgeVariant: (readyOrdersCount > 0
+              ? 'accent'
+              : activeOrders.length > 0
+                ? 'success'
+                : 'neutral') as StatItem['badgeVariant'],
+          },
+          {
+            title: 'Menu Availability',
+            value: isMenuLoading ? '...' : `${availableDishesCount}/${menuItems.length}`,
+            change:
+              unavailableDishes.length > 0
+                ? `${unavailableDishes.length} 86'd off menu`
+                : menuItems.length > 0
+                  ? 'All dishes live'
+                  : 'Add dishes',
+            icon: Tag01Icon,
+            badgeVariant: (unavailableDishes.length > 0
+              ? 'warning'
+              : 'success') as StatItem['badgeVariant'],
+          },
+          {
+            title: 'Inventory Alerts',
+            value: isInventoryLoading ? '...' : totalStockAlerts.toLocaleString('en-IN'),
+            change:
+              outOfStockCount > 0
+                ? `${outOfStockCount} out of stock`
+                : lowStockCount > 0
+                  ? `${lowStockCount} low stock`
+                  : 'Stock healthy',
+            icon: PackageAdd01Icon,
+            badgeVariant: (outOfStockCount > 0
+              ? 'danger'
+              : lowStockCount > 0
+                ? 'warning'
+                : 'success') as StatItem['badgeVariant'],
+          },
+          {
+            title: 'Tables Occupied',
+            value: isFloorLoading ? '...' : `${occupiedTables}/${totalTables}`,
+            change:
+              pendingWaiterCalls > 0
+                ? `${pendingWaiterCalls} waiter call${pendingWaiterCalls === 1 ? '' : 's'}`
+                : 'Floor clear',
+            icon: UserGroupIcon,
+            badgeVariant: (pendingWaiterCalls > 0
+              ? 'warning'
+              : 'neutral') as StatItem['badgeVariant'],
+          },
+        ]
+      : []),
     {
       title: 'QR Scans',
       value: isLoading ? '...' : (analytics?.metrics?.scans ?? 0).toLocaleString('en-IN'),
@@ -122,29 +275,41 @@ export const DashboardOverview: React.FC = () => {
       icon: QrCodeIcon,
       badgeVariant: 'neutral',
     },
-    {
-      title: 'Staff Views',
-      value: isLoading ? '...' : (analytics?.metrics?.staffViews ?? 0).toLocaleString('en-IN'),
-      change: (analytics?.metrics?.staffViews ?? 0) > 0 ? 'Live telemetry' : 'No views yet',
-      icon: UserGroupIcon,
-      badgeVariant: 'neutral',
-    },
-    {
-      title: 'Tips Initiated', // Invariant: Label everything as "tips initiated", never "tips received"
-      value: isLoading
-        ? '...'
-        : (analytics?.metrics?.tipsInitiatedCount ?? 0).toLocaleString('en-IN'),
-      change: `₹${(analytics?.metrics?.tipsInitiatedVolumeInr ?? 0).toLocaleString('en-IN')} initiated volume`,
-      icon: SentIcon,
-      badgeVariant: 'success',
-    },
-    {
-      title: 'Google Review Taps',
-      value: isLoading ? '...' : (analytics?.metrics?.reviewTaps ?? 0).toLocaleString('en-IN'),
-      change: (analytics?.metrics?.reviewTaps ?? 0) > 0 ? 'Live telemetry' : 'No taps yet',
-      icon: StarIcon,
-      badgeVariant: 'warning',
-    },
+    ...(tippingAllowed
+      ? [
+          {
+            title: 'Staff Views',
+            value: isLoading
+              ? '...'
+              : (analytics?.metrics?.staffViews ?? 0).toLocaleString('en-IN'),
+            change: (analytics?.metrics?.staffViews ?? 0) > 0 ? 'Live telemetry' : 'No views yet',
+            icon: UserGroupIcon,
+            badgeVariant: 'neutral' as const,
+          },
+          {
+            title: 'Tips Initiated', // Invariant: Label everything as "tips initiated", never "tips received"
+            value: isLoading
+              ? '...'
+              : (analytics?.metrics?.tipsInitiatedCount ?? 0).toLocaleString('en-IN'),
+            change: `₹${(analytics?.metrics?.tipsInitiatedVolumeInr ?? 0).toLocaleString('en-IN')} initiated volume`,
+            icon: SentIcon,
+            badgeVariant: 'success' as const,
+          },
+        ]
+      : []),
+    ...(reviewsAllowed
+      ? [
+          {
+            title: 'Google Review Taps',
+            value: isLoading
+              ? '...'
+              : (analytics?.metrics?.reviewTaps ?? 0).toLocaleString('en-IN'),
+            change: (analytics?.metrics?.reviewTaps ?? 0) > 0 ? 'Live telemetry' : 'No taps yet',
+            icon: StarIcon,
+            badgeVariant: 'warning' as const,
+          },
+        ]
+      : []),
   ];
 
   const activeStaff = analytics?.staffBreakdown?.filter((s) => s.tipsInitiatedCount > 0) || [];
@@ -159,10 +324,10 @@ export const DashboardOverview: React.FC = () => {
               {greeting}
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-stone-500 dark:text-stone-400 font-sans tracking-tight">
-              Here is your restaurant&apos;s direct tipping and Google review performance overview.
+              {overviewSubtitle}
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0 relative">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 relative">
             {hasNoStaff && (
               <div
                 className="flex items-center gap-1.5 text-stone-700 dark:text-stone-300 select-none animate-fade-in"
@@ -199,14 +364,46 @@ export const DashboardOverview: React.FC = () => {
                 </svg>
               </div>
             )}
-            <MotionButton
-              variant="primary"
-              size="sm"
-              onClick={() => navigate('/staff')}
-              className="px-4 py-2"
-            >
-              Manage Staff
-            </MotionButton>
+            {tippingAllowed && (
+              <MotionButton
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/staff')}
+                className="px-4 py-2"
+              >
+                Manage Staff
+              </MotionButton>
+            )}
+            {orderingAllowed && (
+              <>
+                <MotionButton
+                  variant={tippingAllowed ? 'outline' : 'primary'}
+                  size="sm"
+                  onClick={() => navigate('/menu')}
+                  className="px-3.5 py-2"
+                >
+                  Menu Catalog
+                </MotionButton>
+                <MotionButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/inventory')}
+                  className="px-3.5 py-2"
+                >
+                  Stock Ledger
+                </MotionButton>
+              </>
+            )}
+            {!tippingAllowed && !orderingAllowed && (
+              <MotionButton
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/settings')}
+                className="px-4 py-2"
+              >
+                Review Settings
+              </MotionButton>
+            )}
           </div>
         </div>
       </SlideUp>
@@ -284,88 +481,239 @@ export const DashboardOverview: React.FC = () => {
         ))}
       </StaggerList>
 
-      {/* Quick Actions & Recent Tip Intents Section */}
+      {/* Module Operational Snapshots & Placards */}
       <SlideUp delay={100}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Recent Tip Activity (Tips Initiated) */}
-          <div className="lg:col-span-2 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-6 shadow-2xs">
-            <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800 mb-3">
-              <div>
-                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
-                  recent tips initiated
-                </h3>
-                <p className="text-xs text-stone-400 dark:text-stone-500 mt-0.5">
-                  Direct peer-to-peer UPI intents generated across tables
-                </p>
+          {/* Ordering Suite Snapshot (when Ordering is included) */}
+          {orderingAllowed && (
+            <div className="lg:col-span-2 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-6 shadow-2xs space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-100 dark:border-stone-800">
+                <div>
+                  <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                    ordering &amp; kitchen readiness
+                  </h3>
+                  <p className="text-xs text-stone-400 dark:text-stone-500 mt-0.5">
+                    Real-time table floor, dish 86 status, and direct floor/KDS portal shortcuts
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={adminEnv.VITE_WAITER_APP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                  >
+                    <span>Waiter Portal</span>
+                    <HugeiconsIcon
+                      icon={ArrowUpRight01Icon}
+                      className="w-3.5 h-3.5"
+                      strokeWidth={1.5}
+                    />
+                  </a>
+                  <a
+                    href={adminEnv.VITE_KITCHEN_APP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-[#FFE862] text-white dark:text-stone-950 text-xs font-semibold hover:bg-black dark:hover:bg-[#F5DE53] transition-colors"
+                  >
+                    <span>Kitchen KDS</span>
+                    <HugeiconsIcon
+                      icon={ArrowUpRight01Icon}
+                      className="w-3.5 h-3.5"
+                      strokeWidth={1.5}
+                    />
+                  </a>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-stone-50/70 dark:bg-stone-950/60 border border-stone-200/60 dark:border-stone-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                      86&apos;d / Sold-Out Dishes
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/menu')}
+                      className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 underline cursor-pointer"
+                    >
+                      Open Menu
+                    </button>
+                  </div>
+                  {unavailableDishes.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {unavailableDishes.slice(0, 4).map((dish) => (
+                        <Badge key={dish.id} variant="warning">
+                          {dish.name}
+                        </Badge>
+                      ))}
+                      {unavailableDishes.length > 4 && (
+                        <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                          +{unavailableDishes.length - 4} more
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                      All {menuItems.length} catalog dishes currently available to diners.
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-xl bg-stone-50/70 dark:bg-stone-950/60 border border-stone-200/60 dark:border-stone-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                      Low Stock Watchlist
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/inventory')}
+                      className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 underline cursor-pointer"
+                    >
+                      Restock
+                    </button>
+                  </div>
+                  {lowStockItems.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {lowStockItems.slice(0, 4).map((ing) => (
+                        <Badge key={ing.id} variant={ing.currentStock <= 0 ? 'danger' : 'warning'}>
+                          {ing.name} ({ing.currentStock} {ing.unit})
+                        </Badge>
+                      ))}
+                      {lowStockItems.length > 4 && (
+                        <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                          +{lowStockItems.length - 4} more
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                      All tracked ingredients above low-stock threshold.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
+          )}
 
-            {isLoading ? (
-              <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">
-                Loading telemetry...
+          {/* Recent Tip Activity (when Tipping is included) */}
+          {tippingAllowed && (
+            <div className="lg:col-span-2 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-6 shadow-2xs">
+              <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800 mb-3">
+                <div>
+                  <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                    recent tips initiated
+                  </h3>
+                  <p className="text-xs text-stone-400 dark:text-stone-500 mt-0.5">
+                    Direct peer-to-peer UPI intents generated across tables
+                  </p>
+                </div>
               </div>
-            ) : activeStaff.length > 0 ? (
-              <div className="divide-y divide-stone-100 dark:divide-stone-800">
-                {activeStaff.slice(0, 5).map((row) => (
-                  <div key={row.staffId} className="py-3 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-stone-100 dark:bg-stone-800 border border-stone-200/50 dark:border-stone-700 flex items-center justify-center font-medium text-stone-700 dark:text-stone-200 text-xs">
-                        {row.displayName.charAt(0)}
+
+              {isLoading ? (
+                <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">
+                  Loading telemetry...
+                </div>
+              ) : activeStaff.length > 0 ? (
+                <div className="divide-y divide-stone-100 dark:divide-stone-800">
+                  {activeStaff.slice(0, 5).map((row) => (
+                    <div
+                      key={row.staffId}
+                      className="py-3 flex items-center justify-between text-xs"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-full bg-stone-100 dark:bg-stone-800 border border-stone-200/50 dark:border-stone-700 flex items-center justify-center font-medium text-stone-700 dark:text-stone-200 text-xs">
+                          {row.displayName.charAt(0)}
+                        </div>
+                        <div>
+                          <p className="font-medium text-stone-900 dark:text-stone-100 text-sm tracking-tight">
+                            {row.displayName}
+                          </p>
+                          <p className="text-[11px] text-stone-400 dark:text-stone-500">
+                            {row.roleLabel} • {row.tipsInitiatedCount} tip
+                            {row.tipsInitiatedCount === 1 ? '' : 's'} initiated
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-medium text-stone-900 dark:text-stone-100 text-sm tracking-tight">
-                          {row.displayName}
+                      <div className="text-right">
+                        <p className="font-semibold text-stone-900 dark:text-stone-100 text-sm">
+                          ₹{row.tipsInitiatedVolumeInr.toLocaleString('en-IN')}
                         </p>
-                        <p className="text-[11px] text-stone-400 dark:text-stone-500">
-                          {row.roleLabel} • {row.tipsInitiatedCount} tip
-                          {row.tipsInitiatedCount === 1 ? '' : 's'} initiated
+                        <p className="text-[10px] text-stone-400 dark:text-stone-500">
+                          Avg ₹{row.averageTipInr.toLocaleString('en-IN')}
                         </p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-semibold text-stone-900 dark:text-stone-100 text-sm">
-                        ₹{row.tipsInitiatedVolumeInr.toLocaleString('en-IN')}
-                      </p>
-                      <p className="text-[10px] text-stone-400 dark:text-stone-500">
-                        Avg ₹{row.averageTipInr.toLocaleString('en-IN')}
-                      </p>
-                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-10 px-4 flex flex-col items-center justify-center text-center">
+                  <div className="w-10 h-10 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700 flex items-center justify-center text-stone-400 dark:text-stone-500 mb-3 shadow-2xs">
+                    <HugeiconsIcon icon={SentIcon} className="w-5 h-5" strokeWidth={1.5} />
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-10 px-4 flex flex-col items-center justify-center text-center">
-                <div className="w-10 h-10 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700 flex items-center justify-center text-stone-400 dark:text-stone-500 mb-3 shadow-2xs">
-                  <HugeiconsIcon icon={SentIcon} className="w-5 h-5" strokeWidth={1.5} />
+                  <p className="font-medium text-stone-900 dark:text-stone-100 text-sm tracking-tight">
+                    No tips initiated yet
+                  </p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-sm leading-relaxed">
+                    Direct peer-to-peer UPI intents generated across tables will appear here in real
+                    time.
+                  </p>
+                  <div className="mt-4 flex items-center gap-2">
+                    <MotionButton
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate('/qr')}
+                      className="text-xs px-3 py-1.5"
+                    >
+                      Export QR Kit
+                    </MotionButton>
+                    <MotionButton
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => navigate('/staff')}
+                      className="text-xs px-3 py-1.5"
+                    >
+                      Manage Staff
+                    </MotionButton>
+                  </div>
                 </div>
-                <p className="font-medium text-stone-900 dark:text-stone-100 text-sm tracking-tight">
-                  No tips initiated yet
+              )}
+            </div>
+          )}
+
+          {/* Reviews-Only Readiness Card (when neither Tipping nor Ordering is active) */}
+          {!tippingAllowed && !orderingAllowed && reviewsAllowed && (
+            <div className="lg:col-span-2 rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-6 shadow-2xs flex flex-col justify-between space-y-4">
+              <div>
+                <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                  google review funnel
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
+                  {restaurant?.googleReviewUrl
+                    ? 'Your un-gated Google Maps review link is live across dining table QR codes.'
+                    : 'Add your Google Maps review URL in Settings to capture 5-star diner reviews on every scan.'}
                 </p>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-sm leading-relaxed">
-                  Direct peer-to-peer UPI intents generated across tables will appear here in real
-                  time.
-                </p>
-                <div className="mt-4 flex items-center gap-2">
-                  <MotionButton
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate('/qr')}
-                    className="text-xs px-3 py-1.5"
-                  >
-                    Export QR Kit
-                  </MotionButton>
-                  <MotionButton
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate('/staff')}
-                    className="text-xs px-3 py-1.5"
-                  >
-                    Manage Staff
-                  </MotionButton>
-                </div>
               </div>
-            )}
-          </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <MotionButton
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate('/settings')}
+                  className="px-4 py-2 text-xs"
+                >
+                  {restaurant?.googleReviewUrl ? 'Manage Review Link' : 'Add Review Link'}
+                </MotionButton>
+                <MotionButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/analytics')}
+                  className="px-4 py-2 text-xs"
+                >
+                  View Telemetry
+                </MotionButton>
+              </div>
+            </div>
+          )}
 
           {/* Quick Onboarding & Tips Placard Card */}
           <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-6 shadow-2xs flex flex-col justify-between">

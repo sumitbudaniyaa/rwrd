@@ -12,8 +12,10 @@ import {
   QrCodeIcon,
 } from '@hugeicons/core-free-icons';
 import { Badge, SlideUp, ServerAvatar, useToast } from '@tiptable/ui';
+import { ModuleLockedCard } from '../components/ModuleLockedCard.js';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
+import { resolveAdminModules } from '../lib/modules.js';
 import {
   api,
   ApiError,
@@ -28,6 +30,10 @@ export const StaffManagementScreen: React.FC = () => {
   const queryClient = useQueryClient();
   const toast = useToast();
   const restaurantId = user?.restaurantId || restaurant?.id || '';
+  const { tippingAllowed } = resolveAdminModules({
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -52,7 +58,7 @@ export const StaffManagementScreen: React.FC = () => {
   const { data, isLoading } = useQuery({
     queryKey: ['admin-staff', restaurantId],
     queryFn: () => (restaurantId ? api.getStaffList(restaurantId) : Promise.reject()),
-    enabled: Boolean(restaurantId),
+    enabled: Boolean(restaurantId) && tippingAllowed,
   });
 
   const staffList = data?.staff || [];
@@ -239,6 +245,16 @@ export const StaffManagementScreen: React.FC = () => {
       });
     }
   };
+
+  if (!tippingAllowed) {
+    return (
+      <ModuleLockedCard
+        moduleKey="tipping"
+        title="Direct UPI Tipping Required"
+        description="Waitstaff roster management and direct peer-to-peer UPI tipping require the Direct UPI Tipping module on your glup plan."
+      />
+    );
+  }
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">

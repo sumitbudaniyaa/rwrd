@@ -28,6 +28,7 @@ import {
 import { Badge, GlupLogo, SlideUp, useToast } from '@tiptable/ui';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
+import { resolveAdminModules } from '../lib/modules.js';
 import { api, ApiError, type QrTokenItem } from '../services/api.js';
 
 interface PlacardModalData {
@@ -65,8 +66,10 @@ export const QrManagementScreen: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const activeModules = restaurant?.enabledModules ?? user?.enabledModules;
-  const orderingActive = Array.isArray(activeModules) && activeModules.includes('ordering');
+  const { orderingAllowed: orderingActive } = resolveAdminModules({
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-qr', restaurantId],

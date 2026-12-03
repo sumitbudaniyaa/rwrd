@@ -15,12 +15,17 @@ import { motion } from 'framer-motion';
 import { DateRangePickerDropdown } from '../components/motion/date-range-picker.js';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
+import { resolveAdminModules } from '../lib/modules.js';
 import { api } from '../services/api.js';
 
 type DateFilterType = 'today' | '7d' | '30d' | 'custom';
 
 export const AnalyticsScreen: React.FC = () => {
-  const { restaurant } = useAuth();
+  const { user, restaurant } = useAuth();
+  const { tippingAllowed, reviewsAllowed, orderingAllowed } = resolveAdminModules({
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
   const [filterType, setFilterType] = useState<DateFilterType>('30d');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
@@ -302,62 +307,83 @@ export const AnalyticsScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Staff Views */}
-            <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
-                  Staff Page Views
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
-                  <HugeiconsIcon icon={UserGroupIcon} className="w-4 h-4" strokeWidth={1.5} />
+            {/* Staff Views (when Tipping is enabled) */}
+            {tippingAllowed && (
+              <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                    Staff Page Views
+                  </span>
+                  <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                    <HugeiconsIcon icon={UserGroupIcon} className="w-4 h-4" strokeWidth={1.5} />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                    {analytics.metrics.staffViews.toLocaleString('en-IN')}
+                  </span>
+                  <Badge variant="neutral">Diner Visits</Badge>
                 </div>
               </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
-                  {analytics.metrics.staffViews.toLocaleString('en-IN')}
-                </span>
-                <Badge variant="neutral">Diner Visits</Badge>
-              </div>
-            </div>
+            )}
 
             {/* Tips Initiated (Invariant: Never "Tips received") */}
-            <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
-                  Tips Initiated
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
-                  <HugeiconsIcon icon={SentIcon} className="w-4 h-4" strokeWidth={1.5} />
+            {tippingAllowed && (
+              <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                    Tips Initiated
+                  </span>
+                  <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                    <HugeiconsIcon icon={SentIcon} className="w-4 h-4" strokeWidth={1.5} />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                    {analytics.metrics.tipsInitiatedCount.toLocaleString('en-IN')}
+                  </span>
+                  <Badge variant="success">
+                    ₹{analytics.metrics.tipsInitiatedVolumeInr.toLocaleString('en-IN')} initiated
+                  </Badge>
                 </div>
               </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
-                  {analytics.metrics.tipsInitiatedCount.toLocaleString('en-IN')}
-                </span>
-                <Badge variant="success">
-                  ₹{analytics.metrics.tipsInitiatedVolumeInr.toLocaleString('en-IN')} initiated
-                </Badge>
-              </div>
-            </div>
+            )}
 
-            {/* Google Review Taps */}
-            <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
-                  Review Taps
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
-                  <HugeiconsIcon icon={StarIcon} className="w-4 h-4" strokeWidth={1.5} />
+            {/* Google Review Taps (when Reviews is enabled) */}
+            {reviewsAllowed && (
+              <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                    Review Taps
+                  </span>
+                  <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                    <HugeiconsIcon icon={StarIcon} className="w-4 h-4" strokeWidth={1.5} />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                    {analytics.metrics.reviewTaps.toLocaleString('en-IN')}
+                  </span>
+                  <Badge variant="warning">Google Direct</Badge>
                 </div>
               </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
-                  {analytics.metrics.reviewTaps.toLocaleString('en-IN')}
-                </span>
-                <Badge variant="warning">Google Direct</Badge>
-              </div>
-            </div>
+            )}
           </StaggerList>
+
+          {orderingAllowed && !tippingAllowed && (
+            <SlideUp delay={80}>
+              <div className="p-4 bg-stone-100/70 dark:bg-stone-900/80 border border-stone-200/80 dark:border-stone-800 rounded-2xl text-xs text-stone-600 dark:text-stone-300 flex items-center justify-between gap-3">
+                <span>
+                  <strong className="text-stone-900 dark:text-stone-100">
+                    Ordering Plan Telemetry:{' '}
+                  </strong>
+                  Real-time active order volume, menu availability, and stock alerts are summarized
+                  on Overview; tipster metrics are hidden because Direct UPI Tipping is not enabled
+                  on this plan.
+                </span>
+              </div>
+            </SlideUp>
+          )}
 
           {/* Daily Activity Timeline */}
           <SlideUp delay={100}>
@@ -390,24 +416,30 @@ export const AnalyticsScreen: React.FC = () => {
                           </strong>{' '}
                           scans
                         </span>
-                        <span>
-                          <strong className="text-stone-900 dark:text-stone-100">
-                            {day.staffViews}
-                          </strong>{' '}
-                          staff views
-                        </span>
-                        <span>
-                          <strong className="text-stone-950 dark:text-white font-semibold">
-                            {day.tipsInitiatedCount}
-                          </strong>{' '}
-                          tips initiated (₹{day.tipsInitiatedVolumeInr.toLocaleString('en-IN')})
-                        </span>
-                        <span>
-                          <strong className="text-amber-700 dark:text-amber-400">
-                            {day.reviewTaps}
-                          </strong>{' '}
-                          reviews
-                        </span>
+                        {tippingAllowed && (
+                          <>
+                            <span>
+                              <strong className="text-stone-900 dark:text-stone-100">
+                                {day.staffViews}
+                              </strong>{' '}
+                              staff views
+                            </span>
+                            <span>
+                              <strong className="text-stone-950 dark:text-white font-semibold">
+                                {day.tipsInitiatedCount}
+                              </strong>{' '}
+                              tips initiated (₹{day.tipsInitiatedVolumeInr.toLocaleString('en-IN')})
+                            </span>
+                          </>
+                        )}
+                        {reviewsAllowed && (
+                          <span>
+                            <strong className="text-amber-700 dark:text-amber-400">
+                              {day.reviewTaps}
+                            </strong>{' '}
+                            reviews
+                          </span>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -417,79 +449,84 @@ export const AnalyticsScreen: React.FC = () => {
           </SlideUp>
 
           {/* Waitstaff Performance Breakdown Table */}
-          <SlideUp delay={150}>
-            <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs overflow-hidden">
-              <div className="p-6 border-b border-stone-100 dark:border-stone-800">
-                <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
-                  waitstaff tips initiated performance
-                </h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                  Individual waiter tipping activity initiated through customer table scans.
-                </p>
-              </div>
+          {tippingAllowed && (
+            <>
+              <SlideUp delay={150}>
+                <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs overflow-hidden">
+                  <div className="p-6 border-b border-stone-100 dark:border-stone-800">
+                    <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                      waitstaff tips initiated performance
+                    </h2>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                      Individual waiter tipping activity initiated through customer table scans.
+                    </p>
+                  </div>
 
-              {analytics.staffBreakdown.length === 0 ? (
-                <div className="p-12 text-center text-xs text-stone-400 dark:text-stone-500">
-                  No staff tipping activity recorded in this period.
+                  {analytics.staffBreakdown.length === 0 ? (
+                    <div className="p-12 text-center text-xs text-stone-400 dark:text-stone-500">
+                      No staff tipping activity recorded in this period.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead className="bg-stone-50/60 dark:bg-stone-800/80 text-stone-500 dark:text-stone-400 border-b border-stone-100 dark:border-stone-800 font-semibold uppercase tracking-wider text-[10px]">
+                          <tr>
+                            <th className="py-3.5 px-6">Waitstaff Member</th>
+                            <th className="py-3.5 px-6">Role</th>
+                            <th className="py-3.5 px-6 text-right">Tips Initiated</th>
+                            <th className="py-3.5 px-6 text-right">Volume Initiated</th>
+                            <th className="py-3.5 px-6 text-right">Avg. Tip Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                          {analytics.staffBreakdown.map((s) => (
+                            <tr
+                              key={s.staffId}
+                              className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors"
+                            >
+                              <td className="py-3.5 px-6 font-medium text-stone-900 dark:text-stone-100">
+                                {s.displayName}
+                              </td>
+                              <td className="py-3.5 px-6 text-stone-500 dark:text-stone-400">
+                                {s.roleLabel}
+                              </td>
+                              <td className="py-3.5 px-6 text-right font-medium text-stone-900 dark:text-stone-100">
+                                {s.tipsInitiatedCount}
+                              </td>
+                              <td className="py-3.5 px-6 text-right font-semibold text-stone-950 dark:text-white">
+                                ₹{s.tipsInitiatedVolumeInr.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-3.5 px-6 text-right text-stone-600 dark:text-stone-400">
+                                ₹{s.averageTipInr.toLocaleString('en-IN')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-stone-50/60 dark:bg-stone-800/80 text-stone-500 dark:text-stone-400 border-b border-stone-100 dark:border-stone-800 font-semibold uppercase tracking-wider text-[10px]">
-                      <tr>
-                        <th className="py-3.5 px-6">Waitstaff Member</th>
-                        <th className="py-3.5 px-6">Role</th>
-                        <th className="py-3.5 px-6 text-right">Tips Initiated</th>
-                        <th className="py-3.5 px-6 text-right">Volume Initiated</th>
-                        <th className="py-3.5 px-6 text-right">Avg. Tip Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                      {analytics.staffBreakdown.map((s) => (
-                        <tr
-                          key={s.staffId}
-                          className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors"
-                        >
-                          <td className="py-3.5 px-6 font-medium text-stone-900 dark:text-stone-100">
-                            {s.displayName}
-                          </td>
-                          <td className="py-3.5 px-6 text-stone-500 dark:text-stone-400">
-                            {s.roleLabel}
-                          </td>
-                          <td className="py-3.5 px-6 text-right font-medium text-stone-900 dark:text-stone-100">
-                            {s.tipsInitiatedCount}
-                          </td>
-                          <td className="py-3.5 px-6 text-right font-semibold text-stone-950 dark:text-white">
-                            ₹{s.tipsInitiatedVolumeInr.toLocaleString('en-IN')}
-                          </td>
-                          <td className="py-3.5 px-6 text-right text-stone-600 dark:text-stone-400">
-                            ₹{s.averageTipInr.toLocaleString('en-IN')}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </SlideUp>
+              </SlideUp>
 
-          {/* Legal / Non-Custodial Compliance Notice */}
-          <SlideUp delay={200}>
-            <div className="p-4 bg-stone-50/70 dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 rounded-2xl text-xs text-stone-500 dark:text-stone-400 flex items-start gap-3 shadow-2xs">
-              <HugeiconsIcon
-                icon={AlertCircleIcon}
-                className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0 mt-0.5"
-              />
-              <div className="leading-relaxed">
-                <strong className="text-stone-800 dark:text-stone-200">
-                  Direct Non-Custodial UPI Invariant:{' '}
-                </strong>
-                All tip numbers represent payment intents initiated by diners directly to staff UPI
-                VPAs using deep links. glup never holds, intercepts, or settles customer funds.
-              </div>
-            </div>
-          </SlideUp>
+              {/* Legal / Non-Custodial Compliance Notice */}
+              <SlideUp delay={200}>
+                <div className="p-4 bg-stone-50/70 dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 rounded-2xl text-xs text-stone-500 dark:text-stone-400 flex items-start gap-3 shadow-2xs">
+                  <HugeiconsIcon
+                    icon={AlertCircleIcon}
+                    className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0 mt-0.5"
+                  />
+                  <div className="leading-relaxed">
+                    <strong className="text-stone-800 dark:text-stone-200">
+                      Direct Non-Custodial UPI Invariant:{' '}
+                    </strong>
+                    All tip numbers represent payment intents initiated by diners directly to staff
+                    UPI VPAs using deep links. glup never holds, intercepts, or settles customer
+                    funds.
+                  </div>
+                </div>
+              </SlideUp>
+            </>
+          )}
         </>
       )}
     </div>

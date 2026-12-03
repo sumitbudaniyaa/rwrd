@@ -6,6 +6,20 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-03 - Modular Admin Shell & Plan-Gated Navigation (`apps/admin`) (`M11-T01`)
+
+- **Shared Module Resolution & Lock Fallbacks (`apps/admin`)**:
+  - Added `apps/admin/src/lib/modules.ts` (`resolveAdminModules`) to compute `tippingAllowed`, `reviewsAllowed`, and `orderingAllowed` uniformly across all admin screens using subscription, restaurant, and user claims with `DEFAULT_ENABLED_MODULES` fallback.
+  - Added reusable `apps/admin/src/components/ModuleLockedCard.tsx` component matching the stone/yellow admin theme with direct Upgrade Plan CTA links to `/onboarding/payment`.
+- **Plan-Gated Navigation, Env Config & Portal Launchers**:
+  - Extended `apps/admin/src/config/env.ts` (`AdminEnvSchema`) with `VITE_WAITER_APP_URL` and `VITE_KITCHEN_APP_URL` (documented in `.env.example` and `docs/ENV.md`).
+  - Enhanced `apps/admin/src/layouts/AdminLayout.tsx` with active module pills in the header and `Live Portals` quick-launch links (`Waiter Floor` and `Kitchen KDS`) when `ordering` is active.
+- **Module-Adaptive Overview KPIs & Screen Gating**:
+  - Added `api.getOrders(...)` to `apps/admin/src/services/api.ts` and expanded `apps/admin/src/screens/DashboardOverview.tsx` to render `Active Orders`, `Menu Availability` (with 86'd dishes), `Inventory Alerts`, `Tables Occupied`, and an `Ordering & Kitchen Readiness` snapshot card alongside `QR Scans`, `Staff Views`, `Tips Initiated`, and `Google Review Taps` based on enabled modules.
+  - Applied consistent module gating and disabled-query guards across `StaffManagementScreen.tsx`, `MenuManagementScreen.tsx`, `InventoryManagementScreen.tsx`, `QrManagementScreen.tsx`, `SettingsScreen.tsx` (locking Google Review and Tip Preset/Bounds sections when uncontracted), and `AnalyticsScreen.tsx` (hiding disabled Tipping/Reviews KPIs and leaderboard views).
+- **Tests & Documentation**:
+  - Added `apps/admin/tests/modularShell.test.tsx` (`4` integration tests) and updated `docs/ENV.md`, `docs/ARCHITECTURE.md`, `docs/TODO.md`, and `docs/CHANGELOG.md`.
+
 ### 2026-12-03 - Dedicated Kitchen Display System Portal (`apps/kitchen`) (`M10-T03`)
 
 - **Least-Privilege KDS Menu & Quick-86 API (`apps/api`)**:

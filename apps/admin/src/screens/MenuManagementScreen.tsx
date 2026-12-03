@@ -12,7 +12,6 @@ import {
   Delete01Icon,
   Edit01Icon,
   Image01Icon,
-  LockIcon,
   Restaurant01Icon,
   Search01Icon,
   Tag01Icon,
@@ -31,8 +30,10 @@ import {
   type UpdateMenuItemInput,
 } from '@tiptable/shared';
 import { Badge, SlideUp, useToast } from '@tiptable/ui';
+import { ModuleLockedCard } from '../components/ModuleLockedCard.js';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
+import { resolveAdminModules } from '../lib/modules.js';
 import { ApiError, api } from '../services/api.js';
 
 interface DraftModifierOption {
@@ -65,9 +66,10 @@ export const MenuManagementScreen: React.FC = () => {
   const toast = useToast();
   const restaurantId = user?.restaurantId || restaurant?.id || '';
 
-  const activeModules = restaurant?.enabledModules ?? user?.enabledModules;
-  const hasExplicitModules = Array.isArray(activeModules);
-  const orderingAllowed = !hasExplicitModules || activeModules.includes('ordering');
+  const { orderingAllowed } = resolveAdminModules({
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -514,18 +516,11 @@ export const MenuManagementScreen: React.FC = () => {
 
   if (!orderingAllowed) {
     return (
-      <SlideUp className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-8 text-center space-y-3 shadow-xs">
-        <div className="w-11 h-11 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center mx-auto text-stone-500 dark:text-stone-300">
-          <HugeiconsIcon icon={LockIcon} className="w-5 h-5" strokeWidth={1.5} />
-        </div>
-        <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">
-          Complete Ordering Suite Required
-        </h2>
-        <p className="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto leading-relaxed">
-          Menu &amp; Modifier Catalog management is included with the Complete Ordering Suite
-          module. Add Ordering to your glup plan in Settings to start publishing digital dishes.
-        </p>
-      </SlideUp>
+      <ModuleLockedCard
+        moduleKey="ordering"
+        title="Complete Ordering Suite Required"
+        description="Menu & Modifier Catalog management is included with the Complete Ordering Suite module. Add Ordering to your glup plan in Settings to start publishing digital dishes."
+      />
     );
   }
 

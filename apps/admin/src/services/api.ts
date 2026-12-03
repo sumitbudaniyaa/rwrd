@@ -27,6 +27,8 @@ import type {
   WaiterCallDTO,
   BulkGenerateTablesInput,
   UpdateTableConfigInput,
+  OrderDTO,
+  OrderStatus,
 } from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
@@ -1145,6 +1147,20 @@ export const api = {
       {
         method: 'DELETE',
       },
+    );
+  },
+
+  getOrders(
+    restaurantId: string,
+    params?: { status?: OrderStatus; limit?: number },
+  ): Promise<{ orders: OrderDTO[] }> {
+    const searchParams = new URLSearchParams();
+    if (params?.status) searchParams.set('status', params.status);
+    if (params?.limit !== undefined) searchParams.set('limit', String(params.limit));
+    const qs = searchParams.toString();
+    return request<{ orders: OrderDTO[] }>(
+      `/admin/restaurants/${restaurantId}/orders${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
     );
   },
 };
