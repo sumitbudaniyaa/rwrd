@@ -84,6 +84,13 @@ export const AdminLayout: React.FC = () => {
     ...(orderingAllowed
       ? [
           {
+            label: 'Live Orders',
+            path: '/orders',
+            active:
+              location.pathname.startsWith('/orders') ||
+              location.pathname.startsWith('/admin/orders'),
+          },
+          {
             label: 'Menu',
             path: '/menu',
             active:

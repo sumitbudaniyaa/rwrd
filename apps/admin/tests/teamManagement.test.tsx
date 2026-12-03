@@ -191,4 +191,47 @@ describe('TeamManagementScreen (M8-T03)', () => {
       expect(deleteSpy).toHaveBeenCalledWith('rest-123', 'usr-waiter-1');
     });
   });
+
+  it('renders Waitstaff & Kitchen access summary cards and rotates Shift PIN cleanly', async () => {
+    vi.spyOn(api, 'getTeamUsers').mockResolvedValue({ users: mockUsers });
+    const resetPinSpy = vi.spyOn(api, 'updateTeamUser').mockResolvedValueOnce({
+      user: { ...mockUsers[1]!, hasPin: true },
+    });
+
+    renderWithProviders(<TeamManagementScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Ramesh Captain')).toBeInTheDocument();
+      expect(
+        screen.getByLabelText('Waitstaff and kitchen portal access controls'),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Waitstaff Floor Access')).toBeInTheDocument();
+    expect(screen.getByText('Kitchen Display Access')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Waiter Portal/i })).toHaveAttribute(
+      'href',
+      'http://localhost:3004',
+    );
+    expect(screen.getByRole('link', { name: /Open Kitchen KDS/i })).toHaveAttribute(
+      'href',
+      'http://localhost:3005',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset PIN for Ramesh Captain/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('dialog', { name: /Reset Shift PIN for Ramesh Captain/i }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/New 4–6 Digit Shift PIN/i), {
+      target: { value: '5912' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save New PIN/i }));
+
+    await waitFor(() => {
+      expect(resetPinSpy).toHaveBeenCalledWith('rest-123', 'usr-waiter-1', { pin: '5912' });
+    });
+  });
 });

@@ -73,14 +73,17 @@ All frontend variables must be prefixed with `VITE_` and contain **zero sensitiv
 
 ## 3. Restaurant Admin App (`apps/admin`)
 
-| Variable               | Required | Type         | Purpose                                         | Example Value                    |
-| :--------------------- | :------: | :----------- | :---------------------------------------------- | :------------------------------- |
-| `VITE_API_BASE_URL`    |   Yes    | String (URL) | Base URL for the glup REST API                  | `http://localhost:4000`          |
-| `VITE_PORTAL_APP_URL`  |   Yes    | String (URL) | Allowed Company Portal origin for `postMessage` | `http://localhost:3002`          |
-| `VITE_WAITER_APP_URL`  |    No    | String (URL) | Target URL for Waiter Portal quick-launch links | `http://localhost:3004`          |
-| `VITE_KITCHEN_APP_URL` |    No    | String (URL) | Target URL for Kitchen KDS quick-launch links   | `http://localhost:3005`          |
-| `VITE_APP_ENV`         |   Yes    | Enum         | Application environment                         | `development`                    |
-| `VITE_SENTRY_DSN`      |    No    | String (URL) | Sentry DSN                                      | `https://dummy@sentry.io/123456` |
+| Variable                    | Required | Type         | Purpose                                                 | Example Value                    |
+| :-------------------------- | :------: | :----------- | :------------------------------------------------------ | :------------------------------- |
+| `VITE_API_BASE_URL`         |   Yes    | String (URL) | Base URL for the glup REST API                          | `http://localhost:4000`          |
+| `VITE_PORTAL_APP_URL`       |   Yes    | String (URL) | Allowed Company Portal origin for `postMessage`         | `http://localhost:3002`          |
+| `VITE_WAITER_APP_URL`       |    No    | String (URL) | Target URL for Waiter Portal quick-launch links         | `http://localhost:3004`          |
+| `VITE_KITCHEN_APP_URL`      |    No    | String (URL) | Target URL for Kitchen KDS quick-launch links           | `http://localhost:3005`          |
+| `VITE_SOCKET_IO_PATH`       |    No    | String       | Socket.IO handshake path for live Admin order sync      | `/socket.io`                     |
+| `VITE_KDS_WARN_MINUTES`     |    No    | Integer      | Elapsed ticket warning SLA threshold in minutes         | `12`                             |
+| `VITE_KDS_CRITICAL_MINUTES` |    No    | Integer      | Elapsed ticket critical SLA breach threshold in minutes | `20`                             |
+| `VITE_APP_ENV`              |   Yes    | Enum         | Application environment                                 | `development`                    |
+| `VITE_SENTRY_DSN`           |    No    | String (URL) | Sentry DSN                                              | `https://dummy@sentry.io/123456` |
 
 ---
 

@@ -4,11 +4,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Add01Icon,
-  Edit01Icon,
-  Delete01Icon,
-  Alert01Icon,
-  UserCheck01Icon,
+  ArrowUpRight01Icon,
   Cancel01Icon,
+  Delete01Icon,
+  Edit01Icon,
+  Alert01Icon,
+  LockIcon,
+  RefreshIcon,
+  UserCheck01Icon,
 } from '@hugeicons/core-free-icons';
 import {
   RESTAURANT_USER_ROLES,
@@ -19,8 +22,10 @@ import {
   type UpdateRestaurantUserInput,
 } from '@tiptable/shared';
 import { Badge, SlideUp, useToast } from '@tiptable/ui';
+import { adminEnv } from '../config/env.js';
 import { MotionButton } from '../components/motion/button.js';
 import { useAuth } from '../context/AuthContext.js';
+import { resolveAdminModules } from '../lib/modules.js';
 import { api, ApiError } from '../services/api.js';
 
 export const TeamManagementScreen: React.FC = () => {
@@ -33,6 +38,9 @@ export const TeamManagementScreen: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<RestaurantUserDTO | null>(null);
   const [deletingMember, setDeletingMember] = useState<RestaurantUserDTO | null>(null);
+  const [pinResetMember, setPinResetMember] = useState<RestaurantUserDTO | null>(null);
+  const [rotatePinValue, setRotatePinValue] = useState('');
+  const [rotatePinError, setRotatePinError] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState<RestaurantUserRole>('waiter');
@@ -42,9 +50,10 @@ export const TeamManagementScreen: React.FC = () => {
   const [pin, setPin] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
-  const activeModules = restaurant?.enabledModules ?? user?.enabledModules;
-  const hasExplicitModules = Array.isArray(activeModules);
-  const hasOrderingModule = !hasExplicitModules || activeModules.includes('ordering');
+  const { orderingAllowed: hasOrderingModule } = resolveAdminModules({
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-team-users', restaurantId],
@@ -53,6 +62,10 @@ export const TeamManagementScreen: React.FC = () => {
   });
 
   const usersList = data?.users ?? [];
+  const waiterAccounts = usersList.filter((u) => u.role === 'waiter');
+  const kitchenAccounts = usersList.filter((u) => u.role === 'kitchen');
+  const activeWaiterCount = waiterAccounts.filter((u) => u.isActive).length;
+  const activeKitchenCount = kitchenAccounts.filter((u) => u.isActive).length;
   const filteredUsers =
     roleFilter === 'all' ? usersList : usersList.filter((u) => u.role === roleFilter);
 
@@ -60,6 +73,9 @@ export const TeamManagementScreen: React.FC = () => {
     setIsModalOpen(false);
     setEditingMember(null);
     setDeletingMember(null);
+    setPinResetMember(null);
+    setRotatePinValue('');
+    setRotatePinError(null);
     setFullName('');
     setRole('waiter');
     setEmail('');
@@ -69,8 +85,9 @@ export const TeamManagementScreen: React.FC = () => {
     setFormError(null);
   };
 
-  const openCreateModal = () => {
+  const openCreateModal = (initialRole: RestaurantUserRole = 'waiter') => {
     closeModals();
+    setRole(initialRole);
     setIsModalOpen(true);
   };
 
@@ -188,12 +205,106 @@ export const TeamManagementScreen: React.FC = () => {
             type="button"
             variant="primary"
             size="sm"
-            onClick={openCreateModal}
+            onClick={() => openCreateModal('waiter')}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold shrink-0"
           >
             <HugeiconsIcon icon={Add01Icon} className="w-4 h-4" strokeWidth={1.75} />
             <span>Add Portal Account</span>
           </MotionButton>
+        </div>
+      </SlideUp>
+
+      {/* Dedicated Waitstaff & Kitchen Operational Access Cards */}
+      <SlideUp delay={25}>
+        <div
+          aria-label="Waitstaff and kitchen portal access controls"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4"
+        >
+          {/* Waitstaff Portal Access Card */}
+          <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-white/95 dark:bg-stone-900/95 p-5 shadow-2xs space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    Waitstaff Floor Access
+                  </h2>
+                  <Badge variant={hasOrderingModule ? 'success' : 'warning'}>
+                    {hasOrderingModule ? `${activeWaiterCount} active` : 'Ordering Locked'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  Scoped to live floor map, table POS ordering, service calls, and counter billing.
+                </p>
+              </div>
+              <a
+                href={adminEnv.VITE_WAITER_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 shrink-0"
+              >
+                <span>Open Waiter Portal</span>
+                <HugeiconsIcon icon={ArrowUpRight01Icon} className="w-3 h-3" />
+              </a>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800 text-xs">
+              <span className="text-stone-500 dark:text-stone-400">
+                PIN Ready:{' '}
+                <strong className="text-stone-800 dark:text-stone-200">
+                  {waiterAccounts.filter((w) => w.hasPin).length}/{waiterAccounts.length}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => openCreateModal('waiter')}
+                className="cursor-pointer text-xs font-semibold text-stone-800 dark:text-[#FFE862] hover:underline"
+              >
+                + Add Waiter Login
+              </button>
+            </div>
+          </div>
+
+          {/* Kitchen KDS Access Card */}
+          <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-white/95 dark:bg-stone-900/95 p-5 shadow-2xs space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    Kitchen Display Access
+                  </h2>
+                  <Badge variant={hasOrderingModule ? 'success' : 'warning'}>
+                    {hasOrderingModule ? `${activeKitchenCount} active` : 'Ordering Locked'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  Scoped strictly to KDS ticket lanes, prep timers, item readiness, and Quick-86.
+                </p>
+              </div>
+              <a
+                href={adminEnv.VITE_KITCHEN_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 shrink-0"
+              >
+                <span>Open Kitchen KDS</span>
+                <HugeiconsIcon icon={ArrowUpRight01Icon} className="w-3 h-3" />
+              </a>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800 text-xs">
+              <span className="text-stone-500 dark:text-stone-400">
+                PIN Ready:{' '}
+                <strong className="text-stone-800 dark:text-stone-200">
+                  {kitchenAccounts.filter((k) => k.hasPin).length}/{kitchenAccounts.length}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => openCreateModal('kitchen')}
+                className="cursor-pointer text-xs font-semibold text-stone-800 dark:text-[#FFE862] hover:underline"
+              >
+                + Add Kitchen Login
+              </button>
+            </div>
+          </div>
         </div>
       </SlideUp>
 
@@ -245,6 +356,7 @@ export const TeamManagementScreen: React.FC = () => {
               {filteredUsers.map((member) => {
                 const isSelf = member.id === user?.id;
                 const roleMeta = RESTAURANT_ROLE_METADATA[member.role];
+                const needsCredential = !member.hasPin && !member.hasPassword;
                 return (
                   <div
                     key={member.id}
@@ -259,6 +371,7 @@ export const TeamManagementScreen: React.FC = () => {
                         <Badge variant={member.isActive ? 'success' : 'danger'}>
                           {member.isActive ? 'Active' : 'Disabled'}
                         </Badge>
+                        {needsCredential && <Badge variant="warning">No PIN / Password</Badge>}
                         {isSelf && (
                           <span className="px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-[10px] font-semibold text-stone-600 dark:text-stone-300">
                             You
@@ -283,10 +396,32 @@ export const TeamManagementScreen: React.FC = () => {
                             Password Enabled
                           </span>
                         )}
+                        {member.lastLoginAt && (
+                          <span className="font-sans text-stone-400 dark:text-stone-500">
+                            Last sign-in:{' '}
+                            {new Date(member.lastLoginAt).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                            })}
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinResetMember(member);
+                          setRotatePinValue('');
+                          setRotatePinError(null);
+                        }}
+                        aria-label={`Reset PIN for ${member.fullName}`}
+                        className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                      >
+                        <HugeiconsIcon icon={RefreshIcon} className="w-3.5 h-3.5" />
+                        <span>Reset PIN</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditModal(member)}
@@ -539,6 +674,95 @@ export const TeamManagementScreen: React.FC = () => {
                   {deleteMutation.isPending ? 'Removing...' : 'Confirm Remove'}
                 </MotionButton>
               </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* Quick Shift PIN Reset Modal */}
+      {pinResetMember &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Reset Shift PIN for ${pinResetMember.fullName}`}
+            className="fixed inset-0 z-[265] flex items-center justify-center p-4 bg-black/50 dark:bg-black/75 backdrop-blur-xs font-sans"
+          >
+            <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl max-w-sm w-full p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <HugeiconsIcon icon={LockIcon} className="w-4 h-4 text-stone-500" />
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    Reset Shift PIN · {pinResetMember.fullName}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeModals}
+                  aria-label="Close reset PIN modal"
+                  className="cursor-pointer text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+                >
+                  <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" />
+                </button>
+              </div>
+
+              {rotatePinError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-xl border border-rose-200 dark:border-rose-900">
+                  {rotatePinError}
+                </p>
+              )}
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const trimmed = rotatePinValue.trim();
+                  if (!/^\d{4,6}$/.test(trimmed)) {
+                    setRotatePinError('Enter a numeric 4 to 6 digit Shift PIN.');
+                    return;
+                  }
+                  setRotatePinError(null);
+                  updateMutation.mutate({
+                    userId: pinResetMember.id,
+                    payload: { pin: trimmed },
+                  });
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label
+                    htmlFor="rotateShiftPinInput"
+                    className="block font-medium text-stone-700 dark:text-stone-300 mb-1"
+                  >
+                    New 4–6 Digit Shift PIN
+                  </label>
+                  <input
+                    id="rotateShiftPinInput"
+                    type="password"
+                    inputMode="numeric"
+                    required
+                    pattern="[0-9]{4,6}"
+                    maxLength={6}
+                    value={rotatePinValue}
+                    onChange={(e) => setRotatePinValue(e.target.value)}
+                    placeholder="4829"
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 font-mono text-stone-900 dark:text-stone-100 outline-none"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <MotionButton variant="ghost" size="sm" type="button" onClick={closeModals}>
+                    Cancel
+                  </MotionButton>
+                  <MotionButton
+                    variant="primary"
+                    size="sm"
+                    type="submit"
+                    disabled={updateMutation.isPending}
+                  >
+                    {updateMutation.isPending ? 'Saving...' : 'Save New PIN'}
+                  </MotionButton>
+                </div>
+              </form>
             </div>
           </div>,
           document.body,

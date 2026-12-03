@@ -29,6 +29,8 @@ import type {
   UpdateTableConfigInput,
   OrderDTO,
   OrderStatus,
+  OrderItemKitchenStatus,
+  OrderPaymentProvider,
 } from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
@@ -1161,6 +1163,68 @@ export const api = {
     return request<{ orders: OrderDTO[] }>(
       `/admin/restaurants/${restaurantId}/orders${qs ? `?${qs}` : ''}`,
       { method: 'GET' },
+    );
+  },
+
+  getOrder(restaurantId: string, orderId: string): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(`/admin/restaurants/${restaurantId}/orders/${orderId}`, {
+      method: 'GET',
+    });
+  },
+
+  updateOrderStatus(
+    restaurantId: string,
+    orderId: string,
+    status: Exclude<OrderStatus, 'pending' | 'cancelled'>,
+  ): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    );
+  },
+
+  updateOrderItemStatus(
+    restaurantId: string,
+    orderId: string,
+    itemId: string,
+    kitchenStatus: OrderItemKitchenStatus,
+  ): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/items/${itemId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ kitchenStatus }),
+      },
+    );
+  },
+
+  cancelOrder(restaurantId: string, orderId: string, reason: string): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/cancel`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      },
+    );
+  },
+
+  recordCounterPayment(
+    restaurantId: string,
+    orderId: string,
+    payload: {
+      provider: Extract<OrderPaymentProvider, 'counter_cash' | 'counter_upi' | 'counter_card'>;
+      notes?: string;
+    },
+  ): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/payments/counter`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
     );
   },
 };

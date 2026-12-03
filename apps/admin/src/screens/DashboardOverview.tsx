@@ -496,7 +496,15 @@ export const DashboardOverview: React.FC = () => {
                     Real-time table floor, dish 86 status, and direct floor/KDS portal shortcuts
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <MotionButton
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate('/orders')}
+                    className="px-3 py-1.5 text-xs"
+                  >
+                    Orders &amp; KOT
+                  </MotionButton>
                   <a
                     href={adminEnv.VITE_WAITER_APP_URL}
                     target="_blank"

@@ -6,6 +6,20 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-03 - Admin Live Orders, Kitchen Telemetry & Waitstaff Access Controls (`M11-T02`)
+
+- **Real-Time Socket.IO Hub & Complete Order API Actions (`apps/admin`)**:
+  - Added `socket.io-client` to `apps/admin/package.json` (`pnpm-lock.yaml` updated) and added `VITE_SOCKET_IO_PATH`, `VITE_KDS_WARN_MINUTES`, and `VITE_KDS_CRITICAL_MINUTES` to Zod-validated config (`apps/admin/src/config/env.ts` & `docs/ENV.md`).
+  - Created `apps/admin/src/context/RealtimeContext.tsx` (`RealtimeProvider`, mounted in `apps/admin/src/App.tsx`) subscribing to `order:*`, `table:*`, `waiter_call:*`, and `menu:*` events when `ordering` is active and administrative roles are signed in.
+  - Extended `apps/admin/src/services/api.ts` with `getOrder`, `updateOrderStatus`, `updateOrderItemStatus`, `cancelOrder`, and `recordCounterPayment`.
+- **Live Orders & Kitchen Telemetry UI (`OrdersPage` & `OrderKotBillDrawer`)**:
+  - Created `apps/admin/src/screens/OrdersPage.tsx` (`/orders`, `/admin/orders` alias, `Live Orders` nav item in `AdminLayout.tsx`, quick link from `DashboardOverview.tsx`) featuring Kitchen Telemetry SLA cards (`In Kitchen Queue`, `Ready To Serve`, `SLA Breach Watch`, `Avg Prep Time`), status/payment/order-type filters, live ticking timers, and `<ModuleLockedCard moduleKey="ordering" />` gating.
+  - Created `apps/admin/src/components/OrderKotBillDrawer.tsx` (`beUI` `Drawer`) with interactive **KOT Ticket** item readiness controls, order lifecycle/cancellation actions (with stock restock), and itemized **Tax Bill & Settlement** CGST/SGST receipt + counter payment capture + print support.
+- **Waitstaff & Kitchen Role Access Controls**:
+  - Enhanced `apps/admin/src/screens/TeamManagementScreen.tsx` with `Waitstaff Floor Access` & `Kitchen Display Access` summary cards, PIN-readiness counters, portal launch links, credential hygiene warnings, last sign-in dates, and a quick `Reset PIN` modal.
+- **Tests & Documentation**:
+  - Added `apps/admin/tests/ordersPage.test.tsx` (`3` integration tests) and expanded `apps/admin/tests/teamManagement.test.tsx` (`4` tests total); updated `docs/ENV.md`, `docs/ARCHITECTURE.md`, `docs/TODO.md`, and `docs/CHANGELOG.md`.
+
 ### 2026-12-03 - Modular Admin Shell & Plan-Gated Navigation (`apps/admin`) (`M11-T01`)
 
 - **Shared Module Resolution & Lock Fallbacks (`apps/admin`)**:
