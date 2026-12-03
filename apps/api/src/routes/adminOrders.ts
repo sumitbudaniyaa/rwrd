@@ -6,18 +6,21 @@ import {
   OrderStatusSchema,
   PlaceStaffOrderSchema,
   RecordCounterPaymentSchema,
+  ToggleMenuItemAvailabilitySchema,
   UpdateOrderItemStatusSchema,
   UpdateOrderStatusSchema,
 } from '@tiptable/shared';
 import { BadRequestError, ValidationError } from '../errors/appError.js';
 import {
   RESTAURANT_FLOOR_ROLES,
+  RESTAURANT_KITCHEN_ROLES,
   RESTAURANT_ORDER_VIEW_ROLES,
   requireAuth,
   requireModule,
   requireRole,
   requireTenant,
 } from '../middleware/rbac.js';
+import { menuService } from '../services/menuService.js';
 import { orderService } from '../services/orderService.js';
 
 export const adminOrdersRouter = Router();
@@ -281,6 +284,62 @@ adminOrdersRouter.post(
         actorContext(req),
       );
       res.status(200).json({ order });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/admin/restaurants/:restaurantId/kds/menu
+ * Read-only masked menu catalog for Kitchen Display System (KDS) quick-86 stock-out board.
+ */
+adminOrdersRouter.get(
+  '/admin/restaurants/:restaurantId/kds/menu',
+  requireAuth('admin'),
+  requireTenant('restaurantId'),
+  requireRole(RESTAURANT_KITCHEN_ROLES),
+  requireModule('ordering'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId = parseUuidParam(req.params.restaurantId, 'restaurantId');
+      const search =
+        typeof req.query.search === 'string' && req.query.search.trim() !== ''
+          ? req.query.search.trim()
+          : undefined;
+      const catalog = await orderService.getPublicMenu(restaurantId, {
+        search,
+        includeUnavailable: true,
+      });
+      res.status(200).json(catalog);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * PATCH /api/v1/admin/restaurants/:restaurantId/kds/menu/:itemId/availability
+ * Enables Kitchen / Management staff to immediately 86 or re-enable an item live across all portals.
+ */
+adminOrdersRouter.patch(
+  '/admin/restaurants/:restaurantId/kds/menu/:itemId/availability',
+  requireAuth('admin'),
+  requireTenant('restaurantId'),
+  requireRole(RESTAURANT_KITCHEN_ROLES),
+  requireModule('ordering'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId = parseUuidParam(req.params.restaurantId, 'restaurantId');
+      const itemId = parseUuidParam(req.params.itemId, 'itemId');
+      const input = ToggleMenuItemAvailabilitySchema.parse(req.body);
+      const item = await menuService.toggleAvailability(
+        restaurantId,
+        itemId,
+        input.isAvailable,
+        actorContext(req),
+      );
+      res.status(200).json({ item });
     } catch (error) {
       next(error);
     }

@@ -6,7 +6,7 @@ This document provides a comprehensive architectural blueprint for **glup (`glup
 
 ## 1. System Overview
 
-glup is organized as a unified monorepo with client applications (`apps/customer`, `apps/admin`, `apps/portal`, `apps/landing`, `apps/waiter`, plus planned `apps/kitchen` KDS portal in Milestone 10), 1 core API service, and 3 shared internal packages.
+glup is organized as a unified monorepo with client applications (`apps/customer`, `apps/admin`, `apps/portal`, `apps/landing`, `apps/waiter`, `apps/kitchen`), 1 core API service, and 3 shared internal packages.
 
 ```mermaid
 graph TD
@@ -69,6 +69,7 @@ rwrd/
 │   ├── admin/             # Restaurant management portal (beUI + Hugeicons)
 │   ├── portal/            # Platform internal management (Super Admin / Support)
 │   ├── waiter/            # Waiter floor map, POS ordering & counter billing
+│   ├── kitchen/           # Kitchen Display System (KDS) lanes, SLA timers & Quick-86
 │   └── landing/           # Public marketing & lead generation site
 ├── packages/
 │   ├── shared/            # Shared Zod schemas, types, DTO contracts, UPI generators
@@ -281,3 +282,9 @@ To ensure strict separation of concerns, testability, and enterprise maintainabi
 
 - **Floor RBAC & Ordering Entitlement Gating**: Waitstaff authenticate via 4–6 digit Shift PIN (`POST /api/v1/admin/auth/pin-login`) or Email/Password (`POST /api/v1/admin/auth/login`), while both API routes (`RESTAURANT_FLOOR_ROLES` + `requireModule('ordering')`) and `ProtectedRoute` reject `kitchen` accounts and venues without an active `'ordering'` subscription.
 - **Live Floor Operations & Least-Privilege POS**: `RealtimeContext` maintains a tenant-scoped Socket.IO subscription triggering instant query invalidation and toast alerts for incoming Waiter Calls (`waiter_call:created`) and kitchen-ready orders (`order:status_changed`). Waiters operate a live floor table map (`vacant`, `occupied`, `billing`, `reserved`), Waiter Call acknowledgment/resolution drawer, sanitized table-side POS builder (`GET /orders/menu`, modifier customization, 86'd locks, idempotent KOT submission), and counter settlement/table-freeing controls.
+
+### 6.12 Dedicated Kitchen Display System Portal (`apps/kitchen`, `M10-T03`)
+
+- **Isolation & Purpose**: `apps/kitchen` (`@tiptable/kitchen`, Vite dev port `3005`) is a dedicated dark high-contrast Kitchen Display System (KDS) web app tailored for back-of-house staff and managers running on kitchen tablets and wall displays without exposing pricing ledgers or general admin/waiter tools.
+- **Role & Entitlement Boundary**: Authentication (`src/context/AuthContext.tsx` & `src/screens/LoginScreen.tsx`) supports Shift PIN login as well as Email/Password/MFA, enforcing `hasKitchenAccess`, `canMarkServed`, and `hasOrderingEntitlement` via `src/components/ProtectedRoute.tsx`. On the backend (`apps/api/src/routes/adminOrders.ts`), `RESTAURANT_KITCHEN_ROLES` (`admin`, `owner`, `manager`, `kitchen`, explicitly denying `waiter`) governs the dedicated `/admin/restaurants/:restaurantId/kds/menu` and `/kds/menu/:itemId/availability` Quick-86 endpoints alongside existing KDS order/item status routes.
+- **Real-Time KDS Lanes, SLA Timers & Quick-86**: `src/context/RealtimeContext.tsx` joins the tenant-isolated Socket.IO stream (`order:*`, `menu:*`), triggering synthesized Web Audio alerts (`src/lib/sound.ts`: `unlockKdsAudio`, `playKdsOrderChime`), a visual incoming ticket banner, and mute toggle controls in `src/layouts/KdsLayout.tsx`. `src/screens/KdsBoardScreen.tsx` and `src/components/KdsTicketCard.tsx` render 4 live lanes (`Pending`, `Preparing`, `Ready`, `Served`) with live ticking prep timers styled against env-configured thresholds (`VITE_KDS_WARN_MINUTES`, `VITE_KDS_CRITICAL_MINUTES`), per-item readiness toggles, and `src/components/QuickStockDrawer.tsx` for one-tap 86 / stock-out updates.

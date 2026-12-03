@@ -6,6 +6,20 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-03 - Dedicated Kitchen Display System Portal (`apps/kitchen`) (`M10-T03`)
+
+- **Least-Privilege KDS Menu & Quick-86 API (`apps/api`)**:
+  - Added `RESTAURANT_KITCHEN_ROLES` (`admin`, `owner`, `manager`, `kitchen`; denying `waiter`) and `ToggleMenuItemAvailabilitySchema` in `apps/api/src/routes/adminOrders.ts`, exposing `GET /api/v1/admin/restaurants/:restaurantId/kds/menu` and `PATCH /api/v1/admin/restaurants/:restaurantId/kds/menu/:itemId/availability` gated by the `ordering` subscription module.
+  - Added integration coverage in `apps/api/tests/orders.test.ts` verifying `kitchen` and `admin` access alongside `403` denial for `waiter` and cross-tenant callers.
+- **Dedicated Kitchen Display System Portal (`apps/kitchen`, port `3005`)**:
+  - Scaffolded `@tiptable/kitchen` workspace (`vite.config.ts` on port `3005`, Tailwind CSS, `createKitchenQueryClient` in `src/App.tsx`, validated runtime env config in `src/config/env.ts` including `VITE_KDS_WARN_MINUTES` and `VITE_KDS_CRITICAL_MINUTES`).
+  - Implemented Shift PIN + Email/Password/MFA staff authentication in `src/context/AuthContext.tsx` and `src/screens/LoginScreen.tsx`, enforcing `hasKitchenAccess`, `canMarkServed`, and `hasOrderingEntitlement` via `src/components/ProtectedRoute.tsx`.
+  - Built live Socket.IO synchronization (`src/context/RealtimeContext.tsx` listening to `order:*` and `menu:*` events), Web Audio synthesized incoming order chimes (`src/lib/sound.ts` with `unlockKdsAudio` & `playKdsOrderChime`), mute toggle, and visual incoming ticket banner in `src/layouts/KdsLayout.tsx`.
+  - Built high-contrast dark KDS board (`src/screens/KdsBoardScreen.tsx` & `src/components/KdsTicketCard.tsx`) with 4 lanes (`Pending`, `Preparing`, `Ready`, `Served`), live ticking prep timers colored against configured SLA thresholds, per-item readiness toggles, and `src/components/QuickStockDrawer.tsx` for one-tap 86 / stock-out availability updates.
+  - Added Vitest + React Testing Library integration coverage (`apps/kitchen/tests/auth.test.tsx`, `kdsBoard.test.tsx`, `quick86.test.tsx`).
+- **Environment & Documentation**:
+  - Updated `.env.example` (`CORS_ALLOWED_ORIGINS`, `KITCHEN_APP_URL=http://localhost:3005`, `VITE_KDS_WARN_MINUTES=12`, `VITE_KDS_CRITICAL_MINUTES=20`) and synced `docs/ENV.md`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/RUNBOOK.md`, `docs/TODO.md`, and `docs/CHANGELOG.md`.
+
 ### 2026-12-03 - Dedicated Waiter Portal (`apps/waiter`) (`M10-T02`)
 
 - **Milestone**: Milestone 10 (Real-Time Bus, Waiter Portal & Kitchen KDS Portal)

@@ -1127,5 +1127,86 @@ describe('M9-T01 Backend Orders, Order Items & Idempotent Placement Engine', () 
         .set('Authorization', `Bearer ${waiterToken}`);
       expect(crossTenantMenuRes.status).toBe(403);
     });
+
+    it('exposes KDS menu list and quick-86 availability controls on /kds/menu to kitchen/admin while denying waiter and cross-tenant calls', async () => {
+      vi.spyOn(restaurantRepository, 'findActiveById').mockResolvedValue({
+        ...sampleRestaurant,
+        enabledModules: ['ordering'],
+      });
+      vi.spyOn(menuRepository, 'findCategoriesByRestaurant').mockResolvedValue([
+        {
+          id: categoryId,
+          restaurantId,
+          name: 'Mains',
+          description: null,
+          imageUrl: null,
+          sortOrder: 0,
+          isActive: true,
+          itemCount: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      ]);
+      const sampleMenuItemDto: MenuItemDTO = {
+        id: menuItemId,
+        restaurantId,
+        categoryId,
+        name: 'Truffle Naan',
+        description: null,
+        imageUrl: null,
+        basePricePaise: 20000,
+        dietaryType: 'veg',
+        tags: [],
+        prepTimeMinutes: 12,
+        loyaltyPoints: 20,
+        trackStock: true,
+        stockQuantity: 12,
+        lowStockThreshold: 5,
+        isAvailable: true,
+        isFeatured: true,
+        sortOrder: 0,
+        modifierGroups: [],
+        recipeIngredients: [],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      vi.spyOn(menuRepository, 'findMenuItemsByRestaurant').mockResolvedValue([sampleMenuItemDto]);
+
+      const kdsMenuRes = await request(app)
+        .get(`/api/v1/admin/restaurants/${restaurantId}/kds/menu`)
+        .set('Authorization', `Bearer ${kitchenToken}`);
+      expect(kdsMenuRes.status).toBe(200);
+      expect(kdsMenuRes.body.items).toHaveLength(1);
+      expect(kdsMenuRes.body.items[0].stockQuantity).toBeNull();
+
+      const waiterKdsDenied = await request(app)
+        .get(`/api/v1/admin/restaurants/${restaurantId}/kds/menu`)
+        .set('Authorization', `Bearer ${waiterToken}`);
+      expect(waiterKdsDenied.status).toBe(403);
+
+      vi.spyOn(menuRepository, 'findMenuItemById').mockResolvedValueOnce(sampleMenuItemDto);
+      vi.spyOn(menuRepository, 'toggleAvailability').mockResolvedValueOnce({
+        ...sampleMenuItemDto,
+        isAvailable: false,
+      });
+      const toggle86Res = await request(app)
+        .patch(`/api/v1/admin/restaurants/${restaurantId}/kds/menu/${menuItemId}/availability`)
+        .set('Authorization', `Bearer ${kitchenToken}`)
+        .send({ isAvailable: false });
+      expect(toggle86Res.status).toBe(200);
+      expect(toggle86Res.body.item.isAvailable).toBe(false);
+
+      const waiter86Denied = await request(app)
+        .patch(`/api/v1/admin/restaurants/${restaurantId}/kds/menu/${menuItemId}/availability`)
+        .set('Authorization', `Bearer ${waiterToken}`)
+        .send({ isAvailable: false });
+      expect(waiter86Denied.status).toBe(403);
+
+      const crossTenant86Denied = await request(app)
+        .patch(`/api/v1/admin/restaurants/${otherRestaurantId}/kds/menu/${menuItemId}/availability`)
+        .set('Authorization', `Bearer ${kitchenToken}`)
+        .send({ isAvailable: false });
+      expect(crossTenant86Denied.status).toBe(403);
+    });
   });
 });
