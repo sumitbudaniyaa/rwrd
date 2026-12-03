@@ -265,3 +265,8 @@ To ensure strict separation of concerns, testability, and enterprise maintainabi
 
 - **Strict Isolation From Staff UPI Tipping**: Peer-to-peer staff tips continue executing exclusively via non-custodial `upi://pay` deep links (`tip_intents`), while Razorpay checkout and webhooks operate solely on `orders` / `order_payments` when the `ordering` module is active.
 - **Raw-Body HMAC & System-to-Tenant Webhook Handoff**: `app.ts` preserves exact request bytes (`req.rawBody`) for `timingSafeEqual` HMAC-SHA256 signature verification against `RAZORPAY_WEBHOOK_SECRET`, resolves `(restaurantId, orderId)` read-only inside `withSystemContext`, and executes deduplicated `payment_webhook_events` + `order_payments` capture/failure/refund transitions inside `withTenantContext`.
+
+### 6.9 Customer Modular QR Hub & Self-Ordering Experience (`M9-T03`)
+
+- **Entitlement-Adaptive QR Hub (`apps/customer`)**: `HomeScreen` dynamically gates ordering cards, live table occupancy pill, and `Call Waiter` triggers on `enabledModules.includes('ordering')`, leaving tipping-only and review-only restaurants visually untouched.
+- **Mobile-First Ordering & Post-Meal Transition**: `CartContext` persists cart selections per QR token in `sessionStorage` with automatic idempotency-key rotation on payload mutations, `MenuScreen` + `ModifierSheet` + `CartCheckoutDrawer` drive counter or Razorpay Checkout ordering (`/t/:token/menu`), and `OrderTrackerScreen` (`/t/:token/orders`) polls kitchen/waiter-call milestones while surfacing zero-commission waitstaff tipping and Google review CTAs.

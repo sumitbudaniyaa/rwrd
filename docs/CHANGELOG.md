@@ -6,6 +6,20 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-03 - Customer Mobile Menu & Self-Ordering Experience (`M9-T03`)
+
+- **Milestone**: Milestone 9 (Customer QR Self-Ordering & Integrated Checkout Experience)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Customer Config, Ordering API Client & Persistent Cart (`apps/customer`)**:
+    - Added `VITE_RAZORPAY_CHECKOUT_SCRIPT_URL` in [`env.ts`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/config/env.ts), [`.env.example`](file:///Users/Sumit/Desktop/rwrd/.env.example), and [`ENV.md`](file:///Users/Sumit/Desktop/rwrd/docs/ENV.md), typed `Window.Razorpay` in [`vite-env.d.ts`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/vite-env.d.ts), and built on-demand SDK loader [`razorpay.ts`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/lib/razorpay.ts).
+    - Extended [`api.ts`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/services/api.ts) (`getMenu`, `joinTableSession`, `createWaiterCall`, `getWaiterCallStatus`, `placeOrder`, `getSessionOrders`, `getOrder`, `createRazorpayOrder`, `verifyRazorpayPayment`, `resolveMediaUrl`) and created [`CartContext.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/context/CartContext.tsx) with QR-token-scoped `sessionStorage` persistence and client GST preview.
+  - **375px Mobile Ordering, Waiter Calls & Live Tracker (`apps/customer`)**:
+    - Built modular plan-gated QR hub in [`HomeScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/HomeScreen.tsx), [`MenuScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/MenuScreen.tsx) (search, categories, Indian veg/non-veg/egg/vegan filters), [`ModifierSheet.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/ModifierSheet.tsx), [`CartCheckoutDrawer.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/CartCheckoutDrawer.tsx) (`counter` vs Razorpay `online`), [`WaiterCallSheet.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/components/WaiterCallSheet.tsx), and [`OrderTrackerScreen.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/screens/OrderTrackerScreen.tsx) (live milestones, GST bill, online payment recovery, and post-meal P2P tipping + Google Review transition).
+    - Mounted `/t/:token/menu` & `/t/:token/orders`, wrapped `ToastProvider` + `CartProvider` in [`App.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/App.tsx), and updated [`en.json`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/i18n/locales/en.json) & [`index.css`](file:///Users/Sumit/Desktop/rwrd/apps/customer/src/styles/index.css).
+  - **Verification & Docs**:
+    - Added [`ordering.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/tests/ordering.test.tsx) and extended [`home.test.tsx`](file:///Users/Sumit/Desktop/rwrd/apps/customer/tests/home.test.tsx), and updated `ARCHITECTURE.md`, `ENV.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-02 - Online Payment Gateway Integration (Razorpay Checkout & Webhooks) (`M9-T02`)
 
 - **Milestone**: Milestone 9 (Customer QR Self-Ordering & Integrated Checkout Experience)

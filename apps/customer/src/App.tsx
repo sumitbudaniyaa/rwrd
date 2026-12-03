@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import './i18n/index.js';
 import {
   BrowserRouter,
@@ -10,8 +10,12 @@ import {
   useParams,
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ToastProvider } from '@tiptable/ui';
+import { CartProvider } from './context/CartContext.js';
 import { RestaurantProvider } from './context/RestaurantContext.js';
 import { HomeScreen } from './screens/HomeScreen.js';
+import { MenuScreen } from './screens/MenuScreen.js';
+import { OrderTrackerScreen } from './screens/OrderTrackerScreen.js';
 import { StaffScreen } from './screens/StaffScreen.js';
 import { AmountScreen } from './screens/AmountScreen.js';
 import { PayScreen } from './screens/PayScreen.js';
@@ -19,15 +23,17 @@ import { ThanksScreen } from './screens/ThanksScreen.js';
 import { NoTokenScreen } from './screens/NoTokenScreen.js';
 import { LiquidGlassIntro } from './components/LiquidGlassIntro.js';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false,
-      refetchOnWindowFocus: false,
-      staleTime: 60 * 1000,
+function createCustomerQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        refetchOnWindowFocus: false,
+        staleTime: 60 * 1000,
+      },
     },
-  },
-});
+  });
+}
 
 const RedirectQrRoute: React.FC = () => {
   const { token, '*': splat } = useParams<{ token: string; '*': string }>();
@@ -67,36 +73,43 @@ const RestaurantLayout: React.FC = () => {
 
   return (
     <RestaurantProvider>
-      <Outlet />
+      <CartProvider token={token || ''}>
+        <Outlet />
+      </CartProvider>
     </RestaurantProvider>
   );
 };
 
 export const App: React.FC = () => {
+  const [queryClient] = useState(createCustomerQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <LiquidGlassIntro />
-        <div className="mx-auto customer-viewport-shell max-w-[420px] bg-[#FAFAF9] text-stone-900 sm:border-x sm:border-stone-200/70 shadow-sm flex flex-col font-sans overflow-x-hidden">
-          <Routes>
-            {/* Direct QR Link: /r/:token -> /t/:token */}
-            <Route path="/r/:token/*" element={<RedirectQrRoute />} />
-            <Route path="/r/:token" element={<RedirectQrRoute />} />
+      <ToastProvider position="bottom-center">
+        <BrowserRouter>
+          <LiquidGlassIntro />
+          <div className="mx-auto customer-viewport-shell max-w-[420px] bg-[#FAFAF9] text-stone-900 sm:border-x sm:border-stone-200/70 shadow-sm flex flex-col font-sans overflow-x-hidden">
+            <Routes>
+              {/* Direct QR Link: /r/:token -> /t/:token */}
+              <Route path="/r/:token/*" element={<RedirectQrRoute />} />
+              <Route path="/r/:token" element={<RedirectQrRoute />} />
 
-            <Route path="/t/:token" element={<RestaurantLayout />}>
-              <Route index element={<HomeScreen />} />
-              <Route path="staff" element={<StaffScreen />} />
-              <Route path="staff/:staffId" element={<AmountScreen />} />
-              <Route path="staff/:staffId/pay" element={<PayScreen />} />
-              <Route path="thanks" element={<ThanksScreen />} />
-            </Route>
+              <Route path="/t/:token" element={<RestaurantLayout />}>
+                <Route index element={<HomeScreen />} />
+                <Route path="menu" element={<MenuScreen />} />
+                <Route path="orders" element={<OrderTrackerScreen />} />
+                <Route path="staff" element={<StaffScreen />} />
+                <Route path="staff/:staffId" element={<AmountScreen />} />
+                <Route path="staff/:staffId/pay" element={<PayScreen />} />
+                <Route path="thanks" element={<ThanksScreen />} />
+              </Route>
 
-            {/* Direct visit without token */}
-            <Route path="/" element={<NoTokenScreen />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </div>
-      </BrowserRouter>
+              {/* Direct visit without token */}
+              <Route path="/" element={<NoTokenScreen />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 };

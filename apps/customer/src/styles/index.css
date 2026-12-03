@@ -74,4 +74,13 @@
       padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
     }
   }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }

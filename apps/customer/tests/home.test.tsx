@@ -187,5 +187,38 @@ describe('Customer Screen 1: Home', () => {
       expect(screen.getByText('Review us')).toBeInTheDocument();
     });
     expect(screen.queryByText('Make the people who fed you happy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Order food & drinks')).not.toBeInTheDocument();
+  });
+
+  it('unlocks ordering card, table badge, and Call Waiter CTA when ordering module is included', async () => {
+    vi.spyOn(api, 'resolveToken').mockResolvedValueOnce({
+      restaurant: {
+        ...mockResolveData.restaurant,
+        enabledModules: ['tipping', 'reviews', 'ordering'],
+        hasActiveStaff: true,
+      },
+      table: {
+        ...mockResolveData.table,
+        seats: 4,
+        status: 'occupied',
+      },
+    });
+    vi.spyOn(api, 'getSessionOrders').mockResolvedValueOnce({
+      tableId: mockResolveData.table.id,
+      tableNumber: 'Table 14',
+      sessionId: 'sess-1',
+      orders: [],
+    });
+
+    window.history.pushState({}, 'Home', '/t/token-full-suite');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Order food & drinks')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Table Table 14/i)).toBeInTheDocument();
+    expect(screen.getByText('Call waiter or request bill')).toBeInTheDocument();
+    expect(screen.getByText('Make the people who fed you happy')).toBeInTheDocument();
+    expect(screen.getByText('Review us')).toBeInTheDocument();
   });
 });

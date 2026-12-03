@@ -9,6 +9,9 @@
   "home": {
     "greeting": "You are here to...",
     "subtitle": "Choose an option below to show your appreciation",
+    "card_order_title": "Order food & drinks",
+    "card_order_desc": "Browse menu, customize dishes, & track kitchen status",
+    "call_waiter": "Call waiter or request bill",
     "cardA_title": "Make the people who fed you happy",
     "cardA_desc": "Tip your waiter directly into their personal UPI account",
     "cardB_title": "Review us",

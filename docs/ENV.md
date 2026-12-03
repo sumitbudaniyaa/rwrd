@@ -58,11 +58,12 @@ This document specifies all environment variables utilized across the backend AP
 
 All frontend variables must be prefixed with `VITE_` and contain **zero sensitive secrets**.
 
-| Variable            | Required | Type         | Purpose                                                          | Example Value                    |
-| :------------------ | :------: | :----------- | :--------------------------------------------------------------- | :------------------------------- |
-| `VITE_API_BASE_URL` |   Yes    | String (URL) | Base URL for the glup REST API                                   | `http://localhost:4000`          |
-| `VITE_APP_ENV`      |   Yes    | Enum         | Application environment (`development`, `staging`, `production`) | `development`                    |
-| `VITE_SENTRY_DSN`   |    No    | String (URL) | Sentry DSN for frontend error telemetry                          | `https://dummy@sentry.io/123456` |
+| Variable                            | Required | Type         | Purpose                                                          | Example Value                                  |
+| :---------------------------------- | :------: | :----------- | :--------------------------------------------------------------- | :--------------------------------------------- |
+| `VITE_API_BASE_URL`                 |   Yes    | String (URL) | Base URL for the glup REST API                                   | `http://localhost:4000`                        |
+| `VITE_APP_ENV`                      |   Yes    | Enum         | Application environment (`development`, `staging`, `production`) | `development`                                  |
+| `VITE_RAZORPAY_CHECKOUT_SCRIPT_URL` |    No    | String (URL) | External Razorpay Checkout JS SDK URL for online food orders     | `https://checkout.razorpay.com/v1/checkout.js` |
+| `VITE_SENTRY_DSN`                   |    No    | String (URL) | Sentry DSN for frontend error telemetry                          | `https://dummy@sentry.io/123456`               |
 
 ---
 

@@ -1,12 +1,63 @@
 import { clientEnv } from '../config/env.js';
 import type {
-  ResolveTokenResponse,
-  StaffPublic,
-  TipIntentResponse,
+  CategoryDTO,
+  CreateRazorpayOrderResponse,
   CreateTipIntentInput,
-  ReviewTapRequest,
+  CreateWaiterCallPublicInput,
+  DietaryType,
+  JoinTableSessionPublicInput,
+  MenuItemDTO,
+  OrderDTO,
+  PlaceOrderResponse,
+  PlacePublicOrderInput,
   ProblemDetails,
+  ResolveTokenResponse,
+  ReviewTapRequest,
+  StaffPublic,
+  TableSessionDTO,
+  TipIntentResponse,
+  VerifyRazorpayPaymentInput,
+  VerifyRazorpayPaymentResponse,
+  WaiterCallDTO,
 } from '@tiptable/shared';
+
+export interface PublicMenuCatalogResponse {
+  categories: CategoryDTO[];
+  items: MenuItemDTO[];
+}
+
+export interface JoinTableSessionResponse {
+  session: TableSessionDTO;
+  created: boolean;
+  tableNumber: string;
+}
+
+export interface WaiterCallResponse {
+  call: WaiterCallDTO;
+  deduplicated: boolean;
+}
+
+export interface WaiterCallStatusResponse {
+  tableId: string;
+  tableNumber: string;
+  calls: WaiterCallDTO[];
+  activeSession: TableSessionDTO | null;
+}
+
+export interface PublicSessionOrdersResponse {
+  tableId: string;
+  tableNumber: string;
+  sessionId: string | null;
+  orders: OrderDTO[];
+}
+
+export function resolveMediaUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  if (rawUrl.startsWith('/api/')) {
+    return `${clientEnv.VITE_API_BASE_URL}${rawUrl}`;
+  }
+  return rawUrl;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -88,6 +139,109 @@ export const api = {
   trackReviewTap: (restaurantId: string, input: ReviewTapRequest): Promise<void> => {
     return request<void>(
       `/api/v1/public/restaurants/${encodeURIComponent(restaurantId)}/review-tap`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  /**
+   * Retrieves active menu categories, dishes, and modifier groups for ordering-enabled venues.
+   */
+  getMenu: (
+    restaurantId: string,
+    filters?: { categoryId?: string; dietaryType?: DietaryType; search?: string },
+  ): Promise<PublicMenuCatalogResponse> => {
+    const params = new URLSearchParams();
+    if (filters?.categoryId) params.set('categoryId', filters.categoryId);
+    if (filters?.dietaryType) params.set('dietaryType', filters.dietaryType);
+    if (filters?.search) params.set('search', filters.search);
+    const qs = params.toString();
+    return request<PublicMenuCatalogResponse>(
+      `/api/v1/public/restaurants/${encodeURIComponent(restaurantId)}/menu${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  /**
+   * Idempotently opens or joins an active dining table session from QR context.
+   */
+  joinTableSession: (input: JoinTableSessionPublicInput): Promise<JoinTableSessionResponse> => {
+    return request<JoinTableSessionResponse>('/api/v1/public/table-sessions/join', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /**
+   * Submits or deduplicates a diner waiter-call request.
+   */
+  createWaiterCall: (input: CreateWaiterCallPublicInput): Promise<WaiterCallResponse> => {
+    return request<WaiterCallResponse>('/api/v1/public/waiter-calls', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /**
+   * Retrieves live waiter-call status and active dining session summary for this table token.
+   */
+  getWaiterCallStatus: (token: string): Promise<WaiterCallStatusResponse> => {
+    return request<WaiterCallStatusResponse>(
+      `/api/v1/public/waiter-calls/status?token=${encodeURIComponent(token)}`,
+    );
+  },
+
+  /**
+   * Submits an idempotent dine-in customer order (totals calculated strictly on server).
+   */
+  placeOrder: (input: PlacePublicOrderInput): Promise<PlaceOrderResponse> => {
+    return request<PlaceOrderResponse>('/api/v1/public/orders', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /**
+   * Lists orders placed under the active dining session for this table token.
+   */
+  getSessionOrders: (token: string): Promise<PublicSessionOrdersResponse> => {
+    return request<PublicSessionOrdersResponse>(
+      `/api/v1/public/orders/session?token=${encodeURIComponent(token)}`,
+    );
+  },
+
+  /**
+   * Retrieves live kitchen and payment details for a single table order.
+   */
+  getOrder: (token: string, orderId: string): Promise<{ order: OrderDTO }> => {
+    return request<{ order: OrderDTO }>(
+      `/api/v1/public/orders/${encodeURIComponent(orderId)}?token=${encodeURIComponent(token)}`,
+    );
+  },
+
+  /**
+   * Initiates (or reuses) a Razorpay payment order for an unpaid table food order.
+   */
+  createRazorpayOrder: (orderId: string, token: string): Promise<CreateRazorpayOrderResponse> => {
+    return request<CreateRazorpayOrderResponse>(
+      `/api/v1/public/orders/${encodeURIComponent(orderId)}/payments/razorpay/create`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      },
+    );
+  },
+
+  /**
+   * Verifies Razorpay Checkout signature via server-side HMAC-SHA256.
+   */
+  verifyRazorpayPayment: (
+    orderId: string,
+    input: VerifyRazorpayPaymentInput,
+  ): Promise<VerifyRazorpayPaymentResponse> => {
+    return request<VerifyRazorpayPaymentResponse>(
+      `/api/v1/public/orders/${encodeURIComponent(orderId)}/payments/razorpay/verify`,
       {
         method: 'POST',
         body: JSON.stringify(input),

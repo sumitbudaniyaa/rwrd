@@ -6,6 +6,10 @@ const isProd = rawAppEnv === 'production';
 const ClientEnvSchema = z.object({
   VITE_API_BASE_URL: z.string().url(),
   VITE_APP_ENV: z.enum(['development', 'staging', 'production', 'test']),
+  VITE_RAZORPAY_CHECKOUT_SCRIPT_URL: z
+    .string()
+    .url()
+    .default('https://checkout.razorpay.com/v1/checkout.js'),
 });
 
 const devFallbackApiBaseUrl =
@@ -19,4 +23,7 @@ export const clientEnv = ClientEnvSchema.parse({
   VITE_API_BASE_URL:
     import.meta.env.VITE_API_BASE_URL || (isProd ? undefined : devFallbackApiBaseUrl),
   VITE_APP_ENV: rawAppEnv,
+  VITE_RAZORPAY_CHECKOUT_SCRIPT_URL:
+    import.meta.env.VITE_RAZORPAY_CHECKOUT_SCRIPT_URL ||
+    'https://checkout.razorpay.com/v1/checkout.js',
 });
