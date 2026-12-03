@@ -8,6 +8,7 @@ import type {
   UpdateMenuItemInput,
 } from '@tiptable/shared';
 import { NotFoundError } from '../errors/appError.js';
+import { realtimeBus } from '../realtime/realtimeBus.js';
 import { menuRepository, type MenuItemFilterOptions } from '../repositories/menuRepository.js';
 import { auditService } from './auditService.js';
 import type { AuditActorContext } from './inventoryService.js';
@@ -45,6 +46,11 @@ export class MenuService {
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
     });
+    realtimeBus.emitMenuCatalogUpdated(restaurantId, {
+      action: 'category_created',
+      entityId: created.id,
+      category: created,
+    });
     return created;
   }
 
@@ -76,6 +82,11 @@ export class MenuService {
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
     });
+    realtimeBus.emitMenuCatalogUpdated(restaurantId, {
+      action: 'category_updated',
+      entityId: updated.id,
+      category: updated,
+    });
     return updated;
   }
 
@@ -95,6 +106,10 @@ export class MenuService {
       afterState: { orderedIds: input.orderedIds },
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
+    });
+    realtimeBus.emitMenuCatalogUpdated(restaurantId, {
+      action: 'categories_reordered',
+      entityId: restaurantId,
     });
     return await menuRepository.findCategoriesByRestaurant(restaurantId);
   }
@@ -119,6 +134,10 @@ export class MenuService {
       beforeState: deleted as unknown as Record<string, unknown>,
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
+    });
+    realtimeBus.emitMenuCatalogUpdated(restaurantId, {
+      action: 'category_deleted',
+      entityId: deleted.id,
     });
   }
 
@@ -154,6 +173,11 @@ export class MenuService {
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
     });
+    realtimeBus.emitMenuCatalogUpdated(restaurantId, {
+      action: 'item_created',
+      entityId: created.id,
+      item: created,
+    });
     return created;
   }
 
@@ -184,6 +208,19 @@ export class MenuService {
       afterState: updated as unknown as Record<string, unknown>,
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
+    });
+    if (before.isAvailable !== updated.isAvailable) {
+      realtimeBus.emitMenuItemAvailabilityChanged(restaurantId, {
+        menuItemId: updated.id,
+        itemName: updated.name,
+        isAvailable: updated.isAvailable,
+        source: 'admin',
+      });
+    }
+    realtimeBus.emitMenuCatalogUpdated(restaurantId, {
+      action: 'item_updated',
+      entityId: updated.id,
+      item: updated,
     });
     return updated;
   }
@@ -216,6 +253,12 @@ export class MenuService {
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
     });
+    realtimeBus.emitMenuItemAvailabilityChanged(restaurantId, {
+      menuItemId: updated.id,
+      itemName: updated.name,
+      isAvailable: updated.isAvailable,
+      source: 'admin',
+    });
     return updated;
   }
 
@@ -239,6 +282,10 @@ export class MenuService {
       beforeState: deleted as unknown as Record<string, unknown>,
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
+    });
+    realtimeBus.emitMenuCatalogUpdated(restaurantId, {
+      action: 'item_deleted',
+      entityId: deleted.id,
     });
   }
 }

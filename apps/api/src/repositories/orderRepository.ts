@@ -43,6 +43,12 @@ import {
 } from '../db/schema/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../errors/appError.js';
 
+export interface MenuAvailabilityChange {
+  menuItemId: string;
+  itemName: string;
+  isAvailable: boolean;
+}
+
 export interface PlaceOrderTransactionParams {
   restaurantId: string;
   tableId: string | null;
@@ -57,6 +63,7 @@ export interface PlaceOrderTransactionParams {
   guestName: string | null;
   guestNotes: string | null;
   items: OrderItemInput[];
+  onMenuAvailabilityChanged?: (changes: MenuAvailabilityChange[]) => void;
 }
 
 export interface ListOrdersFilter {
@@ -452,7 +459,8 @@ export class OrderRepository {
    * deducts tracked dish stock & ingredient recipes, and writes the order + payment ledger inside RLS.
    */
   async placeOrder(params: PlaceOrderTransactionParams): Promise<PlaceOrderResponse> {
-    return await this.runTenant(params.restaurantId, async (executor) => {
+    const availabilityChanges: MenuAvailabilityChange[] = [];
+    const outcome = await this.runTenant(params.restaurantId, async (executor) => {
       await this.acquireAdvisoryLock(
         executor,
         `${params.restaurantId}:idem`,
@@ -721,6 +729,13 @@ export class OrderRepository {
             .where(
               and(eq(menuItems.id, menuItemId), eq(menuItems.restaurantId, params.restaurantId)),
             );
+          if (menuRow.isAvailable && nextStock === 0) {
+            availabilityChanges.push({
+              menuItemId,
+              itemName: menuRow.name,
+              isAvailable: false,
+            });
+          }
         }
       }
 
@@ -826,6 +841,12 @@ export class OrderRepository {
         idempotentReplay: false,
       };
     });
+
+    if (!outcome.idempotentReplay && availabilityChanges.length > 0) {
+      params.onMenuAvailabilityChanged?.(availabilityChanges);
+    }
+
+    return outcome;
   }
 
   async findById(restaurantId: string, orderId: string): Promise<OrderDTO | null> {
@@ -880,12 +901,22 @@ export class OrderRepository {
     restaurantId: string,
     orderId: string,
     targetStatus: Exclude<OrderStatus, 'pending'>,
-    options?: { cancelReason?: string | null | undefined },
+    options?: {
+      cancelReason?: string | null | undefined;
+      onMenuAvailabilityChanged?: (changes: MenuAvailabilityChange[]) => void;
+    },
   ): Promise<{ before: OrderDTO; after: OrderDTO } | null> {
     if (targetStatus === 'cancelled') {
-      return await this.cancelOrder(restaurantId, orderId, {
-        reason: options?.cancelReason?.trim() || 'Cancelled by restaurant staff',
-      });
+      return await this.cancelOrder(
+        restaurantId,
+        orderId,
+        {
+          reason: options?.cancelReason?.trim() || 'Cancelled by restaurant staff',
+        },
+        options?.onMenuAvailabilityChanged
+          ? { onMenuAvailabilityChanged: options.onMenuAvailabilityChanged }
+          : undefined,
+      );
     }
 
     return await this.runTenant(restaurantId, async (executor) => {
@@ -960,8 +991,12 @@ export class OrderRepository {
     restaurantId: string,
     orderId: string,
     input: CancelOrderInput,
+    options?: {
+      onMenuAvailabilityChanged?: (changes: MenuAvailabilityChange[]) => void;
+    },
   ): Promise<{ before: OrderDTO; after: OrderDTO } | null> {
-    return await this.runTenant(restaurantId, async (executor) => {
+    const availabilityChanges: MenuAvailabilityChange[] = [];
+    const outcome = await this.runTenant(restaurantId, async (executor) => {
       const [existing] = await executor
         .select()
         .from(orders)
@@ -1031,6 +1066,13 @@ export class OrderRepository {
                 updatedAt: new Date(),
               })
               .where(and(eq(menuItems.id, menuRow.id), eq(menuItems.restaurantId, restaurantId)));
+            if (!menuRow.isAvailable && restoredQty > 0) {
+              availabilityChanges.push({
+                menuItemId: menuRow.id,
+                itemName: menuRow.name,
+                isAvailable: true,
+              });
+            }
           }
         }
       }
@@ -1106,6 +1148,12 @@ export class OrderRepository {
       const [after] = await this.hydrateOrders(executor, restaurantId, [updated]);
       return { before: before!, after: after! };
     });
+
+    if (outcome && availabilityChanges.length > 0) {
+      options?.onMenuAvailabilityChanged?.(availabilityChanges);
+    }
+
+    return outcome;
   }
 
   /**

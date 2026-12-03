@@ -5,6 +5,7 @@ import { withSystemContext, withTenantContext } from '../db/rls.js';
 import { featureFlags, restaurants } from '../db/schema/index.js';
 import { checkDbConnection } from '../db/client.js';
 import { checkRedisConnection } from '../cache/redis.js';
+import { realtimeBus } from '../realtime/realtimeBus.js';
 import { auditService } from '../services/auditService.js';
 import { requireAuth, requireRole } from '../middleware/rbac.js';
 import { portalIpAllowlist } from '../middleware/ipAllowlist.js';
@@ -96,6 +97,7 @@ portalHealthRouter.get(
             completedJobs: 0,
             failedJobs: 0,
           },
+          realtime: realtimeBus.getTelemetrySnapshot(),
         },
       });
     } catch (error) {

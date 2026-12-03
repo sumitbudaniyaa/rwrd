@@ -6,6 +6,21 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-03 - Tenant-Isolated Socket.IO Real-Time Event Hub (`M10-T01`)
+
+- **Milestone**: Milestone 10 (Real-Time Bus, Waiter Portal & Kitchen KDS Portal)
+- **Author**: Senior Staff Agent
+- **Summary**:
+  - **Shared Event Contracts & Room Helpers (`@tiptable/shared`)**:
+    - Added [`realtime.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/schemas/realtime.ts) and exported via [`index.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/src/index.ts), defining `ServerToClientEvents`, `ClientToServerEvents`, `RealtimeEventEnvelope`, `RealtimeTelemetrySnapshot`, Zod request schemas, and `getRestaurantRoom` / `getDinerTableRoom` room parsers.
+  - **Authenticated Socket.IO Server & Redis Adapter (`apps/api`)**:
+    - Installed `socket.io` and `@socket.io/redis-adapter` (plus `socket.io-client` devDependency) in [`package.json`](file:///Users/Sumit/Desktop/rwrd/apps/api/package.json); added `SOCKET_IO_PATH`, `SOCKET_IO_REDIS_ENABLED`, `SOCKET_IO_PING_INTERVAL_MS`, and `SOCKET_IO_PING_TIMEOUT_MS` to [`env.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/config/env.ts), [`.env.example`](file:///Users/Sumit/Desktop/rwrd/.env.example), and [`ENV.md`](file:///Users/Sumit/Desktop/rwrd/docs/ENV.md).
+    - Built [`socketServer.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/realtime/socketServer.ts) and [`realtimeBus.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/realtime/realtimeBus.ts), updated [`redis.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/cache/redis.ts) with dedicated pub/sub factory helpers, attached Socket.IO + graceful shutdown to [`server.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/server.ts), and surfaced live `components.realtime` latency/connection telemetry on `GET /api/v1/portal/system/health` in [`portalHealth.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/routes/portalHealth.ts).
+  - **Post-Commit Service Emitters (`apps/api`)**:
+    - Wired post-commit event publishing into [`orderRepository.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/repositories/orderRepository.ts) (auto-86 stock tracking & restock notifications), [`orderService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/orderService.ts), [`tableSessionService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/tableSessionService.ts), and [`menuService.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/src/services/menuService.ts).
+  - **Verification & Docs**:
+    - Added [`realtime.test.ts`](file:///Users/Sumit/Desktop/rwrd/packages/shared/tests/realtime.test.ts) and [`realtime.test.ts`](file:///Users/Sumit/Desktop/rwrd/apps/api/tests/realtime.test.ts) proving JWT/QR handshake auth, cross-tenant `restaurant:<id>` rejection, isolated diner table rooms, post-commit event delivery, and telemetry; synced `ARCHITECTURE.md`, `API.md`, `SECURITY.md`, `ENV.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-03 - Customer Mobile Menu & Self-Ordering Experience (`M9-T03`)
 
 - **Milestone**: Milestone 9 (Customer QR Self-Ordering & Integrated Checkout Experience)

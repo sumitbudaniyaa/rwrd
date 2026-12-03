@@ -25,6 +25,7 @@ import {
   NotFoundError,
 } from '../errors/appError.js';
 import { menuRepository, type MenuItemFilterOptions } from '../repositories/menuRepository.js';
+import { realtimeBus } from '../realtime/realtimeBus.js';
 import { orderRepository, type ListOrdersFilter } from '../repositories/orderRepository.js';
 import { qrTokenRepository } from '../repositories/qrTokenRepository.js';
 import { restaurantRepository } from '../repositories/restaurantRepository.js';
@@ -142,7 +143,13 @@ export class OrderService {
       items: input.items,
     });
 
-    return await orderRepository.placeOrder({
+    const availabilityChanges: Array<{
+      menuItemId: string;
+      itemName: string;
+      isAvailable: boolean;
+    }> = [];
+
+    const result = await orderRepository.placeOrder({
       restaurantId: resolved.restaurant.id,
       tableId: resolved.table.id,
       tableSessionId: null,
@@ -156,7 +163,22 @@ export class OrderService {
       guestName: input.guestName ?? null,
       guestNotes: input.guestNotes ?? null,
       items: input.items,
+      onMenuAvailabilityChanged: (changes) => {
+        availabilityChanges.push(...changes);
+      },
     });
+
+    if (!result.idempotentReplay) {
+      realtimeBus.emitOrderCreated(result.order);
+      for (const change of availabilityChanges) {
+        realtimeBus.emitMenuItemAvailabilityChanged(resolved.restaurant.id, {
+          ...change,
+          source: 'auto_stock_86',
+        });
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -248,6 +270,12 @@ export class OrderService {
       items: input.items,
     });
 
+    const availabilityChanges: Array<{
+      menuItemId: string;
+      itemName: string;
+      isAvailable: boolean;
+    }> = [];
+
     const result = await orderRepository.placeOrder({
       restaurantId,
       tableId: input.tableId ?? null,
@@ -262,6 +290,9 @@ export class OrderService {
       guestName: input.guestName ?? null,
       guestNotes: input.guestNotes ?? null,
       items: input.items,
+      onMenuAvailabilityChanged: (changes) => {
+        availabilityChanges.push(...changes);
+      },
     });
 
     if (!result.idempotentReplay) {
@@ -281,6 +312,14 @@ export class OrderService {
         ipAddress: actor.ipAddress,
         userAgent: actor.userAgent,
       });
+
+      realtimeBus.emitOrderCreated(result.order);
+      for (const change of availabilityChanges) {
+        realtimeBus.emitMenuItemAvailabilityChanged(restaurantId, {
+          ...change,
+          source: 'auto_stock_86',
+        });
+      }
     }
 
     return result;
@@ -299,8 +338,17 @@ export class OrderService {
       );
     }
 
+    const availabilityChanges: Array<{
+      menuItemId: string;
+      itemName: string;
+      isAvailable: boolean;
+    }> = [];
+
     const result = await orderRepository.updateStatus(restaurantId, orderId, input.status, {
       cancelReason: input.cancelReason,
+      onMenuAvailabilityChanged: (changes) => {
+        availabilityChanges.push(...changes);
+      },
     });
     if (!result) {
       throw new NotFoundError('Order not found');
@@ -322,6 +370,22 @@ export class OrderService {
       userAgent: actor.userAgent,
     });
 
+    if (result.after.status === 'cancelled') {
+      realtimeBus.emitOrderCancelled(
+        result.after,
+        result.before.status,
+        result.after.cancelReason ?? input.cancelReason ?? 'Cancelled by restaurant staff',
+      );
+      for (const change of availabilityChanges) {
+        realtimeBus.emitMenuItemAvailabilityChanged(restaurantId, {
+          ...change,
+          source: 'auto_stock_86',
+        });
+      }
+    } else {
+      realtimeBus.emitOrderStatusChanged(result.after, result.before.status);
+    }
+
     return result.after;
   }
 
@@ -331,7 +395,17 @@ export class OrderService {
     input: CancelOrderInput,
     actor: AuditActorContext,
   ): Promise<OrderDTO> {
-    const result = await orderRepository.cancelOrder(restaurantId, orderId, input);
+    const availabilityChanges: Array<{
+      menuItemId: string;
+      itemName: string;
+      isAvailable: boolean;
+    }> = [];
+
+    const result = await orderRepository.cancelOrder(restaurantId, orderId, input, {
+      onMenuAvailabilityChanged: (changes) => {
+        availabilityChanges.push(...changes);
+      },
+    });
     if (!result) {
       throw new NotFoundError('Order not found');
     }
@@ -348,6 +422,14 @@ export class OrderService {
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
     });
+
+    realtimeBus.emitOrderCancelled(result.after, result.before.status, input.reason);
+    for (const change of availabilityChanges) {
+      realtimeBus.emitMenuItemAvailabilityChanged(restaurantId, {
+        ...change,
+        source: 'auto_stock_86',
+      });
+    }
 
     return result.after;
   }
@@ -386,6 +468,8 @@ export class OrderService {
       userAgent: actor.userAgent,
     });
 
+    realtimeBus.emitOrderItemStatusChanged(updated, itemId, kitchenStatus);
+
     return updated;
   }
 
@@ -420,6 +504,8 @@ export class OrderService {
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
     });
+
+    realtimeBus.emitOrderPaymentUpdated(updated, 'counter');
 
     return updated;
   }
@@ -557,6 +643,7 @@ export class OrderService {
           paymentStatus: captured.order.paymentStatus,
         },
       });
+      realtimeBus.emitOrderPaymentUpdated(captured.order, 'razorpay_verify');
     }
 
     return captured;
@@ -693,6 +780,8 @@ export class OrderService {
         paymentStatus: outcome.order.paymentStatus,
       },
     });
+
+    realtimeBus.emitOrderPaymentUpdated(outcome.order, 'razorpay_webhook');
 
     return { received: true, status: 'processed', eventType };
   }

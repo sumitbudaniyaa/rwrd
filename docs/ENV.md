@@ -51,6 +51,10 @@ This document specifies all environment variables utilized across the backend AP
 | `ORDER_DEFAULT_GST_BPS`       |    No    | Number        | Default tax-exclusive GST rate in basis points (500 = 5%)  | `500`                                                                                     |
 | `RATE_LIMIT_ORDER_MAX`        |    No    | Number        | Max public order placement attempts per IP per window      | `30`                                                                                      |
 | `RATE_LIMIT_ORDER_WINDOW_MS`  |    No    | Number        | Sliding window duration for public order endpoints         | `60000`                                                                                   |
+| `SOCKET_IO_PATH`              |    No    | String        | HTTP path prefix mounted for the Socket.IO server          | `/socket.io`                                                                              |
+| `SOCKET_IO_REDIS_ENABLED`     |    No    | Boolean       | Enables `@socket.io/redis-adapter` pub/sub fan-out         | `true`                                                                                    |
+| `SOCKET_IO_PING_INTERVAL_MS`  |    No    | Number        | Socket.IO server heartbeat interval in milliseconds        | `25000`                                                                                   |
+| `SOCKET_IO_PING_TIMEOUT_MS`   |    No    | Number        | Socket.IO heartbeat disconnect timeout in milliseconds     | `20000`                                                                                   |
 
 ---
 

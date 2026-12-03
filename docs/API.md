@@ -986,3 +986,33 @@ Centralized ticketing system for restaurant managers to raise issues, complaints
   }
   ```
 - **Response `200 OK`**: Returns updated `{ ticket }`.
+
+---
+
+## 9. Real-Time Socket.IO Event Hub (`/socket.io`, `M10-T01`)
+
+Mounted onto the primary `apps/api` HTTP server at `SOCKET_IO_PATH` (default `/socket.io`) with optional `@socket.io/redis-adapter` horizontal pub/sub (`SOCKET_IO_REDIS_ENABLED`).
+
+### 9.1 Connection Handshake & Room Authorization
+
+| Audience         | Credentials                                               | Authorized Room(s)                       | Security Rules                                                                                                                         |
+| :--------------- | :-------------------------------------------------------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
+| **Staff / KDS**  | `auth.token` (or `Authorization: Bearer`) — `admin` realm | `restaurant:<restaurantId>`              | Verifies JWT, live impersonation status, `RESTAURANT_ORDER_VIEW_ROLES`, active plan, and `ordering` module access; cross-tenant denied |
+| **Diner Table**  | `auth.qrToken` (active table QR token)                    | `diner:table:<restaurantId>:<tableId>`   | Verifies active table + `ordering` module entitlement; strictly blocked from `restaurant:<id>` and other tables' rooms                 |
+| **Portal Realm** | `portal` JWT                                              | _Rejected at handshake_ (`UNAUTHORIZED`) | Platform portal accounts must use consented support impersonation inside the tenant context                                            |
+
+### 9.2 Client -> Server Events (`@tiptable/shared`)
+
+- `room:join` (`{ room }`): Re-authorizes room requests strictly against the authenticated tenant/table binding; rejects cross-tenant targets with `{ ok: false, code: 'FORBIDDEN_CROSS_TENANT' }`.
+- `telemetry:ping` (`{ clientSentAtMs }`): Returns `{ ok: true, clientSentAtMs, serverReceivedAtMs, serverEmittedAt }` for RTT checks.
+- `auth:refresh` (`{ token }`): Re-verifies rotated staff access JWTs in-band; disconnects immediately on tenant mismatch or token revocation.
+
+### 9.3 Server -> Client Event Envelopes
+
+All operational events wrap payloads in `RealtimeEventEnvelope<T>` (`{ eventId, restaurantId, emittedAt, emittedAtMs, payload }`):
+
+- **Connection**: `realtime:connected` (`{ socketId, audience, restaurantId, tableId, room, connectedAt }`).
+- **Orders & KDS**: `order:created`, `order:status_changed`, `order:item_status_changed`, `order:payment_updated` (`counter` | `razorpay_verify` | `razorpay_webhook`), `order:cancelled`.
+- **Menu & Stock 86**: `menu:item_availability_changed` (`source: 'admin' | 'auto_stock_86'`), `menu:catalog_updated` (staff `restaurant:<id>` room only).
+- **Tables & Waiter Calls**: `table:session_updated`, `table:config_updated` (staff `restaurant:<id>` room only), `waiter_call:created`, `waiter_call:updated`.
+- **Platform Telemetry (`GET /api/v1/portal/system/health`)**: Returns `components.realtime` (`status`, `adapter`, `redisAdapterConfigured`, `connectedSockets`, `staffSockets`, `dinerSockets`, `activeRestaurantRooms`, `eventsEmitted`, `emitErrors`, `crossTenantJoinRejections`, `avgEmitLatencyMs`, `p95EmitLatencyMs`, `lastEventAt`).

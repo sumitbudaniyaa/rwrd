@@ -2,6 +2,16 @@ import dotenv from 'dotenv';
 import { z } from 'zod';
 import { isValidTimeZone } from '../utils/timezone.js';
 
+const BooleanEnvSchema = z.preprocess((val) => {
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'string') {
+    const normalized = val.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+  }
+  return val;
+}, z.boolean());
+
 // Load .env files (supports both root and app-level execution)
 dotenv.config();
 dotenv.config({ path: 'apps/api/.env' });
@@ -80,6 +90,12 @@ const EnvSchema = z.object({
   RATE_LIMIT_INTENT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
   RATE_LIMIT_ORDER_MAX: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_ORDER_WINDOW_MS: z.coerce.number().int().positive().default(60000),
+
+  // Real-Time Event Hub (Socket.IO)
+  SOCKET_IO_PATH: z.string().trim().min(1).default('/socket.io'),
+  SOCKET_IO_REDIS_ENABLED: BooleanEnvSchema.default(true),
+  SOCKET_IO_PING_INTERVAL_MS: z.coerce.number().int().min(1000).max(120000).default(25000),
+  SOCKET_IO_PING_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
 
   // Optional External Services & Online Payment Gateway (Razorpay)
   RAZORPAY_KEY_ID: z.string().trim().optional().or(z.literal('')),

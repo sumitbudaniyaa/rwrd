@@ -12,6 +12,7 @@ import type {
   WaiterCallDTO,
 } from '@tiptable/shared';
 import { BadRequestError, ModuleNotIncludedError, NotFoundError } from '../errors/appError.js';
+import { realtimeBus } from '../realtime/realtimeBus.js';
 import { qrTokenRepository } from '../repositories/qrTokenRepository.js';
 import { tableRepository } from '../repositories/tableRepository.js';
 import { tableSessionRepository } from '../repositories/tableSessionRepository.js';
@@ -216,6 +217,7 @@ export class TableSessionService {
     if (!enriched) {
       throw new NotFoundError('Updated table not found');
     }
+    realtimeBus.emitTableConfigUpdated(restaurantId, { table: enriched });
     return enriched;
   }
 
@@ -248,6 +250,11 @@ export class TableSessionService {
         ipAddress: actor.ipAddress,
         userAgent: actor.userAgent,
       });
+      realtimeBus.emitTableSessionUpdated(restaurantId, {
+        action: 'seated',
+        tableId,
+        session: result.session,
+      });
     }
 
     return result;
@@ -277,6 +284,12 @@ export class TableSessionService {
       userAgent: actor.userAgent,
     });
 
+    realtimeBus.emitTableSessionUpdated(restaurantId, {
+      action: 'bill_requested',
+      tableId,
+      session,
+    });
+
     return session;
   }
 
@@ -303,6 +316,11 @@ export class TableSessionService {
         afterState: closed as unknown as Record<string, unknown>,
         ipAddress: actor.ipAddress,
         userAgent: actor.userAgent,
+      });
+      realtimeBus.emitTableSessionUpdated(restaurantId, {
+        action: 'closed',
+        tableId,
+        session: closed,
       });
     }
 
@@ -340,6 +358,8 @@ export class TableSessionService {
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent,
     });
+
+    realtimeBus.emitWaiterCallUpdated(restaurantId, updated, input.action);
 
     return updated;
   }
@@ -379,6 +399,14 @@ export class TableSessionService {
       actorUserId: null,
     });
 
+    if (result.created) {
+      realtimeBus.emitTableSessionUpdated(restaurant.id, {
+        action: 'joined',
+        tableId: table.id,
+        session: result.session,
+      });
+    }
+
     return {
       session: result.session,
       created: result.created,
@@ -391,11 +419,17 @@ export class TableSessionService {
     deduplicated: boolean;
   }> {
     const { restaurant, table } = await this.resolveOrderingTableToken(input.token);
-    return await waiterCallRepository.createPublicCall(restaurant.id, {
+    const result = await waiterCallRepository.createPublicCall(restaurant.id, {
       tableId: table.id,
       reason: input.reason,
       note: input.note,
     });
+
+    if (!result.deduplicated) {
+      realtimeBus.emitWaiterCallCreated(restaurant.id, result.call);
+    }
+
+    return result;
   }
 
   async getPublicWaiterCallStatus(token: string): Promise<{
