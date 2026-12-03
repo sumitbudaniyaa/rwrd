@@ -285,8 +285,8 @@ Role-based access control (`M8-T03`):
 | `POST`   | `/admin/restaurants/:restaurantId/places-search`                             | Bearer (Admin/Manager) | Search Google Places URL/profile for verified review link discovery (`reviews` module).                                                                                                                                                                      |
 | `GET`    | `/admin/restaurants/:restaurantId/impersonation-requests/pending`            |  Bearer (Admin/Owner)  | List pending Company Portal impersonation consent requests awaiting restaurant owner approval.                                                                                                                                                               |
 | `POST`   | `/admin/restaurants/:restaurantId/impersonation-requests/:requestId/respond` |  Bearer (Admin/Owner)  | Approve or deny a Company Portal support impersonation request.                                                                                                                                                                                              |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics`                                 | Bearer (Admin/Manager) | Aggregated metrics: scans, staff views, tips initiated, review taps, timeline.                                                                                                                                                                               |
-| `GET`    | `/admin/restaurants/:restaurantId/analytics/export`                          | Bearer (Admin/Manager) | RFC 4180 CSV export of tip intents and telemetry.                                                                                                                                                                                                            |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics`                                 | Bearer (Admin/Manager) | Module-aware aggregated metrics: scans, staff views, tips initiated, review taps, ordering sales/SLA/top dishes/conversion funnel, and timeline.                                                                                                             |
+| `GET`    | `/admin/restaurants/:restaurantId/analytics/export`                          | Bearer (Admin/Manager) | RFC 4180 CSV export (`type=tips\|orders\|dishes`) sanitized against CWE-1236 formula injection.                                                                                                                                                              |
 | `GET`    | `/admin/restaurants/:restaurantId/support/tickets`                           | Bearer (Admin/Manager) | List restaurant support tickets (`GET/POST` create, `GET/:ticketId` detail).                                                                                                                                                                                 |
 | `GET`    | `/admin/restaurants/:restaurantId/menu`                                      | Bearer (Admin/Manager) | Fetch categories and hydrated dishes with modifier groups & recipe links (`ordering` module required).                                                                                                                                                       |
 | `POST`   | `/admin/restaurants/:restaurantId/menu/categories`                           | Bearer (Admin/Manager) | Create menu category; also `GET` list, `PATCH /reorder`, `PATCH /:categoryId`, `DELETE /:categoryId` (returns `409 CATEGORY_HAS_ITEMS` if non-empty).                                                                                                        |
@@ -301,7 +301,11 @@ Role-based access control (`M8-T03`):
   - `startDate` (optional, ISO-8601 or `YYYY-MM-DD`): defaults to 30 calendar days prior in the target timezone.
   - `endDate` (optional, ISO-8601 or `YYYY-MM-DD`): defaults to now.
   - `tz` (optional IANA timezone identifier, e.g. `Asia/Kolkata`): defaults to `APP_TIMEZONE` (`Asia/Kolkata`). Controls `00:00:00.000`–`23:59:59.999` local midnight boundaries for `YYYY-MM-DD` filters and daily timeline bucketing (invalid values return `422 Unprocessable Entity`).
-- **Response `200 OK`**:
+- **Module-Aware Fields**:
+  - `enabledModules` (`PlanModuleKey[]`): Resolved live module entitlements for the restaurant.
+  - `orderingSummary`, `kitchenSla`, `topDishes` (top 10 non-cancelled dishes ranked by revenue), and `ordersCount` / `salesVolumePaise` / `paidSalesPaise` daily timeline fields are populated when `ordering` is enabled.
+  - `conversionInsights` (same-day table-matched dine-in order-to-tip metrics) is populated when both `ordering` and `tipping` are enabled.
+- **Response `200 OK`** (when all modules enabled; ordering fields are omitted if `ordering` is disabled):
 
 ```json
 {
@@ -309,12 +313,53 @@ Role-based access control (`M8-T03`):
     "startDate": "2026-10-01T00:00:00.000Z",
     "endDate": "2026-10-31T23:59:59.999Z"
   },
+  "enabledModules": ["tipping", "reviews", "ordering"],
   "metrics": {
     "scans": 1429,
     "staffViews": 984,
     "tipsInitiatedCount": 432,
     "tipsInitiatedVolumeInr": 34850,
     "reviewTaps": 187
+  },
+  "orderingSummary": {
+    "totalOrders": 64,
+    "cancelledOrdersCount": 3,
+    "paidOrdersCount": 58,
+    "unpaidOrdersCount": 6,
+    "dineInOrdersCount": 50,
+    "takeawayOrdersCount": 14,
+    "grossSalesPaise": 9600000,
+    "paidSalesPaise": 8700000,
+    "taxTotalPaise": 457100,
+    "averageOrderValuePaise": 150000
+  },
+  "kitchenSla": {
+    "measuredOrdersCount": 60,
+    "avgPrepMinutes": 10.5,
+    "p95PrepMinutes": 18.2,
+    "warnThresholdMinutes": 12,
+    "criticalThresholdMinutes": 20,
+    "withinWarnCount": 48,
+    "warnCount": 9,
+    "criticalBreachCount": 3,
+    "slaCompliancePercent": 95
+  },
+  "topDishes": [
+    {
+      "menuItemId": "22222222-2222-2222-2222-222222222222",
+      "itemName": "Truffle Butter Naan",
+      "dietaryType": "veg",
+      "quantitySold": 84,
+      "orderCount": 52,
+      "revenuePaise": 2520000
+    }
+  ],
+  "conversionInsights": {
+    "dineInOrdersCount": 50,
+    "sameDayTableMatchedTipsCount": 18,
+    "dineInTipConversionPercent": 36,
+    "overallOrderToTipPercent": 28.1,
+    "scansToOrderConversionPercent": 4.5
   },
   "dailyTimeline": [
     {
@@ -323,7 +368,10 @@ Role-based access control (`M8-T03`):
       "staffViews": 32,
       "tipsInitiatedCount": 15,
       "tipsInitiatedVolumeInr": 1250,
-      "reviewTaps": 7
+      "reviewTaps": 7,
+      "ordersCount": 12,
+      "salesVolumePaise": 1800000,
+      "paidSalesPaise": 1650000
     }
   ],
   "staffBreakdown": [
@@ -341,9 +389,14 @@ Role-based access control (`M8-T03`):
 
 ### Admin Analytics CSV Export (`GET /api/v1/admin/restaurants/:restaurantId/analytics/export`)
 
-- **Query Parameters**: `startDate`, `endDate`, `tz` (optional IANA timezone identifier; defaults to `APP_TIMEZONE`)
-- **Response `200 OK`**: `Content-Type: text/csv; charset=utf-8` stream adhering to RFC 4180.
-- **Headers**: `Content-Disposition: attachment; filename="tiptable-tips-initiated-<restaurantId>-<YYYY-MM-DD>.csv"` (filename date uses `tz`)
+- **Query Parameters**:
+  - `startDate`, `endDate`, `tz` (optional IANA timezone identifier; defaults to `APP_TIMEZONE`)
+  - `type` (optional): `'tips' | 'orders' | 'dishes'`. Defaults to `'tips'` when `tipping` is enabled, or `'orders'` on ordering-only plans. Requests for `'tips'` without `tipping` or `'orders'`/`'dishes'` without `ordering` return `403 Forbidden` (`MODULE_NOT_INCLUDED`).
+- **Response `200 OK`**: `Content-Type: text/csv; charset=utf-8` stream adhering to RFC 4180 with CWE-1236 formula neutralization (`=`, `+`, `-`, `@`, `\t`, `\r` prefix escaping).
+- **Headers**:
+  - `type=tips`: `Content-Disposition: attachment; filename="tiptable-tips-initiated-<restaurantId>-<YYYY-MM-DD>.csv"`
+  - `type=orders`: `Content-Disposition: attachment; filename="glup-orders-revenue-<restaurantId>-<YYYY-MM-DD>.csv"`
+  - `type=dishes`: `Content-Disposition: attachment; filename="glup-top-dishes-<restaurantId>-<YYYY-MM-DD>.csv"`
 
 ### Tenant Audit Logs (`GET /api/v1/admin/restaurants/:restaurantId/audit`)
 

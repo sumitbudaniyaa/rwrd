@@ -1,13 +1,15 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import { AnalyticsExportTypeSchema, type AnalyticsExportType } from '@tiptable/shared';
 import { analyticsRepository } from '../repositories/analyticsRepository.js';
+import { entitlementService } from '../services/entitlementService.js';
 import {
   RESTAURANT_MANAGEMENT_ROLES,
   requireAuth,
   requireRole,
   requireTenant,
 } from '../middleware/rbac.js';
-import { ValidationError } from '../errors/appError.js';
+import { ModuleNotIncludedError, ValidationError } from '../errors/appError.js';
 import { env } from '../config/env.js';
 import {
   formatDateInTimeZone,
@@ -23,11 +25,17 @@ const AnalyticsQuerySchema = z.object({
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   tz: z.string().trim().max(64).optional(),
+  type: AnalyticsExportTypeSchema.optional(),
 });
 
 const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-function parseDateRange(query: unknown): { startDate: Date; endDate: Date; timeZone: string } {
+function parseDateRange(query: unknown): {
+  startDate: Date;
+  endDate: Date;
+  timeZone: string;
+  exportType?: AnalyticsExportType;
+} {
   const parsed = AnalyticsQuerySchema.safeParse(query);
   if (!parsed.success) {
     throw new ValidationError('Invalid query parameters', [
@@ -38,7 +46,7 @@ function parseDateRange(query: unknown): { startDate: Date; endDate: Date; timeZ
     ]);
   }
 
-  const { startDate: startStr, endDate: endStr, tz } = parsed.data;
+  const { startDate: startStr, endDate: endStr, tz, type } = parsed.data;
   const timeZone = tz || env.APP_TIMEZONE;
   if (!isValidTimeZone(timeZone)) {
     throw new ValidationError('Invalid timezone parameter', [
@@ -104,12 +112,27 @@ function parseDateRange(query: unknown): { startDate: Date; endDate: Date; timeZ
     ]);
   }
 
-  return { startDate, endDate, timeZone };
+  return {
+    startDate,
+    endDate,
+    timeZone,
+    ...(type ? { exportType: type } : {}),
+  };
+}
+
+function escapeCsvCell(val: string | number): string {
+  const raw = String(val);
+  // Prevent CSV formula injection (CWE-1236) in spreadsheet applications
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (safe.includes(',') || safe.includes('"') || safe.includes('\n') || safe.includes('\r')) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
 }
 
 /**
  * GET /api/v1/admin/restaurants/:restaurantId/analytics
- * Returns aggregated telemetry metrics, daily timeline, and per-waiter initiated tip metrics.
+ * Returns module-aware aggregated telemetry, food sales, SLA prep metrics, dish & staff leaderboards.
  * Invariant: Label everything strictly as "Tips initiated", never "Tips received".
  */
 adminAnalyticsRouter.get(
@@ -121,12 +144,14 @@ adminAnalyticsRouter.get(
     try {
       const restaurantId = req.params.restaurantId as string;
       const { startDate, endDate, timeZone } = parseDateRange(req.query);
+      const enabledModules = await entitlementService.getTenantEntitlements(restaurantId);
 
       const data = await analyticsRepository.getAnalytics(
         restaurantId,
         startDate,
         endDate,
         timeZone,
+        { enabledModules },
       );
 
       res.json(data);
@@ -138,7 +163,7 @@ adminAnalyticsRouter.get(
 
 /**
  * GET /api/v1/admin/restaurants/:restaurantId/analytics/export
- * Downloads RFC 4180 CSV export of tip intents initiated in the date window.
+ * Downloads RFC 4180 CSV export (`type=tips` | `orders` | `dishes`) in the date window.
  */
 adminAnalyticsRouter.get(
   '/admin/restaurants/:restaurantId/analytics/export',
@@ -148,58 +173,125 @@ adminAnalyticsRouter.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const restaurantId = req.params.restaurantId as string;
-      const { startDate, endDate, timeZone } = parseDateRange(req.query);
+      const { startDate, endDate, timeZone, exportType } = parseDateRange(req.query);
+      const enabledModules = await entitlementService.getTenantEntitlements(restaurantId);
 
-      const rows = await analyticsRepository.getTipIntentsForExport(
-        restaurantId,
-        startDate,
-        endDate,
-      );
+      const hasTipping = enabledModules.includes('tipping');
+      const hasOrdering = enabledModules.includes('ordering');
 
-      const escapeCsv = (val: string | number): string => {
-        const raw = String(val);
-        // Prevent CSV formula injection (CWE-1236) in spreadsheet applications
-        const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-        if (
-          safe.includes(',') ||
-          safe.includes('"') ||
-          safe.includes('\n') ||
-          safe.includes('\r')
-        ) {
-          return `"${safe.replace(/"/g, '""')}"`;
-        }
-        return safe;
-      };
+      const resolvedType: AnalyticsExportType =
+        exportType ?? (hasTipping ? 'tips' : hasOrdering ? 'orders' : 'tips');
 
-      const headers = [
-        'Tip Intent ID',
-        'Date (UTC)',
-        'Staff Name',
-        'Role',
-        'Amount (INR)',
-        'Status',
-        'Table Number',
-      ];
-
-      const csvLines = [headers.join(',')];
-      for (const r of rows) {
-        csvLines.push(
-          [
-            escapeCsv(r.id),
-            escapeCsv(r.createdAt),
-            escapeCsv(r.staffName),
-            escapeCsv(r.roleLabel),
-            escapeCsv(r.amountInr),
-            escapeCsv(r.status),
-            escapeCsv(r.tableNumber),
-          ].join(','),
+      if (resolvedType === 'tips' && !hasTipping) {
+        throw new ModuleNotIncludedError(
+          'tipping',
+          'Direct UPI Tipping module is required to export tip intent CSV reports',
         );
       }
 
-      const csvContent = csvLines.join('\n');
-      const filenameDate = formatDateInTimeZone(startDate, timeZone);
-      const filename = `tiptable-tips-initiated-${restaurantId}-${filenameDate}.csv`;
+      if ((resolvedType === 'orders' || resolvedType === 'dishes') && !hasOrdering) {
+        throw new ModuleNotIncludedError(
+          'ordering',
+          'Complete Ordering Suite module is required to export order or dish analytics CSV reports',
+        );
+      }
 
+      const filenameDate = formatDateInTimeZone(startDate, timeZone);
+      let csvLines: string[];
+      let filename: string;
+
+      if (resolvedType === 'orders') {
+        const rows = await analyticsRepository.getOrdersForExport(
+          restaurantId,
+          startDate,
+          endDate,
+          timeZone,
+        );
+        const headers = [
+          'Order Number',
+          'Date (Local TZ)',
+          'Table',
+          'Order Type',
+          'Source',
+          'Status',
+          'Payment Status',
+          'Subtotal (INR)',
+          'GST (INR)',
+          'Total (INR)',
+          'Prep Minutes',
+        ];
+        csvLines = [headers.join(',')];
+        for (const r of rows) {
+          csvLines.push(
+            [
+              escapeCsvCell(r.orderNumber),
+              escapeCsvCell(r.createdAtLocal),
+              escapeCsvCell(r.tableNumber),
+              escapeCsvCell(r.orderType),
+              escapeCsvCell(r.placedBy),
+              escapeCsvCell(r.status),
+              escapeCsvCell(r.paymentStatus),
+              escapeCsvCell(r.subtotalInr),
+              escapeCsvCell(r.taxInr),
+              escapeCsvCell(r.totalInr),
+              escapeCsvCell(r.prepMinutes),
+            ].join(','),
+          );
+        }
+        filename = `glup-orders-revenue-${restaurantId}-${filenameDate}.csv`;
+      } else if (resolvedType === 'dishes') {
+        const rows = await analyticsRepository.getTopDishesForExport(
+          restaurantId,
+          startDate,
+          endDate,
+        );
+        const headers = ['Dish Name', 'Dietary Type', 'Units Sold', 'Orders', 'Revenue (INR)'];
+        csvLines = [headers.join(',')];
+        for (const r of rows) {
+          csvLines.push(
+            [
+              escapeCsvCell(r.itemName),
+              escapeCsvCell(r.dietaryType),
+              escapeCsvCell(r.quantitySold),
+              escapeCsvCell(r.orderCount),
+              escapeCsvCell(r.revenueInr),
+            ].join(','),
+          );
+        }
+        filename = `glup-top-dishes-${restaurantId}-${filenameDate}.csv`;
+      } else {
+        const rows = await analyticsRepository.getTipIntentsForExport(
+          restaurantId,
+          startDate,
+          endDate,
+        );
+        const headers = [
+          'Tip Intent ID',
+          'Date (UTC)',
+          'Staff Name',
+          'Role',
+          'Amount (INR)',
+          'Status',
+          'Table Number',
+        ];
+        csvLines = [headers.join(',')];
+        for (const r of rows) {
+          csvLines.push(
+            [
+              escapeCsvCell(r.id),
+              escapeCsvCell(r.createdAt),
+              escapeCsvCell(r.staffName),
+              escapeCsvCell(r.roleLabel),
+              escapeCsvCell(r.amountInr),
+              escapeCsvCell(r.status),
+              escapeCsvCell(r.tableNumber),
+            ].join(','),
+          );
+        }
+        filename = `tiptable-tips-initiated-${restaurantId}-${filenameDate}.csv`;
+      }
+
+      const csvContent = csvLines.join('\n');
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       res.status(200).send(csvContent);

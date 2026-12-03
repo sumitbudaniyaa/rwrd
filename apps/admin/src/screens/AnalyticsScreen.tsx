@@ -9,7 +9,17 @@ import {
   Download01Icon,
   Calendar01Icon,
   AlertCircleIcon,
+  Clock01Icon,
+  Restaurant01Icon,
+  ReceiptDollarIcon,
+  Tag01Icon,
 } from '@hugeicons/core-free-icons';
+import {
+  DIETARY_TYPE_METADATA,
+  formatPaiseInr,
+  type AnalyticsExportType,
+  type DietaryType,
+} from '@tiptable/shared';
 import { SlideUp, StaggerList, FadeIn, Badge } from '@tiptable/ui';
 import { motion } from 'framer-motion';
 import { DateRangePickerDropdown } from '../components/motion/date-range-picker.js';
@@ -22,15 +32,12 @@ type DateFilterType = 'today' | '7d' | '30d' | 'custom';
 
 export const AnalyticsScreen: React.FC = () => {
   const { user, restaurant } = useAuth();
-  const { tippingAllowed, reviewsAllowed, orderingAllowed } = resolveAdminModules({
-    restaurantModules: restaurant?.enabledModules,
-    userModules: user?.enabledModules,
-  });
   const [filterType, setFilterType] = useState<DateFilterType>('30d');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
-  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [exportingType, setExportingType] = useState<AnalyticsExportType | 'default' | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const isExporting = exportingType !== null;
 
   const formatLocalYmd = (d: Date): string => {
     const year = d.getFullYear();
@@ -109,19 +116,35 @@ export const AnalyticsScreen: React.FC = () => {
     enabled: Boolean(restaurant?.id) && !isCustomIncomplete,
   });
 
-  const handleExportCsv = async () => {
+  const { tippingAllowed, reviewsAllowed, orderingAllowed } = resolveAdminModules({
+    subscriptionModules: analytics?.enabledModules,
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
+
+  const getDietaryMeta = (dietaryType: string) =>
+    Object.prototype.hasOwnProperty.call(DIETARY_TYPE_METADATA, dietaryType)
+      ? DIETARY_TYPE_METADATA[dietaryType as DietaryType]
+      : null;
+
+  const handleExportCsv = async (reportType?: AnalyticsExportType) => {
     if (!restaurant?.id || isCustomIncomplete) return;
     try {
-      setIsExporting(true);
+      setExportingType(reportType ?? 'default');
       setExportError(null);
-      const params: { startDate?: string; endDate?: string } = {};
+      const params: {
+        startDate?: string;
+        endDate?: string;
+        type?: AnalyticsExportType;
+      } = {};
       if (activeRange.startDate) params.startDate = activeRange.startDate;
       if (activeRange.endDate) params.endDate = activeRange.endDate;
+      if (reportType) params.type = reportType;
       await api.downloadAnalyticsCsv(restaurant.id, params);
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Failed to export CSV report');
     } finally {
-      setIsExporting(false);
+      setExportingType(null);
     }
   };
 
@@ -135,15 +158,19 @@ export const AnalyticsScreen: React.FC = () => {
               analytics & telemetry
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-stone-500 dark:text-stone-400 font-sans tracking-tight">
-              Track diner QR scans, waitstaff interactions, Google review taps, and tips initiated.
+              {orderingAllowed && tippingAllowed
+                ? 'Unified revenue, food sales, kitchen prep SLA, diner scans, reviews, and tips initiated.'
+                : orderingAllowed
+                  ? 'Track food sales volume, kitchen prep SLA, top-selling dishes, and diner QR scans.'
+                  : 'Track diner QR scans, waitstaff interactions, Google review taps, and tips initiated.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <MotionButton
               variant="outline"
               size="sm"
-              onClick={handleExportCsv}
+              onClick={() => handleExportCsv()}
               disabled={isExporting || isLoading}
               className="px-3.5 py-2"
               aria-label="Export Analytics CSV"
@@ -152,8 +179,44 @@ export const AnalyticsScreen: React.FC = () => {
                 icon={Download01Icon}
                 className="w-4 h-4 text-stone-600 dark:text-stone-300"
               />
-              <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
+              <span>{exportingType === 'default' ? 'Exporting...' : 'Export CSV'}</span>
             </MotionButton>
+            {orderingAllowed && (
+              <>
+                <MotionButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportCsv('orders')}
+                  disabled={isExporting || isLoading}
+                  className="px-3 py-2"
+                  aria-label="Export Orders CSV"
+                >
+                  <HugeiconsIcon
+                    icon={ReceiptDollarIcon}
+                    className="w-3.5 h-3.5 text-stone-600 dark:text-stone-300"
+                  />
+                  <span>
+                    {exportingType === 'orders' ? 'Exporting Orders...' : 'Export Orders CSV'}
+                  </span>
+                </MotionButton>
+                <MotionButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportCsv('dishes')}
+                  disabled={isExporting || isLoading}
+                  className="px-3 py-2"
+                  aria-label="Export Dishes CSV"
+                >
+                  <HugeiconsIcon
+                    icon={Restaurant01Icon}
+                    className="w-3.5 h-3.5 text-stone-600 dark:text-stone-300"
+                  />
+                  <span>
+                    {exportingType === 'dishes' ? 'Exporting Dishes...' : 'Export Dishes CSV'}
+                  </span>
+                </MotionButton>
+              </>
+            )}
           </div>
         </div>
       </SlideUp>
@@ -385,6 +448,346 @@ export const AnalyticsScreen: React.FC = () => {
             </SlideUp>
           )}
 
+          {/* Ordering Sales & Kitchen SLA KPI Cards */}
+          {orderingAllowed && analytics.orderingSummary && (
+            <StaggerList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Gross Food Sales */}
+              <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                    Gross Food Sales
+                  </span>
+                  <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                    <HugeiconsIcon icon={ReceiptDollarIcon} className="w-4 h-4" strokeWidth={1.5} />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                    {formatPaiseInr(analytics.orderingSummary.grossSalesPaise)}
+                  </span>
+                  <Badge variant="neutral">
+                    {analytics.orderingSummary.totalOrders.toLocaleString('en-IN')} orders
+                  </Badge>
+                </div>
+              </div>
+
+              {/* Paid Settled Sales */}
+              <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                    Paid Settled Sales
+                  </span>
+                  <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                    <HugeiconsIcon icon={Tag01Icon} className="w-4 h-4" strokeWidth={1.5} />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                    {formatPaiseInr(analytics.orderingSummary.paidSalesPaise)}
+                  </span>
+                  <Badge variant="success">
+                    AOV {formatPaiseInr(analytics.orderingSummary.averageOrderValuePaise)}
+                  </Badge>
+                </div>
+              </div>
+
+              {/* Kitchen Avg Prep SLA */}
+              {analytics.kitchenSla && (
+                <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                      Kitchen Avg Prep SLA
+                    </span>
+                    <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                      <HugeiconsIcon icon={Clock01Icon} className="w-4 h-4" strokeWidth={1.5} />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                      {analytics.kitchenSla.avgPrepMinutes !== null
+                        ? `${analytics.kitchenSla.avgPrepMinutes} min`
+                        : '—'}
+                    </span>
+                    <Badge
+                      variant={analytics.kitchenSla.criticalBreachCount > 0 ? 'warning' : 'success'}
+                    >
+                      {analytics.kitchenSla.slaCompliancePercent !== null
+                        ? `${analytics.kitchenSla.slaCompliancePercent}% on-time`
+                        : 'No prep data'}
+                    </Badge>
+                  </div>
+                </div>
+              )}
+
+              {/* Order-to-Tip Conversion or Unpaid/Cancelled Summary */}
+              {tippingAllowed && analytics.conversionInsights ? (
+                <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                      Order-to-Tip Conversion
+                    </span>
+                    <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                      <HugeiconsIcon icon={SentIcon} className="w-4 h-4" strokeWidth={1.5} />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                      {analytics.conversionInsights.dineInTipConversionPercent}%
+                    </span>
+                    <Badge variant="neutral">
+                      {analytics.conversionInsights.sameDayTableMatchedTipsCount}/
+                      {analytics.conversionInsights.dineInOrdersCount} dine-in
+                    </Badge>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs p-5 shadow-2xs hover:shadow-xs hover:border-stone-300/80 dark:hover:border-stone-700 transition-all duration-200 flex flex-col justify-between h-full min-h-[128px]">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                      Unpaid & Cancelled
+                    </span>
+                    <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shadow-2xs">
+                      <HugeiconsIcon
+                        icon={Restaurant01Icon}
+                        className="w-4 h-4"
+                        strokeWidth={1.5}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight font-sans">
+                      {analytics.orderingSummary.unpaidOrdersCount.toLocaleString('en-IN')}
+                    </span>
+                    <Badge variant="warning">
+                      {analytics.orderingSummary.cancelledOrdersCount} cancelled
+                    </Badge>
+                  </div>
+                </div>
+              )}
+            </StaggerList>
+          )}
+
+          {/* Kitchen SLA, Channel Split & Conversion Insights */}
+          {orderingAllowed &&
+            analytics.orderingSummary &&
+            (analytics.kitchenSla || (tippingAllowed && analytics.conversionInsights)) && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {analytics.kitchenSla && (
+                  <SlideUp delay={90}>
+                    <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs p-6 h-full flex flex-col justify-between gap-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-3">
+                          <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                            kitchen prep SLA & channel mix
+                          </h2>
+                          <Badge variant="neutral">
+                            {analytics.kitchenSla.measuredOrdersCount} measured
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                          Ticket prep cycle times ({analytics.kitchenSla.warnThresholdMinutes}m warn
+                          / {analytics.kitchenSla.criticalThresholdMinutes}m critical) and
+                          fulfillment split.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-3 text-xs">
+                        <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/60">
+                          <div className="text-emerald-700 dark:text-emerald-300 font-medium">
+                            On-Time (≤{analytics.kitchenSla.warnThresholdMinutes}m)
+                          </div>
+                          <div className="mt-1 text-lg font-semibold text-stone-900 dark:text-stone-100">
+                            {analytics.kitchenSla.withinWarnCount}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/60">
+                          <div className="text-amber-700 dark:text-amber-300 font-medium">
+                            Warn ({analytics.kitchenSla.warnThresholdMinutes}–
+                            {analytics.kitchenSla.criticalThresholdMinutes}m)
+                          </div>
+                          <div className="mt-1 text-lg font-semibold text-stone-900 dark:text-stone-100">
+                            {analytics.kitchenSla.warnCount}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/60">
+                          <div className="text-rose-700 dark:text-rose-300 font-medium">
+                            Critical (&gt;{analytics.kitchenSla.criticalThresholdMinutes}m)
+                          </div>
+                          <div className="mt-1 text-lg font-semibold text-stone-900 dark:text-stone-100">
+                            {analytics.kitchenSla.criticalBreachCount}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100 dark:border-stone-800 text-xs text-stone-600 dark:text-stone-400">
+                        <span>
+                          P95 Prep:{' '}
+                          <strong className="text-stone-900 dark:text-stone-100">
+                            {analytics.kitchenSla.p95PrepMinutes !== null
+                              ? `${analytics.kitchenSla.p95PrepMinutes} min`
+                              : '—'}
+                          </strong>
+                        </span>
+                        <span>
+                          Dine-in{' '}
+                          <strong className="text-stone-900 dark:text-stone-100">
+                            {analytics.orderingSummary.dineInOrdersCount}
+                          </strong>{' '}
+                          · Takeaway{' '}
+                          <strong className="text-stone-900 dark:text-stone-100">
+                            {analytics.orderingSummary.takeawayOrdersCount}
+                          </strong>
+                        </span>
+                        <span>
+                          Tax / GST:{' '}
+                          <strong className="text-stone-900 dark:text-stone-100">
+                            {formatPaiseInr(analytics.orderingSummary.taxTotalPaise)}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  </SlideUp>
+                )}
+
+                {tippingAllowed && analytics.conversionInsights && (
+                  <SlideUp delay={95}>
+                    <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs p-6 h-full flex flex-col justify-between gap-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-3">
+                          <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                            order-to-tip conversion funnel
+                          </h2>
+                          <Badge variant="success">
+                            {analytics.conversionInsights.sameDayTableMatchedTipsCount} matched
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                          Same-day dine-in table orders matched against diner UPI tip intents
+                          initiated.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-3 text-xs">
+                        <div className="p-3 rounded-xl bg-stone-50/80 dark:bg-stone-800/60 border border-stone-200/60 dark:border-stone-700/60">
+                          <div className="text-stone-500 dark:text-stone-400 font-medium">
+                            Scan → Order
+                          </div>
+                          <div className="mt-1 text-lg font-semibold text-stone-900 dark:text-stone-100">
+                            {analytics.conversionInsights.scansToOrderConversionPercent !== null
+                              ? `${analytics.conversionInsights.scansToOrderConversionPercent}%`
+                              : '—'}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-stone-50/80 dark:bg-stone-800/60 border border-stone-200/60 dark:border-stone-700/60">
+                          <div className="text-stone-500 dark:text-stone-400 font-medium">
+                            Dine-In → Tip Link
+                          </div>
+                          <div className="mt-1 text-lg font-semibold text-stone-900 dark:text-stone-100">
+                            {analytics.conversionInsights.dineInTipConversionPercent}%
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-stone-50/80 dark:bg-stone-800/60 border border-stone-200/60 dark:border-stone-700/60">
+                          <div className="text-stone-500 dark:text-stone-400 font-medium">
+                            Overall Order → Tip
+                          </div>
+                          <div className="mt-1 text-lg font-semibold text-stone-900 dark:text-stone-100">
+                            {analytics.conversionInsights.overallOrderToTipPercent}%
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-stone-100 dark:border-stone-800 text-[11px] text-stone-500 dark:text-stone-400">
+                        {analytics.conversionInsights.sameDayTableMatchedTipsCount} tips initiated
+                        correlated across {analytics.conversionInsights.dineInOrdersCount} active
+                        dine-in table orders in the selected range.
+                      </div>
+                    </div>
+                  </SlideUp>
+                )}
+              </div>
+            )}
+
+          {/* Top-Selling Dishes Leaderboard */}
+          {orderingAllowed && analytics.topDishes && (
+            <SlideUp delay={98}>
+              <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs overflow-hidden">
+                <div className="p-6 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
+                      top-selling dishes leaderboard
+                    </h2>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                      Highest-grossing non-cancelled menu items ranked by food revenue and units
+                      sold.
+                    </p>
+                  </div>
+                  <div className="w-8 h-8 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 shrink-0">
+                    <HugeiconsIcon icon={Restaurant01Icon} className="w-4 h-4" strokeWidth={1.5} />
+                  </div>
+                </div>
+
+                {analytics.topDishes.length === 0 ? (
+                  <div className="p-10 text-center text-xs text-stone-400 dark:text-stone-500">
+                    No dish sales recorded in this period.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-stone-50/60 dark:bg-stone-800/80 text-stone-500 dark:text-stone-400 border-b border-stone-100 dark:border-stone-800 font-semibold uppercase tracking-wider text-[10px]">
+                        <tr>
+                          <th className="py-3.5 px-6">Dish</th>
+                          <th className="py-3.5 px-6">Dietary</th>
+                          <th className="py-3.5 px-6 text-right">Units Sold</th>
+                          <th className="py-3.5 px-6 text-right">Orders</th>
+                          <th className="py-3.5 px-6 text-right">Revenue</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                        {analytics.topDishes.map((dish, idx) => {
+                          const dietaryMeta = getDietaryMeta(dish.dietaryType);
+                          return (
+                            <tr
+                              key={dish.menuItemId ?? `${dish.itemName}-${idx}`}
+                              className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors"
+                            >
+                              <td className="py-3.5 px-6 font-medium text-stone-900 dark:text-stone-100">
+                                <span className="inline-flex items-center gap-2">
+                                  <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500">
+                                    #{idx + 1}
+                                  </span>
+                                  <span>{dish.itemName}</span>
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-6 text-stone-500 dark:text-stone-400">
+                                <span className="inline-flex items-center gap-1.5">
+                                  {dietaryMeta && (
+                                    <span
+                                      className={`w-2 h-2 rounded-full ${dietaryMeta.dotColorClass}`}
+                                    />
+                                  )}
+                                  <span>{dietaryMeta?.shortLabel ?? dish.dietaryType}</span>
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-6 text-right font-medium text-stone-900 dark:text-stone-100">
+                                {dish.quantitySold.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-3.5 px-6 text-right text-stone-600 dark:text-stone-400">
+                                {dish.orderCount.toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-3.5 px-6 text-right font-semibold text-stone-950 dark:text-white">
+                                {formatPaiseInr(dish.revenuePaise)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </SlideUp>
+          )}
+
           {/* Daily Activity Timeline */}
           <SlideUp delay={100}>
             <div className="rounded-2xl border border-stone-200/70 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs shadow-2xs p-6">
@@ -416,6 +819,15 @@ export const AnalyticsScreen: React.FC = () => {
                           </strong>{' '}
                           scans
                         </span>
+                        {orderingAllowed && typeof day.ordersCount === 'number' && (
+                          <span>
+                            <strong className="text-stone-900 dark:text-stone-100">
+                              {day.ordersCount}
+                            </strong>{' '}
+                            orders ({formatPaiseInr(day.salesVolumePaise ?? 0)} gross,{' '}
+                            {formatPaiseInr(day.paidSalesPaise ?? 0)} settled)
+                          </span>
+                        )}
                         {tippingAllowed && (
                           <>
                             <span>
@@ -458,7 +870,7 @@ export const AnalyticsScreen: React.FC = () => {
                       waitstaff tips initiated performance
                     </h2>
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                      Individual waiter tipping activity initiated through customer table scans.
+                      Ranked waiter tipping activity initiated through customer table scans.
                     </p>
                   </div>
 
@@ -479,13 +891,18 @@ export const AnalyticsScreen: React.FC = () => {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                          {analytics.staffBreakdown.map((s) => (
+                          {analytics.staffBreakdown.map((s, idx) => (
                             <tr
                               key={s.staffId}
                               className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors"
                             >
                               <td className="py-3.5 px-6 font-medium text-stone-900 dark:text-stone-100">
-                                {s.displayName}
+                                <span className="inline-flex items-center gap-2">
+                                  <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500">
+                                    #{idx + 1}
+                                  </span>
+                                  <span>{s.displayName}</span>
+                                </span>
                               </td>
                               <td className="py-3.5 px-6 text-stone-500 dark:text-stone-400">
                                 {s.roleLabel}

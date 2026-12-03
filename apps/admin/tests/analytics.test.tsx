@@ -57,19 +57,21 @@ const mockAnalyticsResponse: AnalyticsResponse = {
   ],
 };
 
-const createMockAuthContext = () => ({
+const createMockAuthContext = (enabledModules?: ('tipping' | 'reviews' | 'ordering')[]) => ({
   user: {
     id: 'usr-1',
     email: 'owner@bombaycanteen.com',
     fullName: 'Sameer Seth',
     role: 'owner',
     restaurantId: 'rest-123',
+    ...(enabledModules ? { enabledModules } : {}),
   },
   restaurant: {
     id: 'rest-123',
     name: 'The Bombay Canteen',
     slug: 'the-bombay-canteen',
     logoUrl: null,
+    ...(enabledModules ? { enabledModules } : {}),
   },
   accessToken: 'dummy-token',
   tempToken: null,
@@ -85,7 +87,10 @@ const createMockAuthContext = () => ({
   exitImpersonation: vi.fn(),
 });
 
-const renderWithProviders = (ui: React.ReactElement) => {
+const renderWithProviders = (
+  ui: React.ReactElement,
+  enabledModules?: ('tipping' | 'reviews' | 'ordering')[],
+) => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
@@ -95,7 +100,7 @@ const renderWithProviders = (ui: React.ReactElement) => {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={createMockAuthContext()}>
+      <AuthContext.Provider value={createMockAuthContext(enabledModules)}>
         <BrowserRouter>{ui}</BrowserRouter>
       </AuthContext.Provider>
     </QueryClientProvider>,
@@ -272,5 +277,166 @@ describe('AnalyticsScreen Component', () => {
     expect(screen.getByRole('button', { name: 'Last 7 Days' }).className).toContain(
       'whitespace-nowrap',
     );
+  });
+
+  it('renders ordering revenue, kitchen SLA, conversion insights, top dishes, and multi-report exports on full-suite plan', async () => {
+    const unifiedResponse: AnalyticsResponse = {
+      ...mockAnalyticsResponse,
+      enabledModules: ['tipping', 'reviews', 'ordering'],
+      orderingSummary: {
+        totalOrders: 64,
+        cancelledOrdersCount: 3,
+        paidOrdersCount: 58,
+        unpaidOrdersCount: 6,
+        dineInOrdersCount: 50,
+        takeawayOrdersCount: 14,
+        grossSalesPaise: 9600000,
+        paidSalesPaise: 8700000,
+        taxTotalPaise: 457100,
+        averageOrderValuePaise: 150000,
+      },
+      kitchenSla: {
+        measuredOrdersCount: 60,
+        avgPrepMinutes: 10.5,
+        p95PrepMinutes: 18.2,
+        warnThresholdMinutes: 12,
+        criticalThresholdMinutes: 20,
+        withinWarnCount: 48,
+        warnCount: 9,
+        criticalBreachCount: 3,
+        slaCompliancePercent: 95,
+      },
+      topDishes: [
+        {
+          menuItemId: 'item-1',
+          itemName: 'Truffle Butter Naan',
+          dietaryType: 'veg',
+          quantitySold: 84,
+          orderCount: 52,
+          revenuePaise: 2520000,
+        },
+        {
+          menuItemId: 'item-2',
+          itemName: 'Kejriwal Toast',
+          dietaryType: 'egg',
+          quantitySold: 41,
+          orderCount: 33,
+          revenuePaise: 1640000,
+        },
+      ],
+      conversionInsights: {
+        dineInOrdersCount: 50,
+        sameDayTableMatchedTipsCount: 18,
+        dineInTipConversionPercent: 36,
+        overallOrderToTipPercent: 28.1,
+        scansToOrderConversionPercent: 4.5,
+      },
+      dailyTimeline: [
+        {
+          date: '2026-10-31',
+          scans: 55,
+          staffViews: 40,
+          tipsInitiatedCount: 18,
+          tipsInitiatedVolumeInr: 1600,
+          reviewTaps: 9,
+          ordersCount: 12,
+          salesVolumePaise: 1800000,
+          paidSalesPaise: 1650000,
+        },
+      ],
+    };
+
+    vi.spyOn(api, 'getAnalytics').mockResolvedValue(unifiedResponse);
+    const downloadCsvSpy = vi.spyOn(api, 'downloadAnalyticsCsv').mockResolvedValue();
+
+    renderWithProviders(<AnalyticsScreen />, ['tipping', 'reviews', 'ordering']);
+
+    await waitFor(() => {
+      expect(screen.getByText('Gross Food Sales')).toBeDefined();
+    });
+
+    expect(screen.getByText('₹96,000')).toBeDefined();
+    expect(screen.getByText('Paid Settled Sales')).toBeDefined();
+    expect(screen.getByText('₹87,000')).toBeDefined();
+    expect(screen.getByText('10.5 min')).toBeDefined();
+    expect(screen.getByText('95% on-time')).toBeDefined();
+    expect(screen.getByText('Order-to-Tip Conversion')).toBeDefined();
+    expect(screen.getAllByText('36%').length).toBeGreaterThan(0);
+
+    // Top-selling dishes table & daily timeline ordering figures
+    expect(screen.getByText('Truffle Butter Naan')).toBeDefined();
+    expect(screen.getByText('₹25,200')).toBeDefined();
+    expect(screen.getByText('Kejriwal Toast')).toBeDefined();
+    expect(screen.getByText(/₹18,000 gross/i)).toBeDefined();
+
+    // Waitstaff ranking pill alongside name
+    expect(screen.getByText('Rahul Sharma')).toBeDefined();
+
+    fireEvent.click(screen.getByLabelText('Export Orders CSV'));
+    await waitFor(() => {
+      expect(downloadCsvSpy).toHaveBeenCalledWith(
+        'rest-123',
+        expect.objectContaining({
+          type: 'orders',
+          startDate: expect.any(String),
+          endDate: expect.any(String),
+        }),
+      );
+    });
+
+    fireEvent.click(screen.getByLabelText('Export Dishes CSV'));
+    await waitFor(() => {
+      expect(downloadCsvSpy).toHaveBeenCalledWith(
+        'rest-123',
+        expect.objectContaining({
+          type: 'dishes',
+          startDate: expect.any(String),
+          endDate: expect.any(String),
+        }),
+      );
+    });
+  });
+
+  it('hides tipping conversion KPIs and renders unpaid/cancelled summary on ordering-only plan', async () => {
+    const orderingOnlyResponse: AnalyticsResponse = {
+      ...mockAnalyticsResponse,
+      enabledModules: ['ordering'],
+      orderingSummary: {
+        totalOrders: 15,
+        cancelledOrdersCount: 2,
+        paidOrdersCount: 11,
+        unpaidOrdersCount: 4,
+        dineInOrdersCount: 10,
+        takeawayOrdersCount: 5,
+        grossSalesPaise: 450000,
+        paidSalesPaise: 330000,
+        taxTotalPaise: 21400,
+        averageOrderValuePaise: 30000,
+      },
+      kitchenSla: {
+        measuredOrdersCount: 12,
+        avgPrepMinutes: 14,
+        p95PrepMinutes: 22,
+        warnThresholdMinutes: 12,
+        criticalThresholdMinutes: 20,
+        withinWarnCount: 7,
+        warnCount: 3,
+        criticalBreachCount: 2,
+        slaCompliancePercent: 83.3,
+      },
+      topDishes: [],
+    };
+
+    vi.spyOn(api, 'getAnalytics').mockResolvedValueOnce(orderingOnlyResponse);
+
+    renderWithProviders(<AnalyticsScreen />, ['ordering']);
+
+    await waitFor(() => {
+      expect(screen.getByText('Unpaid & Cancelled')).toBeDefined();
+    });
+
+    expect(screen.getByText('2 cancelled')).toBeDefined();
+    expect(screen.queryByText('Order-to-Tip Conversion')).toBeNull();
+    expect(screen.getByText('No dish sales recorded in this period.')).toBeDefined();
   });
 });

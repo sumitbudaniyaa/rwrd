@@ -31,16 +31,23 @@ import type {
   OrderStatus,
   OrderItemKitchenStatus,
   OrderPaymentProvider,
+  AnalyticsDailyTimelinePoint,
+  AnalyticsExportType,
+  AnalyticsMetricSummary,
+  AnalyticsResponseDTO,
+  StaffLeaderboardItem,
 } from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
   startDate?: string;
   endDate?: string;
   tz?: string;
+  type?: AnalyticsExportType;
 }): string {
   const searchParams = new URLSearchParams();
   if (params?.startDate) searchParams.set('startDate', params.startDate);
   if (params?.endDate) searchParams.set('endDate', params.endDate);
+  if (params?.type) searchParams.set('type', params.type);
   let resolvedTz = params?.tz;
   if (!resolvedTz && typeof Intl !== 'undefined') {
     try {
@@ -315,41 +322,10 @@ export interface QrListResponse {
   tokens: QrTokenItem[];
 }
 
-export interface AnalyticsMetrics {
-  scans: number;
-  staffViews: number;
-  tipsInitiatedCount: number;
-  tipsInitiatedVolumeInr: number;
-  reviewTaps: number;
-}
-
-export interface AnalyticsTimelinePoint {
-  date: string;
-  scans: number;
-  staffViews: number;
-  tipsInitiatedCount: number;
-  tipsInitiatedVolumeInr: number;
-  reviewTaps: number;
-}
-
-export interface AnalyticsStaffItem {
-  staffId: string;
-  displayName: string;
-  roleLabel: string;
-  tipsInitiatedCount: number;
-  tipsInitiatedVolumeInr: number;
-  averageTipInr: number;
-}
-
-export interface AnalyticsResponse {
-  dateRange: {
-    startDate: string;
-    endDate: string;
-  };
-  metrics: AnalyticsMetrics;
-  dailyTimeline: AnalyticsTimelinePoint[];
-  staffBreakdown: AnalyticsStaffItem[];
-}
+export type AnalyticsMetrics = AnalyticsMetricSummary;
+export type AnalyticsTimelinePoint = AnalyticsDailyTimelinePoint;
+export type AnalyticsStaffItem = StaffLeaderboardItem;
+export type AnalyticsResponse = AnalyticsResponseDTO;
 
 export interface AuditLogItem {
   id: string;
@@ -767,7 +743,7 @@ export const api = {
 
   async downloadAnalyticsCsv(
     restaurantId: string,
-    params?: { startDate?: string; endDate?: string; tz?: string },
+    params?: { startDate?: string; endDate?: string; tz?: string; type?: AnalyticsExportType },
   ): Promise<void> {
     const qs = buildAnalyticsQueryString(params);
     const token = getAccessToken();
@@ -789,7 +765,13 @@ export const api = {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `glup-tips-initiated-${restaurantId}.csv`;
+    const prefix =
+      params?.type === 'orders'
+        ? 'glup-orders-revenue'
+        : params?.type === 'dishes'
+          ? 'glup-top-dishes'
+          : 'glup-tips-initiated';
+    a.download = `${prefix}-${restaurantId}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();

@@ -6,6 +6,18 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-04 - Unified Revenue, Ordering, Tipping & Leaderboard Analytics (`M11-T03`)
+
+- **Shared Analytics DTOs & SLA Threshold Config**:
+  - Created `packages/shared/src/schemas/analytics.ts` (re-exported via `packages/shared/src/index.ts`) defining `ANALYTICS_EXPORT_TYPES` (`tips`, `orders`, `dishes`), `OrderingAnalyticsSummary`, `KitchenPrepSlaMetrics`, `TopDishLeaderboardItem`, `OrderToTipConversionMetrics`, `AnalyticsDailyTimelinePoint`, `StaffLeaderboardItem`, and `AnalyticsResponseDTO`.
+  - Added Zod-validated `KDS_WARN_MINUTES` (default `12`) and `KDS_CRITICAL_MINUTES` (default `20`) in `apps/api/src/config/env.ts`, `.env.example`, and `docs/ENV.md`.
+- **Module-Aware Backend Pipelines & Entitlement-Gated CSV Exports (`apps/api`)**:
+  - Upgraded `apps/api/src/repositories/analyticsRepository.ts` (`AnalyticsRepository.getAnalytics`, `getOrdersForExport`, `getTopDishesForExport`, and `aggregateTopDishes`) under `withTenantTransaction` RLS to compute integer-paise sales metrics (`grossSalesPaise`, `paidSalesPaise`, `taxTotalPaise`, `averageOrderValuePaise`), kitchen prep SLA buckets and P95 timing, top 10 non-cancelled dishes, same-day table-matched dine-in order-to-tip conversions, ordering daily timeline columns, and ranked waitstaff `"Tips initiated"` breakdowns respecting `APP_TIMEZONE` midnight boundaries.
+  - Updated `apps/api/src/routes/adminAnalytics.ts` to evaluate `entitlementService.getTenantEntitlements`, enforce `ModuleNotIncludedError` (`403`) per `?type=tips|orders|dishes` export request, and escape CSV cells against CWE-1236 formula injection.
+- **Unified Admin Analytics UI & Verification (`apps/admin` & `apps/api`)**:
+  - Updated `apps/admin/src/services/api.ts` and `apps/admin/src/screens/AnalyticsScreen.tsx` to render Ordering KPIs (`Gross Food Sales`, `Paid Settled Sales`, `Kitchen Avg Prep SLA`, `Order-to-Tip Conversion` / `Unpaid & Cancelled`), `kitchen prep SLA & channel mix`, `order-to-tip conversion funnel`, `top-selling dishes leaderboard` (with `DIETARY_TYPE_METADATA` indicators & `formatPaiseInr` values), expanded daily telemetry, `#1`-ranked waitstaff leaderboard, and `Export Orders CSV` / `Export Dishes CSV` actions while upholding the non-custodial `"Tips initiated"` invariant.
+  - Updated `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/ENV.md`, `docs/TODO.md`, and `docs/CHANGELOG.md`; verified backend repository/route tests (`analyticsRepository.test.ts`, `adminAnalytics.test.ts`) and Admin frontend tests (`analytics.test.tsx`, `modularShell.test.tsx`).
+
 ### 2026-12-03 - Admin Live Orders, Kitchen Telemetry & Waitstaff Access Controls (`M11-T02`)
 
 - **Real-Time Socket.IO Hub & Complete Order API Actions (`apps/admin`)**:

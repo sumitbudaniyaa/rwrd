@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { analyticsRepository } from '../src/repositories/analyticsRepository.js';
 import { authService } from '../src/services/authService.js';
+import { entitlementService } from '../src/services/entitlementService.js';
 
 describe('Admin Analytics Routes', () => {
   const app = createApp();
@@ -22,12 +23,53 @@ describe('Admin Analytics Routes', () => {
       startDate: '2026-10-01T00:00:00.000Z',
       endDate: '2026-10-31T23:59:59.999Z',
     },
+    enabledModules: ['tipping', 'reviews', 'ordering'] as ('tipping' | 'reviews' | 'ordering')[],
     metrics: {
       scans: 1420,
       staffViews: 980,
       tipsInitiatedCount: 430,
       tipsInitiatedVolumeInr: 34500,
       reviewTaps: 185,
+    },
+    orderingSummary: {
+      totalOrders: 240,
+      cancelledOrdersCount: 4,
+      paidOrdersCount: 225,
+      unpaidOrdersCount: 15,
+      dineInOrdersCount: 200,
+      takeawayOrdersCount: 40,
+      grossSalesPaise: 18450000,
+      paidSalesPaise: 17325000,
+      taxTotalPaise: 878571,
+      averageOrderValuePaise: 76875,
+    },
+    kitchenSla: {
+      measuredOrdersCount: 230,
+      avgPrepMinutes: 10.4,
+      p95PrepMinutes: 18.2,
+      warnThresholdMinutes: 12,
+      criticalThresholdMinutes: 20,
+      withinWarnCount: 205,
+      warnCount: 20,
+      criticalBreachCount: 5,
+      slaCompliancePercent: 89.1,
+    },
+    topDishes: [
+      {
+        menuItemId: 'dish-1',
+        itemName: 'Butter Chicken',
+        dietaryType: 'non_veg',
+        quantitySold: 120,
+        orderCount: 95,
+        revenuePaise: 5040000,
+      },
+    ],
+    conversionInsights: {
+      dineInOrdersCount: 200,
+      sameDayTableMatchedTipsCount: 74,
+      dineInTipConversionPercent: 37,
+      overallOrderToTipPercent: 100,
+      scansToOrderConversionPercent: 16.9,
     },
     dailyTimeline: [
       {
@@ -37,6 +79,9 @@ describe('Admin Analytics Routes', () => {
         tipsInitiatedCount: 14,
         tipsInitiatedVolumeInr: 1100,
         reviewTaps: 6,
+        ordersCount: 12,
+        salesVolumePaise: 960000,
+        paidSalesPaise: 900000,
       },
     ],
     staffBreakdown: [
@@ -74,21 +119,36 @@ describe('Admin Analytics Routes', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(entitlementService, 'getTenantEntitlements').mockResolvedValue([
+      'tipping',
+      'reviews',
+      'ordering',
+    ]);
   });
 
-  it('GET /api/v1/admin/restaurants/:restaurantId/analytics returns aggregated analytics', async () => {
-    vi.spyOn(analyticsRepository, 'getAnalytics').mockResolvedValueOnce(mockAnalyticsData);
+  it('GET /api/v1/admin/restaurants/:restaurantId/analytics returns aggregated analytics with ordering metrics', async () => {
+    const repoSpy = vi
+      .spyOn(analyticsRepository, 'getAnalytics')
+      .mockResolvedValueOnce(mockAnalyticsData);
 
     const res = await request(app)
       .get(`/api/v1/admin/restaurants/${restaurantId}/analytics`)
       .set('Authorization', `Bearer ${ownerToken}`);
 
     expect(res.status).toBe(200);
+    expect(repoSpy).toHaveBeenCalledWith(
+      restaurantId,
+      expect.any(Date),
+      expect.any(Date),
+      expect.any(String),
+      { enabledModules: ['tipping', 'reviews', 'ordering'] },
+    );
     expect(res.body.metrics.scans).toBe(1420);
     expect(res.body.metrics.tipsInitiatedCount).toBe(430);
-    expect(res.body.metrics.tipsInitiatedVolumeInr).toBe(34500);
-    expect(res.body.staffBreakdown).toHaveLength(1);
-    expect(res.body.staffBreakdown[0].displayName).toBe('Aarav Patel');
+    expect(res.body.orderingSummary.grossSalesPaise).toBe(18450000);
+    expect(res.body.kitchenSla.slaCompliancePercent).toBe(89.1);
+    expect(res.body.topDishes[0].itemName).toBe('Butter Chicken');
+    expect(res.body.conversionInsights.dineInTipConversionPercent).toBe(37);
   });
 
   it('GET /api/v1/admin/restaurants/:restaurantId/analytics parses custom date filters', async () => {
@@ -171,7 +231,7 @@ describe('Admin Analytics Routes', () => {
     expect(res.status).toBe(401);
   });
 
-  it('GET /api/v1/admin/restaurants/:restaurantId/analytics/export streams RFC 4180 CSV', async () => {
+  it('GET /api/v1/admin/restaurants/:restaurantId/analytics/export streams RFC 4180 CSV for tips, orders, and dishes with module enforcement', async () => {
     vi.spyOn(analyticsRepository, 'getTipIntentsForExport').mockResolvedValueOnce(mockExportRows);
 
     const res = await request(app)
@@ -187,7 +247,66 @@ describe('Admin Analytics Routes', () => {
     expect(res.text).toContain(
       'intent-101,2026-10-01T12:00:00.000Z,Aarav Patel,Senior Captain,100,initiated,Table 4',
     );
-    // Verifies RFC 4180 escaping of commas
     expect(res.text).toContain('"Server, Outdoor"');
+
+    // Orders CSV export with formula injection sanitization
+    vi.spyOn(analyticsRepository, 'getOrdersForExport').mockResolvedValueOnce([
+      {
+        orderNumber: 'ORD-501',
+        createdAtLocal: '2026-10-01 (2026-10-01T18:00:00.000Z)',
+        tableNumber: '=SUM(A1:A2)',
+        orderType: 'dine_in',
+        placedBy: 'diner',
+        status: 'ready',
+        paymentStatus: 'paid',
+        subtotalInr: '400.00',
+        taxInr: '20.00',
+        totalInr: '420.00',
+        prepMinutes: '11',
+      },
+    ]);
+    const ordersCsvRes = await request(app)
+      .get(
+        `/api/v1/admin/restaurants/${restaurantId}/analytics/export?type=orders&startDate=2026-10-01`,
+      )
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(ordersCsvRes.status).toBe(200);
+    expect(ordersCsvRes.text).toContain(
+      'Order Number,Date (Local TZ),Table,Order Type,Source,Status,Payment Status,Subtotal (INR),GST (INR),Total (INR),Prep Minutes',
+    );
+    expect(ordersCsvRes.text).toContain("'=SUM(A1:A2)");
+    expect(ordersCsvRes.text).toContain('420.00');
+
+    // Top Dishes CSV export
+    vi.spyOn(analyticsRepository, 'getTopDishesForExport').mockResolvedValueOnce([
+      {
+        itemName: 'Paneer Tikka Masala',
+        dietaryType: 'veg',
+        quantitySold: 25,
+        orderCount: 18,
+        revenueInr: '8500.00',
+      },
+    ]);
+    const dishesCsvRes = await request(app)
+      .get(
+        `/api/v1/admin/restaurants/${restaurantId}/analytics/export?type=dishes&startDate=2026-10-01`,
+      )
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(dishesCsvRes.status).toBe(200);
+    expect(dishesCsvRes.text).toContain('Dish Name,Dietary Type,Units Sold,Orders,Revenue (INR)');
+    expect(dishesCsvRes.text).toContain('Paneer Tikka Masala,veg,25,18,8500.00');
+
+    // Enforces 403 MODULE_NOT_INCLUDED if plan excludes ordering
+    vi.spyOn(entitlementService, 'getTenantEntitlements').mockResolvedValueOnce([
+      'tipping',
+      'reviews',
+    ]);
+    const blockedRes = await request(app)
+      .get(
+        `/api/v1/admin/restaurants/${restaurantId}/analytics/export?type=orders&startDate=2026-10-01`,
+      )
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(blockedRes.status).toBe(403);
+    expect(blockedRes.body.code).toBe('MODULE_NOT_INCLUDED');
   });
 });

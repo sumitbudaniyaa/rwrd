@@ -78,6 +78,8 @@ const EnvSchema = z.object({
 
   // Ordering & Rate Limiting
   ORDER_DEFAULT_GST_BPS: z.coerce.number().int().min(0).max(5000).default(500),
+  KDS_WARN_MINUTES: z.coerce.number().int().min(1).max(180).default(12),
+  KDS_CRITICAL_MINUTES: z.coerce.number().int().min(2).max(240).default(20),
   RATE_LIMIT_GLOBAL_MAX: z.coerce.number().int().positive().default(1000),
   RATE_LIMIT_GLOBAL_WINDOW_MS: z.coerce.number().int().positive().default(60000),
   RATE_LIMIT_AUTH_MAX: z.coerce.number().int().positive().default(100),
