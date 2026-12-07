@@ -115,7 +115,7 @@ export const HomeScreen: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl space-y-3 hover:border-stone-300 transition-colors">
-            <span className="text-xs font-bold text-stone-400 font-mono">STEP 01</span>
+            <span className="text-xs font-bold text-stone-600 font-mono">STEP 01</span>
             <h3 className="text-base font-bold text-stone-900">Scan Table Placard</h3>
             <p className="text-xs text-stone-600 leading-relaxed">
               Diners point their standard phone camera at the customized acrylic table placard. The
@@ -125,7 +125,7 @@ export const HomeScreen: React.FC = () => {
           </div>
 
           <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl space-y-3 hover:border-stone-300 transition-colors">
-            <span className="text-xs font-bold text-stone-400 font-mono">STEP 02</span>
+            <span className="text-xs font-bold text-stone-600 font-mono">STEP 02</span>
             <h3 className="text-base font-bold text-stone-900">Tip Directly via UPI</h3>
             <p className="text-xs text-stone-600 leading-relaxed">
               Diners pick their server, choose a preset amount (₹20, ₹50, ₹100, ₹200), and tap pay.
@@ -134,7 +134,7 @@ export const HomeScreen: React.FC = () => {
           </div>
 
           <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl space-y-3 hover:border-stone-300 transition-colors">
-            <span className="text-xs font-bold text-stone-400 font-mono">STEP 03</span>
+            <span className="text-xs font-bold text-stone-600 font-mono">STEP 03</span>
             <h3 className="text-base font-bold text-stone-900">1-Tap 5-Star Review</h3>
             <p className="text-xs text-stone-600 leading-relaxed">
               Happy diners are seamlessly redirected to your Google Maps review page with pre-filled

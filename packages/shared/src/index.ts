@@ -15,4 +15,5 @@ export * from './schemas/restaurant.js';
 export * from './schemas/staff.js';
 export * from './schemas/tipIntent.js';
 export * from './schemas/analytics.js';
+export * from './schemas/branches.js';
 export * from './schemas/lead.js';

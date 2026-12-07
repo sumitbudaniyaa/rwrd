@@ -56,7 +56,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
               Governing use of the glup platform, flat SaaS subscription terms, 0% tip cut
               guarantee, and P2P UPI execution.
             </p>
-            <div className="flex items-center gap-4 text-[11px] text-stone-400 mt-2">
+            <div className="flex items-center gap-4 text-[11px] text-stone-600 mt-2">
               <span>Effective Date: November 6, 2026</span>
               <span>&bull;</span>
               <span>Jurisdiction: Bengaluru, India</span>
@@ -71,7 +71,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
               Exhaustive disclosure of our non-custodial architecture, zero-diner-tracking data
               minimization, and AES-256-GCM encrypted waitstaff VPAs.
             </p>
-            <div className="flex items-center gap-4 text-[11px] text-stone-400 mt-2">
+            <div className="flex items-center gap-4 text-[11px] text-stone-600 mt-2">
               <span>Effective Date: November 6, 2026</span>
               <span>&bull;</span>
               <span>Governing Law: Digital Personal Data Protection Act 2023</span>
@@ -87,7 +87,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 1 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">1.</span>
+              <span className="text-stone-600 font-mono text-xs">1.</span>
               The 100% Non-Custodial Architecture Invariant
             </h2>
             <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl text-emerald-950 space-y-2">
@@ -121,7 +121,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 2 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">2.</span>
+              <span className="text-stone-600 font-mono text-xs">2.</span>
               Zero Commission Policy on Staff Gratuities
             </h2>
             <p>
@@ -136,7 +136,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 3 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">3.</span>
+              <span className="text-stone-600 font-mono text-xs">3.</span>
               SaaS Subscription Fees & Billing
             </h2>
             <ul className="list-disc pl-5 space-y-1.5 text-stone-600">
@@ -164,7 +164,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 4 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">4.</span>
+              <span className="text-stone-600 font-mono text-xs">4.</span>
               Restaurant Partner Obligations & Warranties
             </h2>
             <p>
@@ -189,7 +189,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 5 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">5.</span>
+              <span className="text-stone-600 font-mono text-xs">5.</span>
               Google Maps Anti-Gating Compliance
             </h2>
             <p>
@@ -204,7 +204,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 6 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">6.</span>
+              <span className="text-stone-600 font-mono text-xs">6.</span>
               Disclaimer of Warranties & Limitation of Liability
             </h2>
             <p className="text-stone-600">
@@ -220,7 +220,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 7 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">7.</span>
+              <span className="text-stone-600 font-mono text-xs">7.</span>
               Governing Law & Dispute Resolution
             </h2>
             <p className="text-stone-600">
@@ -237,7 +237,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 1 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">1.</span>
+              <span className="text-stone-600 font-mono text-xs">1.</span>
               Data Fiduciary & Digital Personal Data Protection (DPDP) Act 2023
             </h2>
             <p>
@@ -253,7 +253,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 2 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">2.</span>
+              <span className="text-stone-600 font-mono text-xs">2.</span>
               Diner Data Minimization: Zero Account, Zero Tracking
             </h2>
             <div className="p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-2">
@@ -282,7 +282,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 3 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">3.</span>
+              <span className="text-stone-600 font-mono text-xs">3.</span>
               Cryptographic Security & AES-256-GCM Encryption
             </h2>
             <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-start gap-3">
@@ -309,7 +309,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 4 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">4.</span>
+              <span className="text-stone-600 font-mono text-xs">4.</span>
               Data Retention & Automated Audit Logging
             </h2>
             <ul className="list-disc pl-5 space-y-1.5 text-stone-600">
@@ -331,7 +331,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 5 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">5.</span>
+              <span className="text-stone-600 font-mono text-xs">5.</span>
               Rights of Data Principals under DPDP Act 2023
             </h2>
             <p>Every Data Principal possesses the following statutory rights:</p>
@@ -370,7 +370,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
           {/* Section 6 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-              <span className="text-stone-400 font-mono text-xs">6.</span>
+              <span className="text-stone-600 font-mono text-xs">6.</span>
               Grievance Redressal & Data Protection Officer (DPO)
             </h2>
             <p>
@@ -405,7 +405,7 @@ export const LegalScreen: React.FC<LegalScreenProps> = () => {
                   <strong>Physical Address:</strong> 4th Floor, Salarpuria Horizon, 100 Feet Road,
                   HAL 2nd Stage, Indiranagar, Bengaluru, Karnataka 560038, India
                 </p>
-                <p className="text-[11px] text-stone-400 pt-1">
+                <p className="text-[11px] text-stone-600 pt-1">
                   SLA: Inquiries acknowledged within 24 hours; resolved within 7 business days.
                 </p>
               </div>

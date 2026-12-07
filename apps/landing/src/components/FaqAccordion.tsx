@@ -91,7 +91,7 @@ export const FaqAccordion: React.FC = () => {
               className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 cursor-pointer focus:outline-hidden"
             >
               <div className="space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600">
                   {item.category}
                 </span>
                 <h4 className="text-sm sm:text-base font-bold text-stone-900">{item.question}</h4>

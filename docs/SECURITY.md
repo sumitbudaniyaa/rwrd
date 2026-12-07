@@ -79,3 +79,21 @@ In the event of a suspected security event (e.g. credential compromise, rogue VP
 3. **Remediation & Notification**:
    - If encryption keys are exposed: trigger the master key re-encryption job (documented in `docs/RUNBOOK.md`).
    - Notify affected restaurant owners within 24 hours in accordance with DPDP breach disclosure norms.
+
+---
+
+## 4. Enterprise OWASP Top-10, Live RLS Catalog & Verification Audit (`M12-T03`)
+
+As part of `M12-T03`, all security invariants and defense-in-depth layers were audited against the live PostgreSQL schema, API router suite, `k6` load scripts, and headless Chromium Playwright / `@axe-core/playwright` E2E checks:
+
+1. **PostgreSQL Row-Level Security Catalog Verification (`pg_class` + `pg_policies`)**:
+   - Audited all 40 base tables in PostgreSQL schema `public`: all 33 tables carrying `restaurant_id` (including newly added `restaurant_group_memberships` in `0017_majestic_gorgon.sql`) plus root `restaurants` (`34` tables total) actively enforce `relrowsecurity = true`, `relforcerowsecurity = true`, and a non-empty `pg_policies` (`tenant_isolation_policy`) rule. Only strictly non-tenant global catalogs/directories (`billing_plans`, `billing_duration_discounts`, `module_catalog`, `platform_users`, `leads`, and `restaurant_groups`) operate without RLS.
+2. **OWASP Top-10 Automated Integration Coverage (`apps/api/tests/enterpriseSecurityAudit.test.ts`)**:
+   - **A01 Broken Access Control**: Cross-realm JWT isolation across `admin`, `portal`, and `diner` realms (`401`), cross-tenant diner loyalty rejection (`403`), cross-tenant admin route blocking (`403`), portal `support` role restriction on `POST /portal/restaurants/:id/group-link` (`403`), and impersonation blocking on privileged `/admin/auth/switch-branch` (`403`).
+   - **A02/A05 Cryptographic Storage & Security Headers**: Helmet CSP (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), HSTS, `X-Frame-Options: DENY`, `nosniff`, `X-Powered-By` stripped; zero ciphertext or VPA exposure on `GET /public/restaurants/:id/staff`; unique random IVs and tampered auth-tag rejection on `encryptVpa` / `decryptVpa`.
+   - **A03/A04/A08 Validation, Anti-Tamper & CSRF/Webhooks**: RFC 7807 `application/problem+json` error sanitization on invalid UUID params without SQL state or stack leakage; fail-closed unconfigured webhook secret (`503`) + invalid HMAC-SHA256 Razorpay webhook rejection (`403 INVALID_WEBHOOK_SIGNATURE`); strict Zod stripping of client-supplied monetary overrides on `PlacePublicOrderSchema`; double-submit CSRF cookie/header enforcement on authenticated browser mutations.
+3. **Production Dependency Audit Tracking (`pnpm audit --prod --audit-level=high`)**:
+   - Executed against workspace lockfile: `8` advisories reported (`4 moderate`, `4 high`, `0 critical`) originating in upstream packages (`drizzle-orm <0.45.2`, `zod <4.6.6`, `ws`, `react-router >=6.0.0 <7.18.3`) — tracked in backlog maintenance for scheduled major/minor semver upgrades.
+4. **WCAG 2.1 AA Accessibility & Load Script Validation**:
+   - Validated `load-tests/ordering-and-branches.js`, `smoke-test.js`, and `public-endpoints.js` via `k6 inspect`.
+   - Executed all 11 Playwright E2E & `@axe-core/playwright` accessibility checks in headless Chromium (`pnpm test:e2e`), remediating critical `button-name` missing `aria-label` controls (landing billing switch, portal password toggle) and serious `color-contrast` violations across landing and admin/portal login screens.

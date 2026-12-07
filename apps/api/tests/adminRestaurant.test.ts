@@ -24,6 +24,7 @@ describe('Admin Restaurant Settings Routes', () => {
 
   const mockRestaurantRecord: Restaurant = {
     id: restaurantId,
+    groupId: null,
     name: 'The Bombay Canteen',
     slug: 'the-bombay-canteen',
     logoUrl: 'https://cdn.tiptable.in/restaurants/bombay-canteen.png',

@@ -146,7 +146,7 @@ export const LandingLayout: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="bg-stone-900 text-stone-400 text-xs border-t border-stone-800">
+      <footer className="bg-stone-900 text-stone-300 text-xs border-t border-stone-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
             {/* Brand Summary */}
@@ -160,7 +160,7 @@ export const LandingLayout: React.FC = () => {
                 </div>
                 <GlupLogo size="md" tone="light" />
               </div>
-              <p className="text-stone-400 text-[11px] leading-relaxed">
+              <p className="text-stone-300 text-[11px] leading-relaxed">
                 Empowering restaurant service staff with direct, zero-cut UPI tipping while
                 accelerating organic 5-star Google review growth.
               </p>
@@ -246,7 +246,7 @@ export const LandingLayout: React.FC = () => {
           </div>
 
           {/* Legal Non-Custodial Disclaimer */}
-          <div className="pt-8 border-t border-stone-800 text-[11px] text-stone-500 space-y-2 leading-relaxed">
+          <div className="pt-8 border-t border-stone-800 text-[11px] text-stone-300 space-y-2 leading-relaxed">
             <p>
               <strong>Non-Custodial Invariant:</strong> glup operates strictly as a technology
               facilitator and communication protocol provider. glup never holds, aggregates, routes,
@@ -254,7 +254,7 @@ export const LandingLayout: React.FC = () => {
               directly between the diner's personal UPI application and the designated waitstaff
               member's verified Virtual Payment Address (VPA) through standard NPCI UPI rails.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-between pt-4 text-stone-500">
+            <div className="flex flex-col sm:flex-row items-center justify-between pt-4 text-stone-300">
               <p>&copy; {new Date().getFullYear()} glup Technologies India. All rights reserved.</p>
               <p className="mt-2 sm:mt-0">
                 Built for hospitality in India &bull; Zero commission forever

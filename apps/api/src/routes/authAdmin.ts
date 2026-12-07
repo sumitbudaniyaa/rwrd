@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { eq, and } from 'drizzle-orm';
 import { authService } from '../services/authService.js';
 import { auditService } from '../services/auditService.js';
+import { branchRepository } from '../repositories/branchRepository.js';
 import { staffRepository } from '../repositories/staffRepository.js';
 import { RESTAURANT_OWNER_ROLES, requireAuth, requireRole } from '../middleware/rbac.js';
 import { db } from '../db/index.js';
@@ -434,6 +435,52 @@ authAdminRouter.get(
           tippingEnabled: hasActiveStaff ? record.restaurant.tippingEnabled : false,
           reviewsEnabled: hasReviewUrl ? record.restaurant.reviewsEnabled : false,
           adminLayout: record.restaurant.adminLayout || 'pill',
+          hasActiveStaff,
+        };
+      } else if (!req.user?.isImpersonated && req.user?.restaurantId) {
+        const [homeUser] = await withSystemContext('admin_me_switched_user_lookup', (executor) =>
+          executor
+            .select()
+            .from(restaurantUsers)
+            .where(eq(restaurantUsers.id, req.user!.id))
+            .limit(1),
+        );
+
+        const switchedBranch =
+          homeUser && homeUser.isActive && !homeUser.deletedAt
+            ? await branchRepository.verifySwitchedBranchMembership(
+                homeUser.id,
+                req.user.restaurantId,
+              )
+            : null;
+
+        if (!homeUser || !switchedBranch) {
+          throw new UnauthorizedError('Branch access revoked or restaurant suspended');
+        }
+
+        userProfile = {
+          id: homeUser.id,
+          email: homeUser.email,
+          staffCode: homeUser.staffCode ?? null,
+          fullName: homeUser.fullName,
+          role: switchedBranch.role,
+          restaurantId: switchedBranch.restaurant.id,
+          totpEnabled: homeUser.totpEnabled,
+        };
+        const hasActiveStaff = await staffRepository.hasActiveStaff(switchedBranch.restaurant.id);
+        const hasReviewUrl = Boolean(
+          switchedBranch.restaurant.googleReviewUrl &&
+          switchedBranch.restaurant.googleReviewUrl.trim().length > 0,
+        );
+        restaurantData = {
+          id: switchedBranch.restaurant.id,
+          name: switchedBranch.restaurant.name,
+          slug: switchedBranch.restaurant.slug,
+          logoUrl: switchedBranch.restaurant.logoUrl,
+          googleReviewUrl: switchedBranch.restaurant.googleReviewUrl,
+          tippingEnabled: hasActiveStaff ? switchedBranch.restaurant.tippingEnabled : false,
+          reviewsEnabled: hasReviewUrl ? switchedBranch.restaurant.reviewsEnabled : false,
+          adminLayout: switchedBranch.restaurant.adminLayout || 'pill',
           hasActiveStaff,
         };
       } else if (req.user?.isImpersonated && req.user.restaurantId) {

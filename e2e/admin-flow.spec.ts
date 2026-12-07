@@ -1,90 +1,214 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Admin Operations Flow (Desktop 1280px)', () => {
+test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', () => {
   test.use({
     viewport: { width: 1280, height: 800 },
   });
 
-  const mockRestaurantId = '11111111-1111-1111-1111-111111111111';
+  const branchAId = '11111111-1111-4111-8111-111111111111';
+  const branchBId = '22222222-2222-4222-8222-222222222222';
+  const groupId = '10000000-0000-4000-8000-000000000001';
+
+  const branchARestaurant = {
+    id: branchAId,
+    name: 'Bombay Canteen — Lower Parel',
+    slug: 'bombay-canteen-lower-parel',
+    logoUrl: null,
+    googleReviewUrl: 'https://g.page/r/bombay-lp',
+    tipPresets: [20, 50, 100, 200],
+    minTipInr: 10,
+    maxTipInr: 5000,
+    tippingEnabled: true,
+    reviewsEnabled: true,
+    adminLayout: 'pill',
+    hasActivePlan: true,
+    enabledModules: ['tipping', 'reviews', 'ordering'],
+    subscriptionStatus: 'active',
+    inGracePeriod: false,
+    currentPeriodEnd: '2027-01-01T00:00:00.000Z',
+    gracePeriodEndsAt: null,
+    lastPlanId: null,
+  };
+
+  const branchBRestaurant = {
+    ...branchARestaurant,
+    id: branchBId,
+    name: 'Bombay Canteen — Bandra',
+    slug: 'bombay-canteen-bandra',
+    googleReviewUrl: 'https://g.page/r/bombay-bandra',
+  };
 
   test.beforeEach(async ({ page }) => {
-    // 1. Mock Admin Auth Login
-    await page.route('**/api/v1/admin/auth/login', async (route) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    await page.route('**/socket.io/**', (route) => route.abort());
+    await page.route('**/api/v1/admin/**', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
+        body: JSON.stringify({}),
+      });
+    });
+
+    let currentRestaurant = branchARestaurant;
+    const branchAStaff = [
+      {
+        id: 'staff-1',
+        restaurantId: branchAId,
+        displayName: 'Rahul Sharma',
+        roleLabel: 'Head Captain',
+        maskedVpa: 'r***l@okaxis',
+        photoUrl: null,
+        isActive: true,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+      {
+        id: 'staff-2',
+        restaurantId: branchAId,
+        displayName: 'Anita Desai',
+        roleLabel: 'Server',
+        maskedVpa: 'a***a@ybl',
+        photoUrl: null,
+        isActive: true,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+    ];
+
+    await page.route('**/api/v1/admin/auth/refresh', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
         body: JSON.stringify({
-          token: 'valid-admin-jwt-token',
-          user: {
-            id: 'admin-owner-1',
-            email: 'owner@bombaycanteen.in',
-            role: 'owner',
-            restaurantId: mockRestaurantId,
-          },
-          restaurant: {
-            id: mockRestaurantId,
-            name: 'The Bombay Canteen',
-          },
+          type: 'https://glup.in/errors/unauthorized',
+          title: 'Unauthorized',
+          status: 401,
+          detail: 'No active session cookie',
+          code: 'UNAUTHORIZED',
         }),
       });
     });
 
-    // 2. Mock Admin Staff Endpoints
-    await page.route(`**/api/v1/admin/restaurants/${mockRestaurantId}/staff*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            staff: [
-              {
-                id: 'staff-1',
-                displayName: 'Rahul Sharma',
-                roleLabel: 'Senior Captain',
-                maskedVpa: 'r***l@okaxis',
-                photoUrl: null,
-                isActive: true,
-                isOnShift: true,
-                createdAt: new Date().toISOString(),
-              },
-              {
-                id: 'staff-2',
-                displayName: 'Anita Desai',
-                roleLabel: 'Server',
-                maskedVpa: 'a***a@okhdfcbank',
-                photoUrl: null,
-                isActive: true,
-                isOnShift: false,
-                createdAt: new Date().toISOString(),
-              },
-            ],
-          }),
-        });
-      } else if (route.request().method() === 'POST') {
-        const body = JSON.parse(route.request().postData() || '{}');
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            staff: {
-              id: 'staff-3',
-              displayName: body.displayName,
-              roleLabel: body.roleLabel || 'Waitstaff',
-              maskedVpa: 'v***m@okaxis',
-              photoUrl: null,
-              isActive: true,
-              isOnShift: true,
-              createdAt: new Date().toISOString(),
-            },
-          }),
-        });
-      } else {
-        await route.continue();
-      }
+    await page.route('**/api/v1/admin/auth/login', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'x-csrf-token': 'e2e-admin-csrf-token' },
+        body: JSON.stringify({
+          mfaRequired: false,
+          accessToken: 'mock-admin-jwt-branch-a',
+          expiresInSeconds: 900,
+          user: {
+            id: 'aaaa1111-1111-4111-8111-111111111111',
+            email: 'owner@bombaycanteen.in',
+            fullName: 'Sameer Seth',
+            role: 'owner',
+            hasActivePlan: true,
+            enabledModules: ['tipping', 'reviews', 'ordering'],
+          },
+          restaurant: currentRestaurant,
+        }),
+      });
     });
 
-    // 3. Mock QR Placard Management
-    await page.route(`**/api/v1/admin/restaurants/${mockRestaurantId}/qr*`, async (route) => {
+    await page.route('**/api/v1/admin/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: {
+            id: 'aaaa1111-1111-4111-8111-111111111111',
+            email: 'owner@bombaycanteen.in',
+            fullName: 'Sameer Seth',
+            role: 'owner',
+            hasActivePlan: true,
+            enabledModules: ['tipping', 'reviews', 'ordering'],
+          },
+          restaurant: currentRestaurant,
+        }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/auth/branches', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          group: { id: groupId, name: 'Hunger Inc Hospitality', slug: 'hunger-inc' },
+          currentRestaurantId: currentRestaurant.id,
+          branches: [
+            {
+              restaurantId: branchAId,
+              name: branchARestaurant.name,
+              slug: branchARestaurant.slug,
+              logoUrl: null,
+              adminLayout: 'pill',
+              isActive: true,
+              isSuspended: false,
+              role: 'owner',
+              hasActivePlan: true,
+              subscriptionStatus: 'active',
+              enabledModules: ['tipping', 'reviews', 'ordering'],
+              isCurrent: currentRestaurant.id === branchAId,
+              isHomeBranch: true,
+            },
+            {
+              restaurantId: branchBId,
+              name: branchBRestaurant.name,
+              slug: branchBRestaurant.slug,
+              logoUrl: null,
+              adminLayout: 'pill',
+              isActive: true,
+              isSuspended: false,
+              role: 'owner',
+              hasActivePlan: true,
+              subscriptionStatus: 'active',
+              enabledModules: ['tipping', 'reviews', 'ordering'],
+              isCurrent: currentRestaurant.id === branchBId,
+              isHomeBranch: false,
+            },
+          ],
+        }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/auth/switch-branch', async (route) => {
+      const body = JSON.parse(route.request().postData() || '{}') as {
+        targetRestaurantId?: string;
+      };
+      currentRestaurant =
+        body.targetRestaurantId === branchBId ? branchBRestaurant : branchARestaurant;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          accessToken: `mock-admin-jwt-${currentRestaurant.id}`,
+          expiresInSeconds: 900,
+          switchedFromRestaurantId: branchAId,
+          switchedToRestaurantId: currentRestaurant.id,
+          user: {
+            id: 'aaaa1111-1111-4111-8111-111111111111',
+            email: 'owner@bombaycanteen.in',
+            fullName: 'Sameer Seth',
+            role: 'owner',
+            hasActivePlan: true,
+            enabledModules: ['tipping', 'reviews', 'ordering'],
+          },
+          restaurant: currentRestaurant,
+        }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/restaurants/*/staff*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ staff: branchAStaff }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/restaurants/*/tables*', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -93,126 +217,138 @@ test.describe('Admin Operations Flow (Desktop 1280px)', () => {
             {
               id: 'table-1',
               tableNumber: 'Table 1',
-              sectionName: 'Indoor Dining',
+              sectionName: 'Patio',
+              seats: 4,
+              isActive: true,
               qrToken: 'tok_table_1',
-              qrCodeUrl: 'data:image/svg+xml;utf8,<svg>mock-qr</svg>',
+              effectiveStatus: 'free',
             },
+          ],
+          rootQr: {
+            token: 'root_tok_1',
+            isActive: true,
+            url: 'http://localhost:3000/t/root_tok_1',
+          },
+        }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/restaurants/*/analytics*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          dateRange: {
+            startDate: '2026-11-08',
+            endDate: '2026-12-07',
+          },
+          enabledModules: ['tipping', 'reviews', 'ordering'],
+          metrics: {
+            scans: 482,
+            staffViews: 240,
+            tipsInitiatedCount: 114,
+            tipsInitiatedVolumeInr: 9690,
+            reviewTaps: 64,
+          },
+          dailyTimeline: [],
+          staffBreakdown: [
             {
-              id: 'table-2',
-              tableNumber: 'Table 2',
-              sectionName: 'Indoor Dining',
-              qrToken: 'tok_table_2',
-              qrCodeUrl: 'data:image/svg+xml;utf8,<svg>mock-qr</svg>',
+              staffId: 'staff-1',
+              displayName: 'Rahul Sharma',
+              roleLabel: 'Head Captain',
+              tipsInitiatedCount: 68,
+              tipsInitiatedVolumeInr: 5780,
+              averageTipInr: 85,
             },
           ],
         }),
       });
     });
 
-    // 4. Mock Analytics Overview
-    await page.route(
-      `**/api/v1/admin/restaurants/${mockRestaurantId}/analytics/overview*`,
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            totalScans: 482,
-            totalTipIntents: 114,
-            conversionRate: 23.6,
-            totalTipsAmount: 9690,
-            leaderboard: [
-              {
-                staffId: 'staff-1',
-                displayName: 'Rahul Sharma',
-                tipCount: 68,
-                totalAmount: 5780,
-              },
-              {
-                staffId: 'staff-2',
-                displayName: 'Anita Desai',
-                tipCount: 46,
-                totalAmount: 3910,
-              },
-            ],
-          }),
-        });
-      },
-    );
+    await page.route('**/api/v1/admin/restaurants/*/orders*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          orders: [],
+          countsByStatus: {
+            pending: 0,
+            confirmed: 0,
+            preparing: 0,
+            ready: 0,
+            served: 0,
+            cancelled: 0,
+          },
+        }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/restaurants/*/menu*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ categories: [], items: [] }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/restaurants/*/inventory*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      });
+    });
+
+    await page.route('**/api/v1/admin/restaurants/*/floor*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          tables: [],
+          waiterCalls: [],
+          summary: {
+            totalTables: 1,
+            vacantCount: 1,
+            occupiedCount: 0,
+            billingCount: 0,
+            reservedCount: 0,
+            pendingWaiterCallsCount: 0,
+          },
+        }),
+      });
+    });
   });
 
-  test('admin logs in, manages waitstaff, inspects placards, and reviews shift analytics', async ({
+  test('owner signs in, switches outlet branch, and navigates staff and analytics views', async ({
     page,
   }) => {
-    // -------------------------------------------------------------------------
-    // Step 1: Admin Login
-    // -------------------------------------------------------------------------
     await page.goto('http://localhost:3001/login');
 
-    await expect(page.getByText(/Restaurant Admin/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible();
+    await page.getByLabel('Email').fill('owner@bombaycanteen.in');
+    await page.locator('#password').fill('SecurePassword123!');
+    await page.getByRole('button', { name: 'Sign In' }).click();
 
-    const emailInput = page.getByLabelText(/Email/i);
-    const passwordInput = page.getByLabelText(/Password/i);
-    const submitBtn = page.getByRole('button', { name: /Sign In|Log In/i });
+    // Lands in authenticated shell with BranchSwitcher showing current outlet
+    const switcherBtn = page.getByRole('button', { name: 'Switch branch outlet' });
+    await expect(switcherBtn).toBeVisible();
+    await expect(switcherBtn).toContainText('Bombay Canteen — Lower Parel');
 
-    if (await emailInput.isVisible()) {
-      await emailInput.fill('owner@bombaycanteen.in');
-      await passwordInput.fill('SecurePassword123!');
-      await submitBtn.click();
-    }
+    // Open switcher and switch to sibling Bandra outlet
+    await switcherBtn.click();
+    await expect(page.getByText('Hunger Inc Hospitality')).toBeVisible();
+    await page.getByRole('option', { name: /Bombay Canteen — Bandra/i }).click();
+    await expect(switcherBtn).toContainText('Bombay Canteen — Bandra');
 
-    // -------------------------------------------------------------------------
-    // Step 2: Staff Management Screen
-    // -------------------------------------------------------------------------
-    await page.goto('http://localhost:3001/staff');
-
-    // Confirm existing staff roster with masked VPAs
+    // Navigate via SPA controls to Staff and Analytics
+    await page.getByRole('button', { name: 'Manage Staff' }).first().click();
+    await expect(page.getByRole('heading', { name: /staff management/i })).toBeVisible();
     await expect(page.getByText('Rahul Sharma')).toBeVisible();
     await expect(page.getByText('r***l@okaxis')).toBeVisible();
-    await expect(page.getByText('Anita Desai')).toBeVisible();
 
-    // Verify "Add Staff" action exists
-    const addStaffBtn = page.getByRole('button', { name: /Add Waitstaff|Add Staff/i });
-    if (await addStaffBtn.isVisible()) {
-      await addStaffBtn.click();
-
-      // Modal appears
-      const nameInput = page.getByLabelText(/Staff Name|Display Name/i);
-      const vpaInput = page.getByLabelText(/UPI VPA|UPI ID/i);
-
-      if (await nameInput.isVisible()) {
-        await nameInput.fill('Vikram Malhotra');
-        await vpaInput.fill('vikram@okaxis');
-
-        const saveBtn = page.getByRole('button', { name: /Save|Create Staff/i });
-        await saveBtn.click();
-
-        // Verify newly added staff appears
-        await expect(page.getByText('Vikram Malhotra')).toBeVisible();
-      }
-    }
-
-    // -------------------------------------------------------------------------
-    // Step 3: QR Placards Management
-    // -------------------------------------------------------------------------
-    await page.goto('http://localhost:3001/qr');
-
-    await expect(page.getByText('Table 1')).toBeVisible();
-    await expect(page.getByText('Table 2')).toBeVisible();
-
-    // Verify export / download button for placards
-    const downloadPlacardsBtn = page.getByRole('button', { name: /Download Placard|Export PDF/i });
-    if (await downloadPlacardsBtn.isVisible()) {
-      await expect(downloadPlacardsBtn).toBeEnabled();
-    }
-
-    // -------------------------------------------------------------------------
-    // Step 4: Analytics Screen
-    // -------------------------------------------------------------------------
-    await page.goto('http://localhost:3001/analytics');
-
-    await expect(page.getByText(/482/)).toBeVisible(); // Total scans
-    await expect(page.getByText(/23.6%/)).toBeVisible(); // Conversion rate
-    await expect(page.getByText(/Leaderboard/i)).toBeVisible();
+    await page.getByText('Menu', { exact: true }).last().click();
+    await page.getByRole('button', { name: 'Analytics' }).click();
+    await expect(page.getByRole('heading', { name: /analytics & telemetry/i })).toBeVisible();
+    await expect(page.getByText('482')).toBeVisible();
   });
 });

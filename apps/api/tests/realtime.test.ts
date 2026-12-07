@@ -147,6 +147,7 @@ describe('M10-T01 Tenant-Isolated Socket.IO Real-Time Event Hub', () => {
 
   const restA: Restaurant = {
     id: restAId,
+    groupId: null,
     name: 'Bombay Canteen',
     slug: 'bombay-canteen',
     logoUrl: null,

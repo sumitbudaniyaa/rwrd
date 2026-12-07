@@ -436,7 +436,7 @@ export const DemoRequestForm: React.FC = () => {
           )}
         </button>
 
-        <p className="text-center text-[10px] text-stone-400">
+        <p className="text-center text-[10px] text-stone-600">
           No credit card required &bull; 14-day zero-risk trial &bull; Zero hardware cost
         </p>
       </form>

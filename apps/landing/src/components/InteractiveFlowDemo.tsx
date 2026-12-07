@@ -26,7 +26,7 @@ export const InteractiveFlowDemo: React.FC = () => {
           <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">
             Test the Diner Scan-to-Tip Journey
           </h3>
-          <p className="text-xs text-stone-400 mt-0.5">
+          <p className="text-xs text-stone-300 mt-0.5">
             See how diners complete UPI tips and Google reviews in under 15 seconds.
           </p>
         </div>
@@ -45,7 +45,7 @@ export const InteractiveFlowDemo: React.FC = () => {
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                 step === item.s
                   ? 'bg-white text-stone-900 shadow-sm'
-                  : 'text-stone-400 hover:text-white'
+                  : 'text-stone-300 hover:text-white'
               }`}
             >
               {item.label}
@@ -60,14 +60,14 @@ export const InteractiveFlowDemo: React.FC = () => {
         <div className="lg:col-span-5 space-y-5">
           {step === 1 && (
             <div className="space-y-4">
-              <span className="text-xs font-mono font-bold text-stone-500">STEP 1 OF 3</span>
+              <span className="text-xs font-mono font-bold text-stone-300">STEP 1 OF 3</span>
               <h4 className="text-lg font-bold text-white">Acrylic Table Placard</h4>
               <p className="text-xs text-stone-300 leading-relaxed">
                 Every dining table gets a tamper-resistant placard with a dedicated QR code. Diners
                 simply scan with their standard phone camera—no native app downloads or account
                 logins required.
               </p>
-              <ul className="text-xs text-stone-400 space-y-2">
+              <ul className="text-xs text-stone-300 space-y-2">
                 <li className="flex items-center gap-2">
                   <HugeiconsIcon
                     icon={CheckmarkCircle02Icon}
@@ -97,13 +97,13 @@ export const InteractiveFlowDemo: React.FC = () => {
 
           {step === 2 && (
             <div className="space-y-4">
-              <span className="text-xs font-mono font-bold text-stone-500">STEP 2 OF 3</span>
+              <span className="text-xs font-mono font-bold text-stone-300">STEP 2 OF 3</span>
               <h4 className="text-lg font-bold text-white">Select Server & Amount</h4>
               <p className="text-xs text-stone-300 leading-relaxed">
                 The diner sees active floor waitstaff and pre-configured tip denominations (₹50,
                 ₹100, ₹200). 100% of the funds go straight to the server—glup deducts ₹0 commission.
               </p>
-              <ul className="text-xs text-stone-400 space-y-2">
+              <ul className="text-xs text-stone-300 space-y-2">
                 <li className="flex items-center gap-2">
                   <HugeiconsIcon
                     icon={SecurityCheckIcon}
@@ -133,13 +133,13 @@ export const InteractiveFlowDemo: React.FC = () => {
 
           {step === 3 && (
             <div className="space-y-4">
-              <span className="text-xs font-mono font-bold text-stone-500">STEP 3 OF 3</span>
+              <span className="text-xs font-mono font-bold text-stone-300">STEP 3 OF 3</span>
               <h4 className="text-lg font-bold text-white">Direct Transfer & Review Flywheel</h4>
               <p className="text-xs text-stone-300 leading-relaxed">
                 Standard UPI deep link opens diner’s preferred app (Google Pay, PhonePe, Paytm).
                 Upon completion, diners are redirected seamlessly to your Google review page.
               </p>
-              <ul className="text-xs text-stone-400 space-y-2">
+              <ul className="text-xs text-stone-300 space-y-2">
                 <li className="flex items-center gap-2">
                   <HugeiconsIcon
                     icon={StarIcon}
@@ -186,7 +186,7 @@ export const InteractiveFlowDemo: React.FC = () => {
                     <h5 className="font-serif text-base font-bold text-stone-900">
                       The Bombay Canteen
                     </h5>
-                    <p className="text-[11px] text-stone-400 font-medium">
+                    <p className="text-[11px] text-stone-600 font-medium">
                       Table 12 &bull; Indiranagar
                     </p>
                   </div>

@@ -98,6 +98,7 @@ export const LoginScreen: React.FC = () => {
                 rightIcon={
                   <button
                     type="button"
+                    aria-label={revealPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setRevealPassword(!revealPassword)}
                     className="cursor-pointer text-stone-400 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300 p-0.5 rounded transition-colors"
                     tabIndex={-1}
@@ -122,7 +123,7 @@ export const LoginScreen: React.FC = () => {
               </div>
             </form>
 
-            <p className="text-[11px] text-stone-400 dark:text-stone-500 text-center mt-4">
+            <p className="text-[11px] text-stone-600 dark:text-stone-400 text-center mt-4">
               Authorized access only. Connections are IP-monitored and audited.
             </p>
           </div>

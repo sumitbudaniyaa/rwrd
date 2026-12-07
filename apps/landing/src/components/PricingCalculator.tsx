@@ -36,7 +36,7 @@ export const PricingCalculator: React.FC = () => {
       <div className="flex justify-center items-center gap-3">
         <span
           className={`text-xs font-semibold cursor-pointer ${
-            billingCycle === 'monthly' ? 'text-stone-900' : 'text-stone-400'
+            billingCycle === 'monthly' ? 'text-stone-900' : 'text-stone-600'
           }`}
           onClick={() => setBillingCycle('monthly')}
         >
@@ -46,6 +46,7 @@ export const PricingCalculator: React.FC = () => {
           type="button"
           role="switch"
           aria-checked={billingCycle === 'annual'}
+          aria-label="Toggle annual billing cycle"
           onClick={() => setBillingCycle(billingCycle === 'monthly' ? 'annual' : 'monthly')}
           className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
             billingCycle === 'annual' ? 'bg-emerald-600' : 'bg-stone-300'
@@ -63,7 +64,7 @@ export const PricingCalculator: React.FC = () => {
         >
           <span
             className={`text-xs font-semibold ${
-              billingCycle === 'annual' ? 'text-stone-900' : 'text-stone-400'
+              billingCycle === 'annual' ? 'text-stone-900' : 'text-stone-600'
             }`}
           >
             Annual Billing
@@ -108,7 +109,7 @@ export const PricingCalculator: React.FC = () => {
                 onChange={(e) => setTableCount(Number(e.target.value))}
                 className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-stone-900"
               />
-              <div className="flex justify-between text-[10px] text-stone-400">
+              <div className="flex justify-between text-[10px] text-stone-600">
                 <span>5 tables</span>
                 <span>50 tables</span>
                 <span>100 tables</span>
@@ -131,7 +132,7 @@ export const PricingCalculator: React.FC = () => {
                 onChange={(e) => setCoversPerTable(Number(e.target.value))}
                 className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-stone-900"
               />
-              <div className="flex justify-between text-[10px] text-stone-400">
+              <div className="flex justify-between text-[10px] text-stone-600">
                 <span>4 diners</span>
                 <span>15 diners</span>
                 <span>30 diners</span>
@@ -154,7 +155,7 @@ export const PricingCalculator: React.FC = () => {
                 onChange={(e) => setAvgTipAmount(Number(e.target.value))}
                 className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-stone-900"
               />
-              <div className="flex justify-between text-[10px] text-stone-400">
+              <div className="flex justify-between text-[10px] text-stone-600">
                 <span>₹20</span>
                 <span>₹100</span>
                 <span>₹250</span>
@@ -177,7 +178,7 @@ export const PricingCalculator: React.FC = () => {
                 onChange={(e) => setTipRate(Number(e.target.value))}
                 className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-stone-900"
               />
-              <div className="flex justify-between text-[10px] text-stone-400">
+              <div className="flex justify-between text-[10px] text-stone-600">
                 <span>5% conservative</span>
                 <span>18% avg</span>
                 <span>40% high</span>
@@ -259,7 +260,7 @@ export const PricingCalculator: React.FC = () => {
             ) : (
               <p className="text-stone-500">Billed monthly &bull; Cancel anytime with 1 click</p>
             )}
-            <p className="text-[11px] text-stone-400">Includes 14-day free trial on all features</p>
+            <p className="text-[11px] text-stone-600">Includes 14-day free trial on all features</p>
           </div>
 
           <ul className="space-y-3 text-xs text-stone-700">
@@ -332,7 +333,7 @@ export const PricingCalculator: React.FC = () => {
             >
               Start 14-Day Free Trial
             </a>
-            <p className="text-center text-[10px] text-stone-400 mt-2">
+            <p className="text-center text-[10px] text-stone-600 mt-2">
               No credit card required upfront &bull; Setup in under 15 mins
             </p>
           </div>

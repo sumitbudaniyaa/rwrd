@@ -209,7 +209,7 @@ export const LoginScreen: React.FC = () => {
           {/* Top-Left: glup brand logo */}
           <Link to="/" className="cursor-pointer flex items-center gap-2 outline-none group">
             <GlupLogo size="lg" className="transition-transform group-hover:scale-[1.02]" />
-            <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold tracking-wider text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-900 uppercase border border-stone-200/60 dark:border-stone-800">
+            <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold tracking-wider text-stone-700 dark:text-stone-300 bg-stone-100 dark:bg-stone-900 uppercase border border-stone-200/60 dark:border-stone-800">
               Admin
             </span>
           </Link>
@@ -300,7 +300,7 @@ export const LoginScreen: React.FC = () => {
                         type="button"
                         tabIndex={-1}
                         onClick={() => toggleMode('forgot')}
-                        className="text-[11px] text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors cursor-pointer"
+                        className="text-[11px] text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100 transition-colors cursor-pointer"
                       >
                         Forgot?
                       </button>
@@ -742,7 +742,7 @@ export const LoginScreen: React.FC = () => {
         </div>
 
         {/* Bottom Bar: © 2026 glup flush at bottom left */}
-        <div className="flex items-center justify-start text-xs text-stone-400 dark:text-stone-500 select-none shrink-0">
+        <div className="flex items-center justify-start text-xs text-stone-600 dark:text-stone-400 select-none shrink-0">
           © 2026 glup
         </div>
       </div>

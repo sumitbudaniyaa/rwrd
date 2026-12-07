@@ -708,6 +708,7 @@ describe('M9-T01 Backend Orders, Order Items & Idempotent Placement Engine', () 
 
     const sampleRestaurant: Restaurant = {
       id: restaurantId,
+      groupId: null,
       name: 'Bombay Canteen',
       slug: 'bombay-canteen',
       logoUrl: null,

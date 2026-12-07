@@ -1,16 +1,24 @@
 import jwt, { type Secret, type SignOptions } from 'jsonwebtoken';
 import { eq, and, desc, isNull } from 'drizzle-orm';
-import { normalizeEnabledModules, type PlanModuleKey } from '@tiptable/shared';
+import {
+  normalizeEnabledModules,
+  type PlanModuleKey,
+  type SwitchBranchResponseDTO,
+} from '@tiptable/shared';
 import { randomUUID } from 'node:crypto';
 import type { CookieOptions } from 'express';
+import type { Database } from '../db/index.js';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
 import {
+  restaurantGroupMemberships,
   restaurantUsers,
   platformUsers,
   restaurants,
   sessions,
   subscriptions,
 } from '../db/schema/index.js';
+import { branchRepository } from '../repositories/branchRepository.js';
+import { staffRepository } from '../repositories/staffRepository.js';
 import { env } from '../config/env.js';
 import { verifyPassword, generateSecureToken, hashToken } from '../utils/authCrypto.js';
 import { mfaService } from './mfaService.js';
@@ -98,6 +106,77 @@ export interface RestaurantSubscriptionStatusInfo {
 }
 
 export class AuthService {
+  /**
+   * Resolves effective restaurant & role during refresh rotation, preserving single-query
+   * execution when the session remains on the user's home restaurant and verifying active
+   * group membership when the session was switched to a sibling outlet.
+   */
+  private async resolveAdminRefreshContext(
+    executor: Database,
+    sessionUserId: string,
+    sessionRestaurantId: string | null,
+  ): Promise<{ role: string; restaurantId: string; hasActivePlan: boolean }> {
+    const [u] = await executor
+      .select({
+        user: restaurantUsers,
+        restaurant: restaurants,
+      })
+      .from(restaurantUsers)
+      .innerJoin(restaurants, eq(restaurantUsers.restaurantId, restaurants.id))
+      .where(eq(restaurantUsers.id, sessionUserId))
+      .limit(1);
+
+    if (
+      !u ||
+      !u.user.isActive ||
+      u.user.deletedAt ||
+      !u.restaurant.isActive ||
+      u.restaurant.isSuspended
+    ) {
+      throw new UnauthorizedError('Restaurant account inactive or suspended');
+    }
+
+    let activeRole = u.user.role;
+    let activeRestaurantId = u.restaurant.id;
+
+    if (sessionRestaurantId && sessionRestaurantId !== u.restaurant.id) {
+      const [branchMembership] = await executor
+        .select({
+          membership: restaurantGroupMemberships,
+          restaurant: restaurants,
+        })
+        .from(restaurantGroupMemberships)
+        .innerJoin(restaurants, eq(restaurantGroupMemberships.restaurantId, restaurants.id))
+        .where(
+          and(
+            eq(restaurantGroupMemberships.userId, sessionUserId),
+            eq(restaurantGroupMemberships.restaurantId, sessionRestaurantId),
+            eq(restaurantGroupMemberships.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      if (
+        !branchMembership ||
+        !branchMembership.restaurant.isActive ||
+        branchMembership.restaurant.isSuspended ||
+        !branchMembership.restaurant.groupId ||
+        branchMembership.restaurant.groupId !== branchMembership.membership.groupId
+      ) {
+        throw new UnauthorizedError('Branch access revoked or outlet inactive');
+      }
+
+      activeRole = branchMembership.membership.role;
+      activeRestaurantId = branchMembership.restaurant.id;
+    }
+
+    const planInfo = await this.getRestaurantSubscriptionStatus(activeRestaurantId);
+    return {
+      role: activeRole,
+      restaurantId: activeRestaurantId,
+      hasActivePlan: planInfo.hasActivePlan,
+    };
+  }
   /**
    * Issues a short-lived access JWT (15 minutes).
    */
@@ -767,28 +846,14 @@ export class AuthService {
           let hasActivePlan: boolean | undefined;
 
           if (latestActiveSession.userType === 'restaurant_user') {
-            const [u] = await executor
-              .select({
-                user: restaurantUsers,
-                restaurant: restaurants,
-              })
-              .from(restaurantUsers)
-              .innerJoin(restaurants, eq(restaurantUsers.restaurantId, restaurants.id))
-              .where(eq(restaurantUsers.id, latestActiveSession.userId))
-              .limit(1);
-            if (
-              !u ||
-              !u.user.isActive ||
-              u.user.deletedAt ||
-              !u.restaurant.isActive ||
-              u.restaurant.isSuspended
-            ) {
-              throw new UnauthorizedError('Restaurant account inactive or suspended');
-            }
-            role = u.user.role;
-            restaurantId = u.restaurant.id;
-            const planInfo = await this.getRestaurantSubscriptionStatus(u.restaurant.id);
-            hasActivePlan = planInfo.hasActivePlan;
+            const resolved = await this.resolveAdminRefreshContext(
+              executor,
+              latestActiveSession.userId,
+              latestActiveSession.restaurantId ?? null,
+            );
+            role = resolved.role;
+            restaurantId = resolved.restaurantId;
+            hasActivePlan = resolved.hasActivePlan;
           } else {
             const [u] = await executor
               .select()
@@ -871,29 +936,14 @@ export class AuthService {
       let hasActivePlan: boolean | undefined;
 
       if (session.userType === 'restaurant_user') {
-        const [u] = await executor
-          .select({
-            user: restaurantUsers,
-            restaurant: restaurants,
-          })
-          .from(restaurantUsers)
-          .innerJoin(restaurants, eq(restaurantUsers.restaurantId, restaurants.id))
-          .where(eq(restaurantUsers.id, session.userId))
-          .limit(1);
-
-        if (
-          !u ||
-          !u.user.isActive ||
-          u.user.deletedAt ||
-          !u.restaurant.isActive ||
-          u.restaurant.isSuspended
-        ) {
-          throw new UnauthorizedError('Restaurant account inactive or suspended');
-        }
-        role = u.user.role;
-        restaurantId = u.restaurant.id;
-        const planInfo = await this.getRestaurantSubscriptionStatus(u.restaurant.id);
-        hasActivePlan = planInfo.hasActivePlan;
+        const resolved = await this.resolveAdminRefreshContext(
+          executor,
+          session.userId,
+          session.restaurantId ?? null,
+        );
+        role = resolved.role;
+        restaurantId = resolved.restaurantId;
+        hasActivePlan = resolved.hasActivePlan;
       } else {
         const [u] = await executor
           .select()
@@ -944,6 +994,129 @@ export class AuthService {
         expiresInSeconds: accessSecs,
       };
     });
+  }
+
+  /**
+   * Switches an authenticated management session to an authorized group outlet,
+   * pinning both the issued JWT and active refresh session strictly to the target restaurant.
+   */
+  async switchBranch(params: {
+    userId: string;
+    currentRestaurantId: string;
+    targetRestaurantId: string;
+    rawRefreshToken?: string | undefined;
+    isImpersonated?: boolean | undefined;
+    metadata?: { ipAddress?: string | undefined; userAgent?: string | undefined } | undefined;
+  }): Promise<{ refreshToken: string; payload: SwitchBranchResponseDTO }> {
+    if (params.isImpersonated) {
+      throw new ForbiddenError('Support impersonation sessions cannot switch outlets');
+    }
+
+    const target = await branchRepository.resolveBranchSwitchTarget(
+      params.userId,
+      params.targetRestaurantId,
+    );
+
+    const adminRefreshMs = parseDurationMs(env.ADMIN_REFRESH_EXPIRES_IN, 7 * 24 * 60 * 60 * 1000);
+    const adminAccessSecs = parseDurationSeconds(env.ADMIN_JWT_EXPIRES_IN, 900);
+    const nextRawRefreshToken = generateSecureToken(32);
+    const nextRefreshHash = hashToken(nextRawRefreshToken);
+    const expiresAt = new Date(Date.now() + adminRefreshMs);
+
+    await withSystemContext('branch_session_switch', async (executor) => {
+      let familyId: string = randomUUID();
+      if (params.rawRefreshToken) {
+        const currentHash = hashToken(params.rawRefreshToken);
+        const [existingSession] = await executor
+          .select()
+          .from(sessions)
+          .where(
+            and(
+              eq(sessions.refreshTokenHash, currentHash),
+              eq(sessions.userId, params.userId),
+              eq(sessions.isRevoked, false),
+            ),
+          )
+          .limit(1);
+        if (existingSession) {
+          familyId = existingSession.familyId;
+          await executor
+            .update(sessions)
+            .set({ isRevoked: true })
+            .where(eq(sessions.id, existingSession.id));
+        }
+      }
+
+      await executor.insert(sessions).values({
+        userType: 'restaurant_user',
+        userId: target.user.id,
+        restaurantId: target.restaurant.id,
+        refreshTokenHash: nextRefreshHash,
+        familyId,
+        ipAddress: params.metadata?.ipAddress,
+        userAgent: params.metadata?.userAgent,
+        expiresAt,
+      });
+    });
+
+    const hasActiveStaff = await staffRepository.hasActiveStaff(target.restaurant.id);
+    const hasReviewUrl = Boolean(
+      target.restaurant.googleReviewUrl && target.restaurant.googleReviewUrl.trim().length > 0,
+    );
+
+    const accessToken = this.generateAccessToken({
+      sub: target.user.id,
+      role: target.effectiveRole,
+      realm: 'admin',
+      restaurantId: target.restaurant.id,
+      hasActivePlan: target.subscription.hasActivePlan,
+    });
+
+    return {
+      refreshToken: nextRawRefreshToken,
+      payload: {
+        accessToken,
+        expiresInSeconds: adminAccessSecs,
+        switchedFromRestaurantId: params.currentRestaurantId,
+        switchedToRestaurantId: target.restaurant.id,
+        user: {
+          id: target.user.id,
+          email: target.user.email,
+          staffCode: target.user.staffCode ?? null,
+          fullName: target.user.fullName,
+          role: target.effectiveRole,
+          restaurantId: target.restaurant.id,
+          totpEnabled: target.user.totpEnabled,
+          hasActivePlan: target.subscription.hasActivePlan,
+          enabledModules: target.subscription.enabledModules,
+          subscriptionStatus: target.subscription.subscriptionStatus,
+          inGracePeriod: target.subscription.inGracePeriod,
+          currentPeriodEnd: target.subscription.currentPeriodEnd,
+          gracePeriodEndsAt: target.subscription.gracePeriodEndsAt,
+          lastPlanId: target.subscription.lastPlanId,
+        },
+        restaurant: {
+          id: target.restaurant.id,
+          name: target.restaurant.name,
+          slug: target.restaurant.slug,
+          logoUrl: target.restaurant.logoUrl,
+          googleReviewUrl: target.restaurant.googleReviewUrl,
+          tippingEnabled: target.subscription.enabledModules.includes('tipping')
+            ? hasActiveStaff
+              ? target.restaurant.tippingEnabled
+              : false
+            : false,
+          reviewsEnabled: target.subscription.enabledModules.includes('reviews')
+            ? hasReviewUrl
+              ? target.restaurant.reviewsEnabled
+              : false
+            : false,
+          enabledModules: target.subscription.enabledModules,
+          adminLayout: target.restaurant.adminLayout || 'pill',
+          hasActiveStaff,
+        },
+      },
+    };
   }
 
   /**

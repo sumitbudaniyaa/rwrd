@@ -640,6 +640,7 @@ describe('M12-T02 Split Payments, Partial Online Checkout & Takeaway Counter Que
 
     const sampleRestaurant: Restaurant = {
       id: restaurantId,
+      groupId: null,
       name: 'Bombay Canteen',
       slug: 'bombay-canteen',
       logoUrl: null,

@@ -6,6 +6,21 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-07 - Multi-Branch Outlet Switching & Enterprise Security / Load Audit (`M12-T03`)
+
+- **Shared Multi-Branch Schemas (`@tiptable/shared`)**:
+  - Created `packages/shared/src/schemas/branches.ts` (`GROUP_BRANCH_ROLES`, `isGroupSwitchEligibleRole`, `normalizeGroupSlug`, `BranchGroupDTO`, `BranchOutletSummaryDTO`, `ListBranchesResponseDTO`, `SwitchBranchInputSchema`, `CreateBranchOutletSchema`, `PortalLinkRestaurantGroupSchema`, `SwitchBranchResponseDTO`), exported via `packages/shared/src/index.ts`, and verified in `packages/shared/tests/branches.test.ts`.
+- **Database Migration & Multi-Branch / Portal API (`apps/api`)**:
+  - Created `restaurantGroups.ts`, `restaurantGroupMemberships.ts`, updated `restaurants.ts` (`groupId`), generated `apps/api/src/db/migrations/0017_majestic_gorgon.sql` (`FORCE ROW LEVEL SECURITY` on `restaurant_group_memberships`), and migrated local PostgreSQL (`pnpm db:migrate`).
+  - Added `branchRepository.ts`, `adminBranches.ts` (`GET /admin/auth/branches`, `POST /admin/auth/switch-branch`, `POST /admin/branches`), switched-session refresh verification in `authService.ts` and `authAdmin.ts`, and `GET /portal/groups` + `POST /portal/restaurants/:id/group-link` in `portalRestaurants.ts`; verified in `apps/api/tests/multiBranch.test.ts` and `apps/api/tests/rls.test.ts`.
+- **Admin Outlet Switcher UI (`apps/admin`)**:
+  - Added `getBranches`, `switchBranch`, and `createBranchOutlet` in `apps/admin/src/services/api.ts`, `switchBranch` cache clearing in `AuthContext.tsx`, `BranchSwitcher.tsx` in `AdminLayout.tsx`, and unit tests in `apps/admin/tests/branchSwitching.test.tsx`.
+- **Enterprise Security, Load, E2E & Accessibility Audit (`apps/api`, `load-tests/`, `e2e/`, frontends)**:
+  - Verified live PostgreSQL `pg_class` / `pg_policies` RLS coverage across all 34 tenant-scoped tables and added OWASP Top-10 assertions in `apps/api/tests/enterpriseSecurityAudit.test.ts`.
+  - Created `load-tests/ordering-and-branches.js` validated cleanly via `k6 inspect`.
+  - Modernized `playwright.config.ts` and `e2e/*.spec.ts` across Customer, Admin, Portal, and Landing apps; resolved `@axe-core/playwright` WCAG 2.1 AA contrast & missing `aria-label` findings in `apps/landing`, `apps/admin/src/screens/LoginScreen.tsx`, and `apps/portal/src/screens/LoginScreen.tsx`.
+  - Updated `DATA_MODEL.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-07 - Bill Splitting, Takeaway Counter Queue & Printable Receipts (`M12-T02`)
 
 - **Shared Split Calculation Helpers & Zod Schemas (`@tiptable/shared`)**:

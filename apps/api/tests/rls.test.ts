@@ -300,4 +300,23 @@ describe('PostgreSQL FORCE RLS & Context Guardrails (M7-T94)', () => {
       expect(migrationSql).toContain(`CREATE POLICY "tenant_isolation_policy" ON "${table}"`);
     }
   });
+
+  it('enforces ENABLE + FORCE ROW LEVEL SECURITY and tiptable_app grants on restaurant_group_memberships in migration 0017', () => {
+    const migrationPath = path.resolve(__dirname, '../src/db/migrations/0017_majestic_gorgon.sql');
+    expect(fs.existsSync(migrationPath)).toBe(true);
+
+    const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
+    expect(migrationSql).toContain(
+      'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "restaurant_group_memberships" TO tiptable_app;',
+    );
+    expect(migrationSql).toContain(
+      'ALTER TABLE "restaurant_group_memberships" ENABLE ROW LEVEL SECURITY;',
+    );
+    expect(migrationSql).toContain(
+      'ALTER TABLE "restaurant_group_memberships" FORCE ROW LEVEL SECURITY;',
+    );
+    expect(migrationSql).toContain(
+      'CREATE POLICY "tenant_isolation_policy" ON "restaurant_group_memberships"',
+    );
+  });
 });
