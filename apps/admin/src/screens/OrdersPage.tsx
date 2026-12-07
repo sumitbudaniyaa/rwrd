@@ -8,11 +8,17 @@ import {
   Clock01Icon,
   FireIcon,
   Invoice01Icon,
+  PackageCheckIcon,
   RefreshIcon,
   Restaurant01Icon,
   Search01Icon,
 } from '@hugeicons/core-free-icons';
-import { formatPaiseInr, type OrderDTO, type OrderStatus } from '@tiptable/shared';
+import {
+  computeOrderPaymentBalances,
+  formatPaiseInr,
+  type OrderDTO,
+  type OrderStatus,
+} from '@tiptable/shared';
 import { Badge, SlideUp, StaggerList, useToast } from '@tiptable/ui';
 import { adminEnv } from '../config/env.js';
 import { ModuleLockedCard } from '../components/ModuleLockedCard.js';
@@ -106,6 +112,25 @@ export const OrdersPage: React.FC = () => {
     },
   });
 
+  const collectTakeawayMutation = useMutation({
+    mutationFn: (orderId: string) => api.collectTakeawayOrder(restaurantId, orderId),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-orders', restaurantId] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-overview-orders', restaurantId] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-table-floor', restaurantId] });
+      toast.success(
+        'Takeaway Collected',
+        `${res.order.tokenNumber || res.order.orderNumber} marked handed over.`,
+      );
+    },
+    onError: (err) => {
+      toast.error(
+        'Collection Failed',
+        err instanceof ApiError ? err.problem.detail : 'Unable to collect takeaway order.',
+      );
+    },
+  });
+
   if (!orderingAllowed) {
     return (
       <ModuleLockedCard
@@ -163,7 +188,10 @@ export const OrdersPage: React.FC = () => {
 
   const unpaidCounterPaise = orders
     .filter((o) => o.status !== 'cancelled' && o.paymentStatus !== 'paid')
-    .reduce((sum, o) => sum + o.totalPaise, 0);
+    .reduce((sum, o) => {
+      const bal = computeOrderPaymentBalances(o.totalPaise, o.payments);
+      return sum + (o.remainingPaise ?? bal.remainingPaise);
+    }, 0);
 
   const filteredOrders = orders.filter((order) => {
     if (statusFilter === 'active') {
@@ -185,7 +213,12 @@ export const OrdersPage: React.FC = () => {
 
     const q = searchQuery.toLowerCase().trim();
     if (q) {
-      const hay = [order.orderNumber, order.tableNumber ?? 'takeaway', order.guestName ?? '']
+      const hay = [
+        order.orderNumber,
+        order.tokenNumber ?? '',
+        order.tableNumber ?? 'takeaway',
+        order.guestName ?? '',
+      ]
         .join(' ')
         .toLowerCase();
       if (!hay.includes(q)) return false;
@@ -453,6 +486,10 @@ export const OrdersPage: React.FC = () => {
                   !isTerminal && elapsed.mins >= adminEnv.VITE_KDS_CRITICAL_MINUTES;
                 const isWarn =
                   !isTerminal && !isCritical && elapsed.mins >= adminEnv.VITE_KDS_WARN_MINUTES;
+                const bal = computeOrderPaymentBalances(order.totalPaise, order.payments);
+                const paidAmount = order.paidPaise ?? bal.paidPaise;
+                const remainingAmount =
+                  order.paymentStatus === 'paid' ? 0 : (order.remainingPaise ?? bal.remainingPaise);
 
                 return (
                   <div
@@ -466,13 +503,21 @@ export const OrdersPage: React.FC = () => {
                           {order.orderNumber}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-300">
-                          {order.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway'}
+                          {order.tableNumber
+                            ? `Table ${order.tableNumber}`
+                            : order.tokenNumber
+                              ? `Takeaway · ${order.tokenNumber}`
+                              : 'Takeaway'}
                         </span>
                         <Badge variant={statusBadgeVariant(order.status)}>
                           {order.status.toUpperCase()}
                         </Badge>
                         <Badge variant={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
-                          {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
+                          {order.paymentStatus === 'paid'
+                            ? 'PAID'
+                            : paidAmount > 0
+                              ? `PARTIAL · DUE ${formatPaiseInr(remainingAmount)}`
+                              : 'UNPAID'}
                         </Badge>
                         {!isTerminal && (
                           <span
@@ -504,7 +549,19 @@ export const OrdersPage: React.FC = () => {
                         {formatPaiseInr(order.totalPaise)}
                       </span>
 
-                      {order.status === 'ready' && (
+                      {order.status === 'ready' && order.orderType === 'takeaway' && (
+                        <MotionButton
+                          variant="outline"
+                          size="sm"
+                          disabled={collectTakeawayMutation.isPending}
+                          onClick={() => collectTakeawayMutation.mutate(order.id)}
+                        >
+                          <HugeiconsIcon icon={PackageCheckIcon} className="w-3.5 h-3.5" />
+                          <span>Mark Collected</span>
+                        </MotionButton>
+                      )}
+
+                      {order.status === 'ready' && order.orderType !== 'takeaway' && (
                         <MotionButton
                           variant="outline"
                           size="sm"

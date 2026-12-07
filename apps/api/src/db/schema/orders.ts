@@ -21,6 +21,7 @@ import type {
   OrderStatus,
   OrderType,
   SelectedModifierSnapshot,
+  SplitItemAllocation,
 } from '@tiptable/shared';
 import { restaurants } from './restaurants';
 import { tables } from './tables';
@@ -41,6 +42,7 @@ export const orders = pgTable(
       onDelete: 'set null',
     }),
     orderNumber: varchar('order_number', { length: 32 }).notNull(),
+    tokenNumber: varchar('token_number', { length: 24 }),
     idempotencyKey: varchar('idempotency_key', { length: 128 }).notNull(),
     requestHash: varchar('request_hash', { length: 64 }).notNull(),
     orderType: varchar('order_type', { length: 20 })
@@ -84,6 +86,7 @@ export const orders = pgTable(
     preparingAt: timestamp('preparing_at', { withTimezone: true }),
     readyAt: timestamp('ready_at', { withTimezone: true }),
     servedAt: timestamp('served_at', { withTimezone: true }),
+    takeawayCollectedAt: timestamp('takeaway_collected_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     cancelReason: varchar('cancel_reason', { length: 250 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -166,6 +169,8 @@ export const orderPayments = pgTable(
     collectedByUserId: uuid('collected_by_user_id').references(() => restaurantUsers.id, {
       onDelete: 'set null',
     }),
+    splitLabel: varchar('split_label', { length: 80 }),
+    splitItems: jsonb('split_items').$type<SplitItemAllocation[]>(),
     notes: varchar('notes', { length: 250 }),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

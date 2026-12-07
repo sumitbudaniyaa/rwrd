@@ -9,6 +9,7 @@ import { WaiterLayout } from './layouts/WaiterLayout.js';
 import { LoginScreen } from './screens/LoginScreen.js';
 import { FloorScreen } from './screens/FloorScreen.js';
 import { OrdersScreen } from './screens/OrdersScreen.js';
+import { TakeawayQueueScreen } from './screens/TakeawayQueueScreen.js';
 
 export function createWaiterQueryClient(): QueryClient {
   return new QueryClient({
@@ -36,6 +37,7 @@ export const App: React.FC = () => {
                   <Route path="/" element={<WaiterLayout />}>
                     <Route index element={<FloorScreen />} />
                     <Route path="orders" element={<OrdersScreen />} />
+                    <Route path="takeaway" element={<TakeawayQueueScreen />} />
                   </Route>
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />

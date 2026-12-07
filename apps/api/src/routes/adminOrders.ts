@@ -4,8 +4,10 @@ import {
   CancelOrderSchema,
   DietaryTypeSchema,
   OrderStatusSchema,
+  OrderTypeSchema,
   PlaceStaffOrderSchema,
   RecordCounterPaymentSchema,
+  RecordSplitPaymentsSchema,
   ToggleMenuItemAvailabilitySchema,
   UpdateOrderItemStatusSchema,
   UpdateOrderStatusSchema,
@@ -60,6 +62,10 @@ adminOrdersRouter.get(
         typeof req.query.status === 'string' && req.query.status.trim() !== ''
           ? OrderStatusSchema.parse(req.query.status.trim())
           : undefined;
+      const orderTypeRaw =
+        typeof req.query.orderType === 'string' && req.query.orderType.trim() !== ''
+          ? OrderTypeSchema.parse(req.query.orderType.trim())
+          : undefined;
       const tableSessionIdRaw =
         typeof req.query.tableSessionId === 'string' && req.query.tableSessionId.trim() !== ''
           ? parseUuidParam(req.query.tableSessionId.trim(), 'tableSessionId')
@@ -75,11 +81,33 @@ adminOrdersRouter.get(
 
       const ordersList = await orderService.listOrders(restaurantId, {
         status: statusRaw,
+        orderType: orderTypeRaw,
         tableSessionId: tableSessionIdRaw,
         tableId: tableIdRaw,
         limit: Number.isFinite(limitRaw) ? limitRaw : undefined,
       });
 
+      res.status(200).json({ orders: ordersList });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/admin/restaurants/:restaurantId/orders/takeaway-queue
+ * Lists takeaway counter orders grouped by token/prep readiness for pickup management.
+ */
+adminOrdersRouter.get(
+  '/admin/restaurants/:restaurantId/orders/takeaway-queue',
+  requireAuth('admin'),
+  requireTenant('restaurantId'),
+  requireRole(RESTAURANT_ORDER_VIEW_ROLES),
+  requireModule('ordering'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId = parseUuidParam(req.params.restaurantId, 'restaurantId');
+      const ordersList = await orderService.getTakeawayQueue(restaurantId);
       res.status(200).json({ orders: ordersList });
     } catch (error) {
       next(error);
@@ -281,6 +309,60 @@ adminOrdersRouter.post(
         restaurantId,
         orderId,
         input,
+        actorContext(req),
+      );
+      res.status(200).json({ order });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/admin/restaurants/:restaurantId/orders/:orderId/payments/split
+ * Records multiple equal, item-wise, or custom split tenders across order_payments.
+ */
+adminOrdersRouter.post(
+  '/admin/restaurants/:restaurantId/orders/:orderId/payments/split',
+  requireAuth('admin'),
+  requireTenant('restaurantId'),
+  requireRole(RESTAURANT_FLOOR_ROLES),
+  requireModule('ordering'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId = parseUuidParam(req.params.restaurantId, 'restaurantId');
+      const orderId = parseUuidParam(req.params.orderId, 'orderId');
+      const input = RecordSplitPaymentsSchema.parse(req.body);
+      const order = await orderService.recordSplitPayments(
+        restaurantId,
+        orderId,
+        input,
+        actorContext(req),
+      );
+      res.status(200).json({ order });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/admin/restaurants/:restaurantId/orders/:orderId/takeaway/collect
+ * Marks a takeaway order as picked up at the counter with collection timestamp.
+ */
+adminOrdersRouter.post(
+  '/admin/restaurants/:restaurantId/orders/:orderId/takeaway/collect',
+  requireAuth('admin'),
+  requireTenant('restaurantId'),
+  requireRole(RESTAURANT_FLOOR_ROLES),
+  requireModule('ordering'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const restaurantId = parseUuidParam(req.params.restaurantId, 'restaurantId');
+      const orderId = parseUuidParam(req.params.orderId, 'orderId');
+      const order = await orderService.collectTakeawayOrder(
+        restaurantId,
+        orderId,
         actorContext(req),
       );
       res.status(200).json({ order });

@@ -184,4 +184,110 @@ describe('Kitchen KDS Lanes, Prep Timers, Item Toggles & Sound Mute (M10-T03)', 
     await within(readyLane).findByText('ORD-0101');
     expect(within(readyLane).queryByRole('button', { name: /Mark Served/i })).toBeNull();
   });
+
+  it('highlights takeaway TK token numbers and opens printable KOT slip on KDS card', async () => {
+    const printSpy = vi.fn();
+    Object.defineProperty(window, 'print', { value: printSpy, writable: true });
+
+    const takeawayTicket = {
+      id: 'ord-tk-4',
+      restaurantId,
+      tableId: null,
+      tableNumber: null,
+      tableSessionId: null,
+      orderNumber: 'ORD-0104',
+      tokenNumber: 'TK-04',
+      idempotencyKey: 'kds-tk-4',
+      orderType: 'takeaway',
+      placedBy: 'waiter',
+      placedByUserId: 'waiter-1',
+      guestName: 'Ananya',
+      guestNotes: 'Pack chutney separately',
+      status: 'preparing',
+      paymentMode: 'counter',
+      paymentStatus: 'paid',
+      subtotalPaise: 24000,
+      gstRateBps: 500,
+      cgstPaise: 600,
+      sgstPaise: 600,
+      taxPaise: 1200,
+      discountPaise: 0,
+      totalPaise: 25200,
+      confirmedAt: nowIso,
+      preparingAt: nowIso,
+      readyAt: null,
+      servedAt: null,
+      cancelledAt: null,
+      cancelReason: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      items: [
+        {
+          id: 'tki-4',
+          orderId: 'ord-tk-4',
+          menuItemId: 'menu-2',
+          itemName: 'Rava Masala Dosa',
+          dietaryType: 'veg',
+          quantity: 2,
+          unitBasePricePaise: 12000,
+          modifiersTotalPaise: 0,
+          lineTotalPaise: 24000,
+          selectedModifiers: [],
+          specialInstructions: 'Crisp roast',
+          kitchenStatus: 'preparing',
+          inventoryDeducted: false,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      ],
+      payments: [],
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/admin/auth/refresh')) {
+        return jsonResponse({ accessToken: 'kitchen-jwt', expiresInSeconds: 900 });
+      }
+      if (url.endsWith('/admin/auth/me')) {
+        return jsonResponse({
+          user: {
+            id: 'kitchen-1',
+            email: null,
+            staffCode: 'chef-1',
+            fullName: 'Chef Kabir',
+            role: 'kitchen',
+            restaurantId,
+            enabledModules: ['ordering'],
+          },
+          restaurant: {
+            id: restaurantId,
+            name: 'Bombay Canteen',
+            slug: 'bombay-canteen',
+            enabledModules: ['ordering'],
+          },
+        });
+      }
+      if (url.includes('/orders?limit=')) {
+        return jsonResponse({ orders: [takeawayTicket] });
+      }
+      if (url.includes('/kds/menu')) {
+        return jsonResponse({ categories: [], items: [] });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+
+    await screen.findByText('TAKEAWAY · TK-04');
+
+    fireEvent.click(screen.getByRole('button', { name: /Print KOT ORD-0104/i }));
+    const printDialog = await screen.findByRole('dialog', {
+      name: /Print KOT slip for ORD-0104/i,
+    });
+    expect(within(printDialog).getByText('KITCHEN ORDER TICKET')).toBeInTheDocument();
+    expect(within(printDialog).getByText(/Pack chutney separately/i)).toBeInTheDocument();
+
+    fireEvent.click(within(printDialog).getByRole('button', { name: /Print KOT Slip/i }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+  });
 });

@@ -5,6 +5,7 @@ import {
   calculateOrderPricing,
   computeLoyaltyRewardDiscountPaise,
   computeOrderLineTotalPaise,
+  computeOrderPaymentBalances,
   type CancelOrderInput,
   type DeductedIngredientSnapshot,
   type OrderDTO,
@@ -18,7 +19,9 @@ import {
   type OrderType,
   type PlaceOrderResponse,
   type RecordCounterPaymentInput,
+  type RecordSplitPaymentsInput,
   type SelectedModifierSnapshot,
+  type SplitItemAllocation,
 } from '@tiptable/shared';
 import { db, type Database } from '../db/index.js';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
@@ -80,6 +83,7 @@ export interface PlaceOrderTransactionParams {
 
 export interface ListOrdersFilter {
   status?: OrderStatus | undefined;
+  orderType?: OrderType | undefined;
   tableSessionId?: string | undefined;
   tableId?: string | undefined;
   limit?: number | undefined;
@@ -113,6 +117,8 @@ function toOrderPaymentDTO(row: OrderPaymentRow): OrderPaymentDTO {
     status: row.status,
     amountPaise: row.amountPaise,
     currency: row.currency,
+    splitLabel: row.splitLabel ?? null,
+    splitItems: (row.splitItems as SplitItemAllocation[] | null | undefined) ?? null,
     gatewayOrderId: row.gatewayOrderId ?? null,
     gatewayPaymentId: row.gatewayPaymentId ?? null,
     collectedByUserId: row.collectedByUserId ?? null,
@@ -129,6 +135,7 @@ function toOrderDTO(
   items: OrderItemDTO[],
   payments: OrderPaymentDTO[],
 ): OrderDTO {
+  const { paidPaise, remainingPaise } = computeOrderPaymentBalances(row.totalPaise, payments);
   return {
     id: row.id,
     restaurantId: row.restaurantId,
@@ -136,6 +143,7 @@ function toOrderDTO(
     tableNumber,
     tableSessionId: row.tableSessionId ?? null,
     orderNumber: row.orderNumber,
+    tokenNumber: row.tokenNumber ?? null,
     idempotencyKey: row.idempotencyKey,
     orderType: row.orderType,
     placedBy: row.placedBy,
@@ -156,6 +164,9 @@ function toOrderDTO(
     loyaltyRewardId: row.loyaltyRewardId ?? null,
     loyaltyPointsRedeemed: row.loyaltyPointsRedeemed ?? 0,
     loyaltyPointsEarned: row.loyaltyPointsEarned ?? 0,
+    paidPaise,
+    remainingPaise,
+    takeawayCollectedAt: row.takeawayCollectedAt ? row.takeawayCollectedAt.toISOString() : null,
     confirmedAt: row.confirmedAt ? row.confirmedAt.toISOString() : null,
     preparingAt: row.preparingAt ? row.preparingAt.toISOString() : null,
     readyAt: row.readyAt ? row.readyAt.toISOString() : null,
@@ -206,7 +217,7 @@ export class OrderRepository {
 
   private async lockRowsForUpdate(
     executor: Database,
-    tableName: 'menu_items' | 'inventory_items' | 'diner_loyalty_profiles',
+    tableName: 'menu_items' | 'inventory_items' | 'diner_loyalty_profiles' | 'orders',
     restaurantId: string,
     sortedIds: string[],
   ): Promise<void> {
@@ -860,10 +871,13 @@ export class OrderRepository {
 
       await this.acquireAdvisoryLock(executor, `${params.restaurantId}:order_num`, 'seq');
       const existingOrderRows = await executor
-        .select({ id: orders.id })
+        .select({ id: orders.id, orderType: orders.orderType })
         .from(orders)
         .where(eq(orders.restaurantId, params.restaurantId));
       const orderNumber = `ORD-${String(existingOrderRows.length + 1).padStart(4, '0')}`;
+      const takeawayCount = existingOrderRows.filter((r) => r.orderType === 'takeaway').length;
+      const tokenNumber =
+        params.orderType === 'takeaway' ? `TK-${String(takeawayCount + 1).padStart(2, '0')}` : null;
 
       const initialStatus: OrderStatus = params.placedBy === 'diner' ? 'pending' : 'confirmed';
       const now = new Date();
@@ -874,6 +888,7 @@ export class OrderRepository {
           tableId,
           tableSessionId,
           orderNumber,
+          tokenNumber,
           idempotencyKey: params.idempotencyKey,
           requestHash: params.requestHash,
           orderType: params.orderType,
@@ -1021,6 +1036,9 @@ export class OrderRepository {
       if (filters?.status) {
         conditions.push(eq(orders.status, filters.status));
       }
+      if (filters?.orderType) {
+        conditions.push(eq(orders.orderType, filters.orderType));
+      }
       if (filters?.tableSessionId) {
         conditions.push(eq(orders.tableSessionId, filters.tableSessionId));
       }
@@ -1036,6 +1054,79 @@ export class OrderRepository {
         .limit(Math.min(200, Math.max(1, filters?.limit ?? 100)));
 
       return await this.hydrateOrders(executor, restaurantId, rows);
+    });
+  }
+
+  async findTakeawayQueue(restaurantId: string, limit = 100): Promise<OrderDTO[]> {
+    return await this.findByRestaurant(restaurantId, {
+      orderType: 'takeaway',
+      limit,
+    });
+  }
+
+  async collectTakeawayOrder(
+    restaurantId: string,
+    orderId: string,
+  ): Promise<{ before: OrderDTO; after: OrderDTO } | null> {
+    return await this.runTenant(restaurantId, async (executor) => {
+      const [existing] = await executor
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+        .limit(1);
+
+      if (!existing) {
+        return null;
+      }
+      if (existing.orderType !== 'takeaway') {
+        throw new BadRequestError(
+          'Only takeaway orders can be marked as collected at the pickup counter',
+        );
+      }
+      if (existing.status === 'cancelled') {
+        throw new ConflictError(
+          'Cannot mark a cancelled takeaway order as collected',
+          'INVALID_ORDER_STATUS_TRANSITION',
+        );
+      }
+
+      const [before] = await this.hydrateOrders(executor, restaurantId, [existing]);
+      if (existing.takeawayCollectedAt && existing.status === 'served') {
+        return { before: before!, after: before! };
+      }
+
+      const now = new Date();
+      const [updated] = await executor
+        .update(orders)
+        .set({
+          status: 'served',
+          confirmedAt: existing.confirmedAt ?? now,
+          preparingAt: existing.preparingAt ?? now,
+          readyAt: existing.readyAt ?? now,
+          servedAt: existing.servedAt ?? now,
+          takeawayCollectedAt: existing.takeawayCollectedAt ?? now,
+          updatedAt: now,
+        })
+        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+        .returning();
+
+      if (!updated) {
+        return null;
+      }
+
+      await executor
+        .update(orderItems)
+        .set({ kitchenStatus: 'served', updatedAt: now })
+        .where(
+          and(
+            eq(orderItems.restaurantId, restaurantId),
+            eq(orderItems.orderId, orderId),
+            inArray(orderItems.kitchenStatus, ['pending', 'preparing', 'ready']),
+          ),
+        );
+
+      const [after] = await this.hydrateOrders(executor, restaurantId, [updated]);
+      return { before: before!, after: after! };
     });
   }
 
@@ -1444,17 +1535,28 @@ export class OrderRepository {
       }
 
       const now = new Date();
-      const [pendingPayment] = await executor
+      const paymentRows = await executor
         .select()
         .from(orderPayments)
         .where(
-          and(
-            eq(orderPayments.restaurantId, restaurantId),
-            eq(orderPayments.orderId, orderId),
-            inArray(orderPayments.status, ['pending', 'authorized']),
-          ),
-        )
-        .limit(1);
+          and(eq(orderPayments.restaurantId, restaurantId), eq(orderPayments.orderId, orderId)),
+        );
+
+      const { paidPaise, remainingPaise } = computeOrderPaymentBalances(
+        existing.totalPaise,
+        paymentRows,
+      );
+      if (paidPaise > 0 && remainingPaise === 0) {
+        throw new ConflictError(
+          'Payment has already been captured for this order',
+          'ORDER_ALREADY_PAID',
+        );
+      }
+
+      const settleAmountPaise = paidPaise > 0 ? remainingPaise : existing.totalPaise;
+      const pendingPayment = paymentRows.find(
+        (p) => p.status === 'pending' || p.status === 'authorized',
+      );
 
       if (pendingPayment) {
         await executor
@@ -1462,7 +1564,7 @@ export class OrderRepository {
           .set({
             provider: input.provider,
             status: 'captured',
-            amountPaise: existing.totalPaise,
+            amountPaise: settleAmountPaise,
             collectedByUserId,
             notes: input.notes ?? null,
             paidAt: now,
@@ -1480,7 +1582,7 @@ export class OrderRepository {
           orderId,
           provider: input.provider,
           status: 'captured',
-          amountPaise: existing.totalPaise,
+          amountPaise: settleAmountPaise,
           currency: CURRENCY,
           collectedByUserId,
           notes: input.notes ?? null,
@@ -1519,6 +1621,157 @@ export class OrderRepository {
   }
 
   /**
+   * Records one or more split payment tenders (equal, item-wise, or custom) atomically inside RLS.
+   * Marks the order 'paid' and awards diner loyalty points once cumulative captures cover the total.
+   */
+  async recordSplitPayments(
+    restaurantId: string,
+    orderId: string,
+    collectedByUserId: string,
+    input: RecordSplitPaymentsInput,
+  ): Promise<OrderDTO | null> {
+    return await this.runTenant(restaurantId, async (executor) => {
+      await this.lockRowsForUpdate(executor, 'orders', restaurantId, [orderId]);
+
+      const [existing] = await executor
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+        .limit(1);
+
+      if (!existing) {
+        return null;
+      }
+      if (existing.status === 'cancelled') {
+        throw new ConflictError(
+          'Cannot record split payments for a cancelled order',
+          'ORDER_CANCELLED',
+        );
+      }
+      if (existing.paymentStatus === 'paid') {
+        throw new ConflictError(
+          'Payment has already been captured for this order',
+          'ORDER_ALREADY_PAID',
+        );
+      }
+
+      const paymentRows = await executor
+        .select()
+        .from(orderPayments)
+        .where(
+          and(eq(orderPayments.restaurantId, restaurantId), eq(orderPayments.orderId, orderId)),
+        );
+
+      const { paidPaise, remainingPaise } = computeOrderPaymentBalances(
+        existing.totalPaise,
+        paymentRows,
+      );
+      if (remainingPaise <= 0) {
+        throw new ConflictError(
+          'Payment has already been captured for this order',
+          'ORDER_ALREADY_PAID',
+        );
+      }
+
+      const incomingTotalPaise = input.payments.reduce((sum, p) => sum + p.amountPaise, 0);
+      if (incomingTotalPaise <= 0) {
+        throw new ValidationError('Split payment sum must be greater than zero');
+      }
+      if (incomingTotalPaise > remainingPaise) {
+        throw new ConflictError(
+          `Split payment total (${incomingTotalPaise} paise) exceeds remaining balance (${remainingPaise} paise)`,
+          'PAYMENT_AMOUNT_EXCEEDS_BALANCE',
+        );
+      }
+
+      const now = new Date();
+      const pendingPlaceholder = paymentRows.find(
+        (p) => !p.gatewayOrderId && (p.status === 'pending' || p.status === 'authorized'),
+      );
+
+      let tendersToInsert = input.payments;
+      if (pendingPlaceholder) {
+        const [firstTender, ...restTenders] = input.payments;
+        if (firstTender) {
+          await executor
+            .update(orderPayments)
+            .set({
+              provider: firstTender.provider,
+              status: 'captured',
+              amountPaise: firstTender.amountPaise,
+              splitLabel: firstTender.splitLabel ?? null,
+              splitItems: firstTender.splitItems ?? null,
+              collectedByUserId,
+              notes: firstTender.notes ?? null,
+              paidAt: now,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(orderPayments.id, pendingPlaceholder.id),
+                eq(orderPayments.restaurantId, restaurantId),
+              ),
+            );
+          tendersToInsert = restTenders;
+        }
+      }
+
+      if (tendersToInsert.length > 0) {
+        await executor.insert(orderPayments).values(
+          tendersToInsert.map((tender) => ({
+            restaurantId,
+            orderId,
+            provider: tender.provider,
+            status: 'captured' as const,
+            amountPaise: tender.amountPaise,
+            currency: CURRENCY,
+            splitLabel: tender.splitLabel ?? null,
+            splitItems: tender.splitItems ?? null,
+            collectedByUserId,
+            notes: tender.notes ?? null,
+            paidAt: now,
+          })),
+        );
+      }
+
+      const nextPaidPaise = paidPaise + incomingTotalPaise;
+      const isFullyPaid = nextPaidPaise >= existing.totalPaise;
+
+      const [updatedOrder] = await executor
+        .update(orders)
+        .set({
+          paymentMode: 'counter',
+          paymentStatus: isFullyPaid
+            ? 'paid'
+            : existing.paymentStatus === 'pending_online'
+              ? 'pending_online'
+              : 'unpaid',
+          updatedAt: now,
+        })
+        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+        .returning();
+
+      let orderForHydration = updatedOrder ?? existing;
+      if (isFullyPaid && orderForHydration.loyaltyDinerId) {
+        const earned = await loyaltyRepository.awardPointsForPaidOrderTx(executor, {
+          restaurantId,
+          orderId: orderForHydration.id,
+          orderNumber: orderForHydration.orderNumber,
+          dinerProfileId: orderForHydration.loyaltyDinerId,
+          subtotalPaise: orderForHydration.subtotalPaise,
+          discountPaise: orderForHydration.discountPaise,
+        });
+        if (earned > 0) {
+          orderForHydration = { ...orderForHydration, loyaltyPointsEarned: earned };
+        }
+      }
+
+      const [hydrated] = await this.hydrateOrders(executor, restaurantId, [orderForHydration]);
+      return hydrated ?? null;
+    });
+  }
+
+  /**
    * Reuses an active Razorpay order ID or creates and binds a new gateway_order_id inside RLS.
    */
   async prepareRazorpayOrder(
@@ -1528,7 +1781,16 @@ export class OrderRepository {
       orderNumber: string;
       totalPaise: number;
     }) => Promise<{ gatewayOrderId: string }>,
-  ): Promise<{ order: OrderDTO; gatewayOrderId: string; reusedGatewayOrder: boolean } | null> {
+    options?: {
+      amountPaise?: number | undefined;
+      splitLabel?: string | null | undefined;
+    },
+  ): Promise<{
+    order: OrderDTO;
+    gatewayOrderId: string;
+    amountPaise?: number;
+    reusedGatewayOrder: boolean;
+  } | null> {
     return await this.runTenant(restaurantId, async (executor) => {
       const [existing] = await executor
         .select()
@@ -1559,12 +1821,31 @@ export class OrderRepository {
           and(eq(orderPayments.restaurantId, restaurantId), eq(orderPayments.orderId, orderId)),
         );
 
+      const { remainingPaise } = computeOrderPaymentBalances(existing.totalPaise, existingPayments);
+      if (remainingPaise <= 0) {
+        throw new ConflictError('Order has already been paid', 'ORDER_ALREADY_PAID');
+      }
+
+      const chargePaise = options?.amountPaise ?? remainingPaise;
+      const requestedSplitLabel = options?.splitLabel ?? null;
+
+      if (chargePaise <= 0) {
+        throw new ValidationError('Payment share must be greater than zero');
+      }
+      if (chargePaise > remainingPaise) {
+        throw new ConflictError(
+          `Requested amount (${chargePaise} paise) exceeds remaining balance (${remainingPaise} paise)`,
+          'PAYMENT_AMOUNT_EXCEEDS_BALANCE',
+        );
+      }
+
       const reusable = existingPayments.find(
         (p) =>
           p.provider === 'razorpay' &&
           (p.status === 'pending' || p.status === 'authorized') &&
           Boolean(p.gatewayOrderId) &&
-          p.amountPaise === existing.totalPaise,
+          p.amountPaise === chargePaise &&
+          (p.splitLabel ?? null) === requestedSplitLabel,
       );
 
       let gatewayOrderId: string;
@@ -1577,13 +1858,20 @@ export class OrderRepository {
       } else {
         const createdGateway = await allocateGatewayOrder({
           orderNumber: existing.orderNumber,
-          totalPaise: existing.totalPaise,
+          totalPaise: chargePaise,
         });
         gatewayOrderId = createdGateway.gatewayOrderId;
 
-        const updatablePending = existingPayments.find(
-          (p) => p.status === 'pending' || p.status === 'authorized',
-        );
+        const updatablePending =
+          existingPayments.find(
+            (p) => !p.gatewayOrderId && (p.status === 'pending' || p.status === 'authorized'),
+          ) ??
+          existingPayments.find(
+            (p) =>
+              (p.status === 'pending' || p.status === 'authorized') &&
+              !p.splitLabel &&
+              !requestedSplitLabel,
+          );
 
         if (updatablePending) {
           await executor
@@ -1591,7 +1879,8 @@ export class OrderRepository {
             .set({
               provider: 'razorpay',
               status: 'pending',
-              amountPaise: existing.totalPaise,
+              amountPaise: chargePaise,
+              splitLabel: requestedSplitLabel,
               gatewayOrderId,
               gatewayPaymentId: null,
               gatewaySignature: null,
@@ -1610,8 +1899,9 @@ export class OrderRepository {
             orderId,
             provider: 'razorpay',
             status: 'pending',
-            amountPaise: existing.totalPaise,
+            amountPaise: chargePaise,
             currency: CURRENCY,
+            splitLabel: requestedSplitLabel,
             gatewayOrderId,
           });
         }
@@ -1637,6 +1927,7 @@ export class OrderRepository {
       return {
         order: hydrated!,
         gatewayOrderId,
+        amountPaise: chargePaise,
         reusedGatewayOrder,
       };
     });
@@ -1676,8 +1967,26 @@ export class OrderRepository {
           ),
         );
 
+      const matchingPayment = paymentRows.find(
+        (p) => p.provider === 'razorpay' && p.gatewayOrderId === params.gatewayOrderId,
+      );
+
+      if (matchingPayment?.status === 'captured') {
+        if (
+          matchingPayment.gatewayPaymentId &&
+          matchingPayment.gatewayPaymentId !== params.gatewayPaymentId
+        ) {
+          throw new ConflictError(
+            'Order was already paid via a different transaction',
+            'ORDER_ALREADY_PAID',
+          );
+        }
+        const [hydrated] = await this.hydrateOrders(executor, restaurantId, [existing]);
+        return { order: hydrated!, alreadyCaptured: true };
+      }
+
       const capturedRow = paymentRows.find((p) => p.status === 'captured');
-      if (capturedRow || existing.paymentStatus === 'paid') {
+      if (existing.paymentStatus === 'paid') {
         if (
           capturedRow?.gatewayPaymentId &&
           capturedRow.gatewayPaymentId !== params.gatewayPaymentId
@@ -1695,9 +2004,6 @@ export class OrderRepository {
         throw new ConflictError('Cannot capture payment for a cancelled order', 'ORDER_CANCELLED');
       }
 
-      const matchingPayment = paymentRows.find(
-        (p) => p.provider === 'razorpay' && p.gatewayOrderId === params.gatewayOrderId,
-      );
       if (!matchingPayment) {
         throw new ConflictError(
           'Razorpay gateway order ID does not match this order',
@@ -1723,11 +2029,17 @@ export class OrderRepository {
           ),
         );
 
+      const { paidPaise: priorPaidPaise } = computeOrderPaymentBalances(
+        existing.totalPaise,
+        paymentRows.filter((p) => p.id !== matchingPayment.id),
+      );
+      const isFullyPaid = priorPaidPaise + matchingPayment.amountPaise >= existing.totalPaise;
+
       const [updatedOrder] = await executor
         .update(orders)
         .set({
           paymentMode: 'online',
-          paymentStatus: 'paid',
+          paymentStatus: isFullyPaid ? 'paid' : 'pending_online',
           ...(existing.status === 'pending' ? { status: 'confirmed', confirmedAt: now } : {}),
           updatedAt: now,
         })
@@ -1735,7 +2047,7 @@ export class OrderRepository {
         .returning();
 
       let orderForHydration = updatedOrder ?? existing;
-      if (orderForHydration.loyaltyDinerId) {
+      if (isFullyPaid && orderForHydration.loyaltyDinerId) {
         const earned = await loyaltyRepository.awardPointsForPaidOrderTx(executor, {
           restaurantId,
           orderId: orderForHydration.id,
@@ -1819,6 +2131,7 @@ export class OrderRepository {
           orderId: orderRow.id,
           paymentId: paymentRow.id,
           gatewayOrderId: paymentRow.gatewayOrderId ?? params.gatewayOrderId,
+          expectedAmountPaise: paymentRow.amountPaise,
           totalPaise: orderRow.totalPaise,
           currency: paymentRow.currency,
         },
@@ -1832,7 +2145,7 @@ export class OrderRepository {
       return { deduplicated: false, ignored: true };
     }
 
-    const { restaurantId, orderId, paymentId, gatewayOrderId, totalPaise, currency } =
+    const { restaurantId, orderId, paymentId, gatewayOrderId, expectedAmountPaise, currency } =
       lookup.target;
 
     if (params.currency && params.currency.toUpperCase() !== currency.toUpperCase()) {
@@ -1845,10 +2158,10 @@ export class OrderRepository {
     if (
       (params.eventType === 'payment.captured' || params.eventType === 'order.paid') &&
       params.amountPaise !== null &&
-      params.amountPaise !== totalPaise
+      params.amountPaise !== expectedAmountPaise
     ) {
       throw new ConflictError(
-        `Webhook amount (${params.amountPaise}) does not match order total (${totalPaise})`,
+        `Webhook amount (${params.amountPaise}) does not match expected payment (${expectedAmountPaise})`,
         'PAYMENT_AMOUNT_MISMATCH',
       );
     }

@@ -5,9 +5,12 @@ import {
   CancelCircleIcon,
   CheckmarkCircle02Icon,
   CreditCardPosIcon,
+  DivideSignIcon,
+  PrinterIcon,
   RefreshIcon,
 } from '@hugeicons/core-free-icons';
 import {
+  computeOrderPaymentBalances,
   formatPaiseInr,
   type OrderDTO,
   type OrderPaymentProvider,
@@ -16,6 +19,8 @@ import {
 import { SlideUp, useToast } from '@tiptable/ui';
 import { useAuth } from '../context/AuthContext.js';
 import { api } from '../services/api.js';
+import { SplitBillModal } from '../components/SplitBillModal.js';
+import { PrintableReceiptView } from '../components/PrintableReceiptView.js';
 
 type CounterProvider = Extract<
   OrderPaymentProvider,
@@ -31,6 +36,8 @@ export const OrdersScreen: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
   const [providerByOrder, setProviderByOrder] = useState<Record<string, CounterProvider>>({});
+  const [splitOrder, setSplitOrder] = useState<OrderDTO | null>(null);
+  const [printOrder, setPrintOrder] = useState<OrderDTO | null>(null);
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['waiter', 'orders', restaurantId],
@@ -165,9 +172,14 @@ export const OrdersScreen: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredOrders.map((order) => {
-            const isPaid = order.paymentStatus === 'paid';
+            const balance = computeOrderPaymentBalances(order.totalPaise, order.payments);
+            const paidAmount = order.paidPaise ?? balance.paidPaise;
+            const remainingAmount =
+              order.paymentStatus === 'paid' ? 0 : (order.remainingPaise ?? balance.remainingPaise);
+            const isPaid = order.paymentStatus === 'paid' || remainingAmount === 0;
             const isCancelled = order.status === 'cancelled';
             const selectedProvider = providerByOrder[order.id] ?? 'counter_cash';
+            const capturedShares = order.payments.filter((p) => p.status === 'captured');
 
             return (
               <div
@@ -177,10 +189,14 @@ export const OrdersScreen: React.FC = () => {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-bold text-stone-900">{order.orderNumber}</p>
                         <span className="text-xs font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
-                          {order.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway'}
+                          {order.tableNumber
+                            ? `Table ${order.tableNumber}`
+                            : order.tokenNumber
+                              ? `Takeaway · ${order.tokenNumber}`
+                              : 'Takeaway'}
                         </span>
                       </div>
                       <p className="text-[11px] text-stone-500 mt-0.5 capitalize">
@@ -198,9 +214,29 @@ export const OrdersScreen: React.FC = () => {
                             : 'bg-amber-50 text-amber-800'
                       }`}
                     >
-                      {isPaid ? 'Paid' : isCancelled ? 'Cancelled' : 'Unpaid'}
+                      {isPaid
+                        ? 'Paid'
+                        : isCancelled
+                          ? 'Cancelled'
+                          : paidAmount > 0
+                            ? `Due ${formatPaiseInr(remainingAmount)}`
+                            : 'Unpaid'}
                     </span>
                   </div>
+
+                  {capturedShares.length > 0 && !isPaid && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {capturedShares.map((share, idx) => (
+                        <span
+                          key={share.id}
+                          className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-medium"
+                        >
+                          {share.splitLabel || `Share ${idx + 1}`}:{' '}
+                          {formatPaiseInr(share.amountPaise)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="space-y-1 border-t border-b border-stone-100 py-2">
                     {order.items.map((item) => (
@@ -220,6 +256,26 @@ export const OrdersScreen: React.FC = () => {
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPrintOrder(order)}
+                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50"
+                    >
+                      <HugeiconsIcon icon={PrinterIcon} size={14} strokeWidth={1.5} />
+                      Print
+                    </button>
+
+                    {!isPaid && !isCancelled && (
+                      <button
+                        type="button"
+                        onClick={() => setSplitOrder(order)}
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100"
+                      >
+                        <HugeiconsIcon icon={DivideSignIcon} size={14} strokeWidth={1.5} />
+                        Split Bill
+                      </button>
+                    )}
+
                     {order.status === 'pending' && (
                       <button
                         type="button"
@@ -286,7 +342,9 @@ export const OrdersScreen: React.FC = () => {
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800"
                       >
                         <HugeiconsIcon icon={CreditCardPosIcon} size={14} strokeWidth={1.5} />
-                        Capture Counter Pay
+                        {paidAmount > 0
+                          ? `Settle ${formatPaiseInr(remainingAmount)}`
+                          : 'Capture Counter Pay'}
                       </button>
                     </div>
                   )}
@@ -296,6 +354,13 @@ export const OrdersScreen: React.FC = () => {
           })}
         </div>
       )}
+
+      <SplitBillModal order={splitOrder} onClose={() => setSplitOrder(null)} />
+      <PrintableReceiptView
+        order={printOrder}
+        restaurantName={restaurant?.name || 'Restaurant'}
+        onClose={() => setPrintOrder(null)}
+      />
     </SlideUp>
   );
 };

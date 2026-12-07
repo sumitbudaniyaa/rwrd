@@ -115,7 +115,9 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (evt.payload.status === 'ready') {
         const tblLabel = evt.payload.order.tableNumber
           ? `Table ${evt.payload.order.tableNumber}`
-          : 'Takeaway';
+          : evt.payload.order.tokenNumber
+            ? `Takeaway ${evt.payload.order.tokenNumber}`
+            : 'Takeaway';
         toast.success('Order Ready to Serve', `${evt.payload.order.orderNumber} (${tblLabel})`);
       }
     });

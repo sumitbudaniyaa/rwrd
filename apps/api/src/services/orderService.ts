@@ -13,6 +13,7 @@ import {
   type PlacePublicOrderInput,
   type PlaceStaffOrderInput,
   type RecordCounterPaymentInput,
+  type RecordSplitPaymentsInput,
   type UpdateOrderStatusInput,
   type VerifyRazorpayPaymentInput,
   type VerifyRazorpayPaymentResponse,
@@ -539,6 +540,86 @@ export class OrderService {
     return updated;
   }
 
+  async getTakeawayQueue(restaurantId: string): Promise<OrderDTO[]> {
+    return await orderRepository.findTakeawayQueue(restaurantId);
+  }
+
+  async collectTakeawayOrder(
+    restaurantId: string,
+    orderId: string,
+    actor: AuditActorContext,
+  ): Promise<OrderDTO> {
+    const result = await orderRepository.collectTakeawayOrder(restaurantId, orderId);
+    if (!result) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (result.before.status !== result.after.status || !result.before.takeawayCollectedAt) {
+      await auditService.record({
+        restaurantId,
+        actorId: actor.actorId,
+        actorType: 'restaurant_user',
+        action: 'TAKEAWAY_ORDER_COLLECTED',
+        entityType: 'order',
+        entityId: result.after.id,
+        beforeState: {
+          status: result.before.status,
+          takeawayCollectedAt: result.before.takeawayCollectedAt ?? null,
+        },
+        afterState: {
+          status: result.after.status,
+          tokenNumber: result.after.tokenNumber ?? null,
+          takeawayCollectedAt: result.after.takeawayCollectedAt ?? null,
+        },
+        ipAddress: actor.ipAddress,
+        userAgent: actor.userAgent,
+      });
+
+      realtimeBus.emitOrderStatusChanged(result.after, result.before.status);
+    }
+
+    return result.after;
+  }
+
+  async recordSplitPayments(
+    restaurantId: string,
+    orderId: string,
+    input: RecordSplitPaymentsInput,
+    actor: AuditActorContext,
+  ): Promise<OrderDTO> {
+    const updated = await orderRepository.recordSplitPayments(
+      restaurantId,
+      orderId,
+      actor.actorId,
+      input,
+    );
+    if (!updated) {
+      throw new NotFoundError('Order not found');
+    }
+
+    await auditService.record({
+      restaurantId,
+      actorId: actor.actorId,
+      actorType: 'restaurant_user',
+      action: 'ORDER_SPLIT_PAYMENTS_CAPTURED',
+      entityType: 'order',
+      entityId: updated.id,
+      afterState: {
+        mode: input.mode,
+        sharesCount: input.payments.length,
+        paidPaise: updated.paidPaise ?? updated.totalPaise,
+        remainingPaise: updated.remainingPaise ?? 0,
+        paymentStatus: updated.paymentStatus,
+      },
+      ipAddress: actor.ipAddress,
+      userAgent: actor.userAgent,
+    });
+
+    realtimeBus.emitOrderPaymentUpdated(updated, 'counter');
+
+    return updated;
+  }
+
   /**
    * Creates or reuses an online Razorpay order for a diner's unpaid table order.
    */
@@ -575,15 +656,23 @@ export class OrderService {
             restaurantId: resolved.restaurant.id,
             orderId,
             orderNumber,
+            ...(input.splitLabel ? { splitLabel: input.splitLabel } : {}),
           },
         });
         return { gatewayOrderId: created.id };
+      },
+      {
+        amountPaise: input.amountPaise,
+        splitLabel: input.splitLabel ?? null,
       },
     );
 
     if (!prepared) {
       throw new NotFoundError('Order not found');
     }
+
+    const chargedAmountPaise =
+      prepared.amountPaise ?? input.amountPaise ?? prepared.order.totalPaise;
 
     if (!prepared.reusedGatewayOrder) {
       await auditService.record({
@@ -595,7 +684,8 @@ export class OrderService {
         entityId: prepared.order.id,
         afterState: {
           gatewayOrderId: prepared.gatewayOrderId,
-          amountPaise: prepared.order.totalPaise,
+          amountPaise: chargedAmountPaise,
+          ...(input.splitLabel ? { splitLabel: input.splitLabel } : {}),
         },
       });
     }
@@ -603,7 +693,7 @@ export class OrderService {
     return {
       keyId,
       gatewayOrderId: prepared.gatewayOrderId,
-      amountPaise: prepared.order.totalPaise,
+      amountPaise: chargedAmountPaise,
       currency: CURRENCY,
       orderId: prepared.order.id,
       orderNumber: prepared.order.orderNumber,

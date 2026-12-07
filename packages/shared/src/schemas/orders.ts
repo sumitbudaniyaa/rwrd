@@ -87,6 +87,13 @@ export interface DeductedIngredientSnapshot {
   quantityDeducted: number;
 }
 
+export interface SplitItemAllocation {
+  orderItemId: string;
+  itemName: string;
+  quantity: number;
+  amountPaise: number;
+}
+
 export interface OrderPricingBreakdown {
   subtotalPaise: number;
   gstRateBps: number;
@@ -145,6 +152,75 @@ export function calculateOrderPricing(
     discountPaise: clampedDiscountPaise,
     totalPaise,
   };
+}
+
+/**
+ * Splits `totalPaise` evenly across `splitCount` guests, allocating remainder paise cleanly
+ * so the sum of returned shares always equals `totalPaise`.
+ */
+export function computeEqualSplitShares(totalPaise: number, splitCount: number): number[] {
+  const safeTotal = Math.max(0, Math.round(totalPaise));
+  const safeCount = Math.max(1, Math.min(20, Math.round(splitCount)));
+  const base = Math.floor(safeTotal / safeCount);
+  const remainder = safeTotal % safeCount;
+  return Array.from({ length: safeCount }, (_, idx) => (idx < remainder ? base + 1 : base));
+}
+
+/**
+ * Computes captured paise and outstanding balance from captured payment rows.
+ */
+export function computeOrderPaymentBalances(
+  totalPaise: number,
+  payments: ReadonlyArray<{ status: string; amountPaise: number }>,
+): { paidPaise: number; remainingPaise: number } {
+  const safeTotal = Math.max(0, Math.round(totalPaise));
+  const paidPaise = payments.reduce(
+    (sum, p) => (p.status === 'captured' ? sum + Math.max(0, Math.round(p.amountPaise)) : sum),
+    0,
+  );
+  return {
+    paidPaise,
+    remainingPaise: Math.max(0, safeTotal - paidPaise),
+  };
+}
+
+/**
+ * Computes an item-wise split share (including proportional GST/discount) capped cleanly at `remainingPaise`.
+ */
+export function computeItemSplitAmountPaise(params: {
+  orderSubtotalPaise: number;
+  orderTotalPaise: number;
+  alreadyPaidPaise: number;
+  selectedItems: ReadonlyArray<{
+    lineTotalPaise: number;
+    itemQuantity: number;
+    splitQuantity: number;
+  }>;
+}): number {
+  const remainingPaise = Math.max(
+    0,
+    Math.round(params.orderTotalPaise) - Math.max(0, Math.round(params.alreadyPaidPaise)),
+  );
+  if (remainingPaise === 0 || params.orderSubtotalPaise <= 0) {
+    return 0;
+  }
+
+  const selectedSubtotal = params.selectedItems.reduce((sum, item) => {
+    const qty = Math.max(1, Math.round(item.itemQuantity));
+    const chosen = Math.max(0, Math.min(qty, Math.round(item.splitQuantity)));
+    if (chosen === 0) return sum;
+    return sum + Math.round((item.lineTotalPaise * chosen) / qty);
+  }, 0);
+
+  if (selectedSubtotal <= 0) {
+    return 0;
+  }
+
+  const proportional = Math.round(
+    (selectedSubtotal * Math.max(0, Math.round(params.orderTotalPaise))) /
+      Math.max(1, Math.round(params.orderSubtotalPaise)),
+  );
+  return Math.min(remainingPaise, Math.max(1, proportional));
 }
 
 const IDEMPOTENCY_KEY_REGEX = /^[a-zA-Z0-9._:-]+$/;
@@ -240,8 +316,39 @@ export const RecordCounterPaymentSchema = z.object({
 });
 export type RecordCounterPaymentInput = z.infer<typeof RecordCounterPaymentSchema>;
 
+export const SplitItemAllocationSchema = z.object({
+  orderItemId: z.string().uuid('Order item ID must be a valid UUID'),
+  itemName: z.string().trim().min(1).max(120),
+  quantity: z.number().int().min(1).max(100),
+  amountPaise: z.number().int().min(0).max(100000000),
+});
+
+export const SplitPaymentTenderSchema = z.object({
+  provider: z.enum(['counter_cash', 'counter_upi', 'counter_card']).default('counter_cash'),
+  amountPaise: z
+    .number()
+    .int()
+    .positive('Split share amount must be greater than zero')
+    .max(100000000),
+  splitLabel: z.string().trim().min(1).max(80).nullable().optional(),
+  splitItems: z.array(SplitItemAllocationSchema).max(50).optional(),
+  notes: z.string().trim().max(250).nullable().optional(),
+});
+export type SplitPaymentTenderInput = z.infer<typeof SplitPaymentTenderSchema>;
+
+export const RecordSplitPaymentsSchema = z.object({
+  mode: z.enum(['equal', 'items', 'custom']).default('custom'),
+  payments: z
+    .array(SplitPaymentTenderSchema)
+    .min(1, 'At least one payment split share is required')
+    .max(20),
+});
+export type RecordSplitPaymentsInput = z.infer<typeof RecordSplitPaymentsSchema>;
+
 export const CreateRazorpayOrderSchema = z.object({
   token: z.string().trim().min(1, 'QR token is required').max(128),
+  amountPaise: z.number().int().min(100).max(100000000).optional(),
+  splitLabel: z.string().trim().min(1).max(80).nullable().optional(),
 });
 export type CreateRazorpayOrderInput = z.infer<typeof CreateRazorpayOrderSchema>;
 
@@ -281,6 +388,8 @@ export interface OrderPaymentDTO {
   gatewayOrderId: string | null;
   gatewayPaymentId: string | null;
   collectedByUserId: string | null;
+  splitLabel?: string | null;
+  splitItems?: SplitItemAllocation[] | null;
   notes: string | null;
   paidAt: string | null;
   createdAt: string;
@@ -294,6 +403,7 @@ export interface OrderDTO {
   tableNumber: string | null;
   tableSessionId: string | null;
   orderNumber: string;
+  tokenNumber?: string | null;
   idempotencyKey: string;
   orderType: OrderType;
   placedBy: OrderPlacedBy;
@@ -310,10 +420,13 @@ export interface OrderDTO {
   taxPaise: number;
   discountPaise: number;
   totalPaise: number;
+  paidPaise?: number;
+  remainingPaise?: number;
   loyaltyDinerId?: string | null;
   loyaltyRewardId?: string | null;
   loyaltyPointsRedeemed?: number;
   loyaltyPointsEarned?: number;
+  takeawayCollectedAt?: string | null;
   confirmedAt: string | null;
   preparingAt: string | null;
   readyAt: string | null;

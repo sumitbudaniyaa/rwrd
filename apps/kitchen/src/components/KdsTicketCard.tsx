@@ -1,6 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { CheckmarkCircle02Icon, Clock01Icon, FireIcon } from '@hugeicons/core-free-icons';
+import {
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  FireIcon,
+  PrinterIcon,
+} from '@hugeicons/core-free-icons';
 import type { OrderDTO, OrderItemKitchenStatus, OrderStatus } from '@tiptable/shared';
 import { kitchenEnv } from '../config/env.js';
 
@@ -43,6 +50,21 @@ export const KdsTicketCard: React.FC<KdsTicketCardProps> = ({
   onToggleItemStatus,
 }) => {
   const timer = formatPrepTimer(order.createdAt, nowMs);
+  const [printSlipOpen, setPrintSlipOpen] = useState(false);
+
+  useEffect(() => {
+    if (!printSlipOpen || typeof document === 'undefined') return;
+    document.body.classList.add('has-kds-print-ticket');
+    return () => {
+      document.body.classList.remove('has-kds-print-ticket');
+    };
+  }, [printSlipOpen]);
+
+  const serviceBadgeText = order.tableNumber
+    ? `Table ${order.tableNumber}`
+    : order.tokenNumber
+      ? `TAKEAWAY · ${order.tokenNumber}`
+      : 'TAKEAWAY';
   const isCompleted = order.status === 'ready' || order.status === 'served';
   const isCritical = !isCompleted && timer.elapsedMinutes >= kitchenEnv.VITE_KDS_CRITICAL_MINUTES;
   const isWarn =
@@ -81,15 +103,27 @@ export const KdsTicketCard: React.FC<KdsTicketCardProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-sm font-extrabold tracking-tight">{order.orderNumber}</span>
             <span className="px-2 py-0.5 rounded-md bg-black/25 text-xs font-bold">
-              {order.tableNumber ? `Table ${order.tableNumber}` : 'TAKEAWAY'}
+              {serviceBadgeText}
             </span>
           </div>
           {order.guestName && <p className="text-[11px] opacity-90 truncate">{order.guestName}</p>}
         </div>
 
-        <div className="inline-flex items-center gap-1 font-mono text-sm font-bold px-2 py-1 rounded-lg bg-black/25">
-          <HugeiconsIcon icon={Clock01Icon} size={14} strokeWidth={1.75} />
-          <span>{timer.label}</span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPrintSlipOpen(true)}
+            aria-label={`Print KOT ${order.orderNumber}`}
+            title="Print KOT ticket"
+            className="p-1.5 rounded-lg bg-black/25 hover:bg-black/40 text-current transition-colors"
+          >
+            <HugeiconsIcon icon={PrinterIcon} size={14} strokeWidth={1.75} />
+          </button>
+
+          <div className="inline-flex items-center gap-1 font-mono text-sm font-bold px-2 py-1 rounded-lg bg-black/25">
+            <HugeiconsIcon icon={Clock01Icon} size={14} strokeWidth={1.75} />
+            <span>{timer.label}</span>
+          </div>
         </div>
       </div>
 
@@ -208,6 +242,86 @@ export const KdsTicketCard: React.FC<KdsTicketCardProps> = ({
           )}
         </div>
       )}
+
+      {printSlipOpen &&
+        createPortal(
+          <div
+            data-kds-print-portal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 print:static print:inset-auto print:bg-white print:p-0 print:block"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Print KOT slip for ${order.orderNumber}`}
+          >
+            <div className="w-full max-w-xs bg-white text-slate-950 rounded-2xl p-4 font-mono text-xs space-y-3 shadow-2xl print:w-[74mm] print:rounded-none print:shadow-none print:p-1">
+              <div className="flex items-center justify-between border-b border-slate-300 pb-2 print:hidden">
+                <span className="font-sans font-bold text-slate-900">KOT Ticket Print</span>
+                <button
+                  type="button"
+                  onClick={() => setPrintSlipOpen(false)}
+                  aria-label="Close KOT print preview"
+                  className="p-1 rounded-lg text-slate-500 hover:bg-slate-100"
+                >
+                  <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} />
+                </button>
+              </div>
+
+              <div className="text-center border-b border-dashed border-slate-400 pb-2 space-y-0.5">
+                <p className="font-bold text-sm uppercase">KITCHEN ORDER TICKET</p>
+                <p className="font-bold">
+                  {order.orderNumber} · {serviceBadgeText}
+                </p>
+                {order.guestName && <p>Guest: {order.guestName}</p>}
+              </div>
+
+              {order.guestNotes && (
+                <p className="font-bold border-b border-dashed border-slate-300 pb-2">
+                  Note: {order.guestNotes}
+                </p>
+              )}
+
+              <div className="space-y-1.5 border-b border-dashed border-slate-400 pb-2">
+                {order.items.map((item) => (
+                  <div key={item.id} className="space-y-0.5">
+                    <p className="font-bold text-sm">
+                      {item.quantity}x {item.itemName}
+                    </p>
+                    {item.selectedModifiers.length > 0 && (
+                      <p className="pl-2 text-[11px]">
+                        + {item.selectedModifiers.map((m) => m.optionName).join(', ')}
+                      </p>
+                    )}
+                    {item.specialInstructions && (
+                      <p className="pl-2 text-[11px] italic">* {item.specialInstructions}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => setPrintSlipOpen(false)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 font-sans text-xs font-semibold text-slate-700"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                      window.print();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-sans text-xs font-semibold"
+                >
+                  <HugeiconsIcon icon={PrinterIcon} size={14} strokeWidth={1.5} />
+                  Print KOT Slip
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </article>
   );
 };

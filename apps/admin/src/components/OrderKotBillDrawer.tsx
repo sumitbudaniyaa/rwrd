@@ -7,18 +7,24 @@ import {
   CheckmarkCircle02Icon,
   Clock01Icon,
   CreditCardPosIcon,
+  DivideSignIcon,
   FireIcon,
   Invoice01Icon,
+  PackageCheckIcon,
   PrinterIcon,
   ReceiptDollarIcon,
   Restaurant01Icon,
 } from '@hugeicons/core-free-icons';
 import {
+  computeEqualSplitShares,
+  computeItemSplitAmountPaise,
+  computeOrderPaymentBalances,
   formatPaiseInr,
   type OrderDTO,
   type OrderItemKitchenStatus,
   type OrderPaymentProvider,
   type OrderStatus,
+  type SplitPaymentTenderInput,
 } from '@tiptable/shared';
 import { Badge, useToast } from '@tiptable/ui';
 import { Drawer } from './motion/drawer.js';
@@ -104,13 +110,35 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
   const [paymentNote, setPaymentNote] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [settlementMode, setSettlementMode] = useState<'full' | 'equal' | 'items'>('full');
+  const [splitWays, setSplitWays] = useState<number>(2);
+  const [shareProviders, setShareProviders] = useState<Record<number, CounterProvider>>({});
+  const [selectedShares, setSelectedShares] = useState<Record<number, boolean>>({});
+  const [itemSplitQtys, setItemSplitQtys] = useState<Record<string, number>>({});
+  const [itemSplitLabel, setItemSplitLabel] = useState('Guest Share');
+  const [itemSplitProvider, setItemSplitProvider] = useState<CounterProvider>('counter_upi');
 
   React.useEffect(() => {
     setActiveTab(initialTab);
     setIsCancelling(false);
     setCancelReason('');
     setPaymentNote('');
+    setSettlementMode('full');
+    setSplitWays(2);
+    setShareProviders({});
+    setSelectedShares({ 0: true, 1: true });
+    setItemSplitQtys({});
+    setItemSplitLabel('Guest Share');
+    setItemSplitProvider('counter_upi');
   }, [order?.id, initialTab]);
+
+  React.useEffect(() => {
+    if (!order || typeof document === 'undefined') return;
+    document.body.classList.add('has-admin-drawer-print');
+    return () => {
+      document.body.classList.remove('has-admin-drawer-print');
+    };
+  }, [order]);
 
   const invalidateOrderQueries = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-orders', restaurantId] });
@@ -196,6 +224,81 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
     },
   });
 
+  const splitMutation = useMutation({
+    mutationFn: (vars: {
+      orderId: string;
+      mode: 'equal' | 'items' | 'custom';
+      payments: SplitPaymentTenderInput[];
+    }) =>
+      api.recordSplitPayments(restaurantId, vars.orderId, {
+        mode: vars.mode,
+        payments: vars.payments,
+      }),
+    onSuccess: (res) => {
+      invalidateOrderQueries();
+      setItemSplitQtys({});
+      toast.success(
+        'Split Payment Recorded',
+        res.order.remainingPaise === 0
+          ? `${res.order.orderNumber} paid in full.`
+          : `${formatPaiseInr(res.order.paidPaise ?? 0)} paid · ${formatPaiseInr(res.order.remainingPaise ?? 0)} due.`,
+      );
+    },
+    onError: (err) => {
+      toast.error(
+        'Split Recording Failed',
+        err instanceof ApiError ? err.problem.detail : 'Unable to record split payment.',
+      );
+    },
+  });
+
+  const collectTakeawayMutation = useMutation({
+    mutationFn: (orderId: string) => api.collectTakeawayOrder(restaurantId, orderId),
+    onSuccess: (res) => {
+      invalidateOrderQueries();
+      toast.success(
+        'Takeaway Collected',
+        `${res.order.tokenNumber || res.order.orderNumber} collected at counter.`,
+      );
+    },
+    onError: (err) => {
+      toast.error(
+        'Collection Failed',
+        err instanceof ApiError ? err.problem.detail : 'Unable to mark takeaway collected.',
+      );
+    },
+  });
+
+  const paymentBalance = order
+    ? computeOrderPaymentBalances(order.totalPaise, order.payments)
+    : { paidPaise: 0, remainingPaise: 0 };
+  const paidPaise = order?.paidPaise ?? paymentBalance.paidPaise;
+  const remainingPaise =
+    order?.paymentStatus === 'paid' ? 0 : (order?.remainingPaise ?? paymentBalance.remainingPaise);
+  const equalShares = remainingPaise > 0 ? computeEqualSplitShares(remainingPaise, splitWays) : [];
+  const selectedShareIndices = equalShares
+    .map((_, index) => index)
+    .filter((index) => selectedShares[index] !== false);
+  const selectedEqualTotalPaise = selectedShareIndices.reduce(
+    (sum, index) => sum + (equalShares[index] ?? 0),
+    0,
+  );
+  const itemSplitTotalPaise =
+    order && remainingPaise > 0
+      ? computeItemSplitAmountPaise({
+          orderSubtotalPaise: order.subtotalPaise,
+          orderTotalPaise: order.totalPaise,
+          alreadyPaidPaise: paidPaise,
+          selectedItems: order.items
+            .map((item) => ({
+              lineTotalPaise: item.lineTotalPaise,
+              itemQuantity: item.quantity,
+              splitQuantity: itemSplitQtys[item.id] ?? 0,
+            }))
+            .filter((entry) => entry.splitQuantity > 0),
+        })
+      : 0;
+
   const isTerminal = order ? order.status === 'served' || order.status === 'cancelled' : true;
   const elapsed = order
     ? formatElapsedTimer(order.createdAt, nowMs)
@@ -215,7 +318,7 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
       side="right"
       ariaLabel={order ? `Order ${order.orderNumber} KOT and Bill` : 'Order details'}
       backdropClassName="z-[200] bg-stone-950/55 dark:bg-black/75 backdrop-blur-xs print:hidden"
-      className="z-[201] w-full max-w-xl bg-white dark:bg-stone-950 border-l border-stone-200 dark:border-stone-800 shadow-2xl flex flex-col"
+      className="admin-print-drawer z-[201] w-full max-w-xl bg-white dark:bg-stone-950 border-l border-stone-200 dark:border-stone-800 shadow-2xl flex flex-col"
     >
       {order && (
         <>
@@ -226,16 +329,25 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
                 <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100 font-mono">
                   {order.orderNumber}
                 </h2>
+                {order.tokenNumber && <Badge variant="accent">TOKEN {order.tokenNumber}</Badge>}
                 <Badge variant={orderStatusBadgeVariant(order.status)}>
                   {order.status.toUpperCase()}
                 </Badge>
                 <Badge variant={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
-                  {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
+                  {order.paymentStatus === 'paid'
+                    ? 'PAID'
+                    : paidPaise > 0
+                      ? `DUE ${formatPaiseInr(remainingPaise)}`
+                      : 'UNPAID'}
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                 <span className="font-medium text-stone-800 dark:text-stone-200">
-                  {order.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway Counter'}
+                  {order.tableNumber
+                    ? `Table ${order.tableNumber}`
+                    : order.tokenNumber
+                      ? `Takeaway Counter · ${order.tokenNumber}`
+                      : 'Takeaway Counter'}
                 </span>
                 <span>•</span>
                 <span className="capitalize">Source: {order.placedBy}</span>
@@ -466,19 +578,32 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
                           Mark Ready
                         </MotionButton>
                       )}
-                      {(order.status === 'preparing' || order.status === 'ready') && (
-                        <MotionButton
-                          variant="outline"
-                          size="sm"
-                          disabled={statusMutation.isPending}
-                          onClick={() =>
-                            statusMutation.mutate({ orderId: order.id, status: 'served' })
-                          }
-                        >
-                          <HugeiconsIcon icon={CheckmarkCircle02Icon} className="w-3.5 h-3.5" />
-                          <span>Mark Served</span>
-                        </MotionButton>
-                      )}
+                      {(order.status === 'preparing' || order.status === 'ready') &&
+                        order.orderType === 'takeaway' && (
+                          <MotionButton
+                            variant="outline"
+                            size="sm"
+                            disabled={collectTakeawayMutation.isPending}
+                            onClick={() => collectTakeawayMutation.mutate(order.id)}
+                          >
+                            <HugeiconsIcon icon={PackageCheckIcon} className="w-3.5 h-3.5" />
+                            <span>Mark Collected</span>
+                          </MotionButton>
+                        )}
+                      {(order.status === 'preparing' || order.status === 'ready') &&
+                        order.orderType !== 'takeaway' && (
+                          <MotionButton
+                            variant="outline"
+                            size="sm"
+                            disabled={statusMutation.isPending}
+                            onClick={() =>
+                              statusMutation.mutate({ orderId: order.id, status: 'served' })
+                            }
+                          >
+                            <HugeiconsIcon icon={CheckmarkCircle02Icon} className="w-3.5 h-3.5" />
+                            <span>Mark Served</span>
+                          </MotionButton>
+                        )}
                       <MotionButton
                         variant="ghost"
                         size="sm"
@@ -545,7 +670,11 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
                     </h3>
                     <p className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
                       TAX INVOICE · {order.orderNumber} ·{' '}
-                      {order.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway'}
+                      {order.tableNumber
+                        ? `Table ${order.tableNumber}`
+                        : order.tokenNumber
+                          ? `Takeaway · ${order.tokenNumber}`
+                          : 'Takeaway'}
                     </p>
                   </div>
 
@@ -596,6 +725,20 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
                       <span>Grand Total</span>
                       <span className="font-mono">{formatPaiseInr(order.totalPaise)}</span>
                     </div>
+                    {paidPaise > 0 && (
+                      <>
+                        <div className="flex justify-between text-xs text-emerald-700 dark:text-emerald-400">
+                          <span>Paid to Date</span>
+                          <span className="font-mono font-semibold">
+                            {formatPaiseInr(paidPaise)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-xs font-bold text-amber-700 dark:text-amber-300">
+                          <span>Balance Due</span>
+                          <span className="font-mono">{formatPaiseInr(remainingPaise)}</span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -614,8 +757,16 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
                         >
                           <div>
                             <p className="font-semibold text-stone-900 dark:text-stone-100">
+                              {pay.splitLabel ? `${pay.splitLabel} · ` : ''}
                               {PROVIDER_LABELS[pay.provider]}
                             </p>
+                            {pay.splitItems && pay.splitItems.length > 0 && (
+                              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                                {pay.splitItems
+                                  .map((si) => `${si.quantity}x ${si.itemName}`)
+                                  .join(', ')}
+                              </p>
+                            )}
                             {pay.notes && (
                               <p className="text-[11px] text-stone-500 dark:text-stone-400">
                                 {pay.notes}
@@ -640,59 +791,292 @@ export const OrderKotBillDrawer: React.FC<OrderKotBillDrawerProps> = ({
                   )}
                 </div>
 
-                {/* Counter Settlement Form */}
-                {order.status !== 'cancelled' && order.paymentStatus !== 'paid' && (
-                  <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 space-y-3 bg-white dark:bg-stone-900 print:hidden">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center gap-1.5">
-                      <HugeiconsIcon icon={CreditCardPosIcon} className="w-3.5 h-3.5" />
-                      Settle Counter Bill
-                    </span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          { id: 'counter_cash', label: 'Cash' },
-                          { id: 'counter_upi', label: 'Counter UPI' },
-                          { id: 'counter_card', label: 'Card POS' },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setCounterProvider(opt.id)}
-                          className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                            counterProvider === opt.id
-                              ? 'border-stone-900 bg-stone-900 text-white dark:border-[#FFE862] dark:bg-[#FFE862] dark:text-stone-950'
-                              : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                {/* Counter Settlement & Bill Split Form */}
+                {order.status !== 'cancelled' &&
+                  order.paymentStatus !== 'paid' &&
+                  remainingPaise > 0 && (
+                    <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 space-y-3 bg-white dark:bg-stone-900 print:hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center gap-1.5">
+                          <HugeiconsIcon icon={CreditCardPosIcon} className="w-3.5 h-3.5" />
+                          Settle Counter Bill
+                        </span>
+                        <div className="inline-flex p-0.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] font-semibold">
+                          {(
+                            [
+                              { id: 'full', label: 'Full Balance' },
+                              { id: 'equal', label: 'Equal Split' },
+                              { id: 'items', label: 'Item Split' },
+                            ] as const
+                          ).map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setSettlementMode(tab.id)}
+                              className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                                settlementMode === tab.id
+                                  ? 'bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 shadow-2xs'
+                                  : 'text-stone-500 dark:text-stone-400'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {settlementMode === 'full' ? (
+                        <>
+                          <div className="grid grid-cols-3 gap-2">
+                            {(
+                              [
+                                { id: 'counter_cash', label: 'Cash' },
+                                { id: 'counter_upi', label: 'Counter UPI' },
+                                { id: 'counter_card', label: 'Card POS' },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setCounterProvider(opt.id)}
+                                className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                                  counterProvider === opt.id
+                                    ? 'border-stone-900 bg-stone-900 text-white dark:border-[#FFE862] dark:bg-[#FFE862] dark:text-stone-950'
+                                    : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="text"
+                            value={paymentNote}
+                            onChange={(e) => setPaymentNote(e.target.value)}
+                            placeholder="Optional receipt / UPI reference note..."
+                            className="w-full px-3 py-2 rounded-xl text-xs border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-950 text-stone-900 dark:text-stone-100"
+                          />
+                          <MotionButton
+                            variant="primary"
+                            size="sm"
+                            className="w-full"
+                            isLoading={paymentMutation.isPending}
+                            onClick={() =>
+                              paymentMutation.mutate({
+                                orderId: order.id,
+                                provider: counterProvider,
+                                notes: paymentNote,
+                              })
+                            }
+                          >
+                            Record Counter Payment • {formatPaiseInr(remainingPaise)}
+                          </MotionButton>
+                        </>
+                      ) : settlementMode === 'equal' ? (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs text-stone-600 dark:text-stone-400">
+                              Split into equal shares:
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {[2, 3, 4].map((ways) => (
+                                <button
+                                  key={ways}
+                                  type="button"
+                                  onClick={() => {
+                                    setSplitWays(ways);
+                                    const next: Record<number, boolean> = {};
+                                    for (let idx = 0; idx < ways; idx += 1) next[idx] = true;
+                                    setSelectedShares(next);
+                                  }}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                                    splitWays === ways
+                                      ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#FFE862] dark:text-stone-950'
+                                      : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                                  }`}
+                                >
+                                  {ways}x
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {equalShares.map((amt, idx) => (
+                              <div
+                                key={idx}
+                                className="flex items-center justify-between gap-2 p-2 rounded-xl border border-stone-200/80 dark:border-stone-800 text-xs"
+                              >
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedShares[idx] !== false}
+                                    onChange={(e) =>
+                                      setSelectedShares((prev) => ({
+                                        ...prev,
+                                        [idx]: e.target.checked,
+                                      }))
+                                    }
+                                  />
+                                  <span className="font-medium text-stone-900 dark:text-stone-100">
+                                    Guest {idx + 1}
+                                  </span>
+                                </label>
+                                <span className="font-mono font-semibold text-stone-900 dark:text-stone-100">
+                                  {formatPaiseInr(amt)}
+                                </span>
+                                <select
+                                  aria-label={`Split share ${idx + 1} method`}
+                                  value={shareProviders[idx] ?? 'counter_cash'}
+                                  onChange={(e) =>
+                                    setShareProviders((prev) => ({
+                                      ...prev,
+                                      [idx]: e.target.value as CounterProvider,
+                                    }))
+                                  }
+                                  className="px-2 py-1 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 text-[11px]"
+                                >
+                                  <option value="counter_cash">Cash</option>
+                                  <option value="counter_upi">UPI</option>
+                                  <option value="counter_card">Card POS</option>
+                                </select>
+                              </div>
+                            ))}
+                          </div>
+
+                          <MotionButton
+                            variant="primary"
+                            size="sm"
+                            className="w-full"
+                            disabled={selectedEqualTotalPaise <= 0}
+                            isLoading={splitMutation.isPending}
+                            onClick={() =>
+                              splitMutation.mutate({
+                                orderId: order.id,
+                                mode: 'equal',
+                                payments: selectedShareIndices.map((idx) => ({
+                                  provider: shareProviders[idx] ?? 'counter_cash',
+                                  amountPaise: equalShares[idx]!,
+                                  splitLabel: `Guest ${idx + 1} (${splitWays}-way)`,
+                                })),
+                              })
+                            }
+                          >
+                            <HugeiconsIcon icon={DivideSignIcon} className="w-3.5 h-3.5" />
+                            <span>
+                              Record Selected Splits • {formatPaiseInr(selectedEqualTotalPaise)}
+                            </span>
+                          </MotionButton>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={itemSplitLabel}
+                              maxLength={80}
+                              onChange={(e) => setItemSplitLabel(e.target.value)}
+                              placeholder="Share label (e.g. Guest 1)"
+                              className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs"
+                            />
+                            <select
+                              aria-label="Admin item split method"
+                              value={itemSplitProvider}
+                              onChange={(e) =>
+                                setItemSplitProvider(e.target.value as CounterProvider)
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs"
+                            >
+                              <option value="counter_cash">Cash</option>
+                              <option value="counter_upi">Counter UPI</option>
+                              <option value="counter_card">Card POS</option>
+                            </select>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {order.items.map((item) => {
+                              const picked = itemSplitQtys[item.id] ?? 0;
+                              return (
+                                <div
+                                  key={item.id}
+                                  className="flex items-center justify-between gap-2 p-2 rounded-xl border border-stone-200/80 dark:border-stone-800 text-xs"
+                                >
+                                  <span className="truncate">{item.itemName}</span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setItemSplitQtys((prev) => ({
+                                          ...prev,
+                                          [item.id]: Math.max(0, (prev[item.id] ?? 0) - 1),
+                                        }))
+                                      }
+                                      className="w-6 h-6 rounded border border-stone-200 dark:border-stone-700 font-bold"
+                                    >
+                                      -
+                                    </button>
+                                    <span className="font-mono w-8 text-center">
+                                      {picked}/{item.quantity}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setItemSplitQtys((prev) => ({
+                                          ...prev,
+                                          [item.id]: Math.min(
+                                            item.quantity,
+                                            (prev[item.id] ?? 0) + 1,
+                                          ),
+                                        }))
+                                      }
+                                      className="w-6 h-6 rounded border border-stone-200 dark:border-stone-700 font-bold"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <MotionButton
+                            variant="primary"
+                            size="sm"
+                            className="w-full"
+                            disabled={itemSplitTotalPaise <= 0}
+                            isLoading={splitMutation.isPending}
+                            onClick={() => {
+                              const splitItems = order.items
+                                .filter((item) => (itemSplitQtys[item.id] ?? 0) > 0)
+                                .map((item) => ({
+                                  orderItemId: item.id,
+                                  itemName: item.itemName,
+                                  quantity: itemSplitQtys[item.id]!,
+                                  amountPaise: Math.round(
+                                    (item.lineTotalPaise * itemSplitQtys[item.id]!) / item.quantity,
+                                  ),
+                                }));
+                              splitMutation.mutate({
+                                orderId: order.id,
+                                mode: 'items',
+                                payments: [
+                                  {
+                                    provider: itemSplitProvider,
+                                    amountPaise: itemSplitTotalPaise,
+                                    splitLabel: itemSplitLabel.trim() || 'Item Share',
+                                    splitItems,
+                                  },
+                                ],
+                              });
+                            }}
+                          >
+                            <HugeiconsIcon icon={DivideSignIcon} className="w-3.5 h-3.5" />
+                            <span>Collect Item Share • {formatPaiseInr(itemSplitTotalPaise)}</span>
+                          </MotionButton>
+                        </div>
+                      )}
                     </div>
-                    <input
-                      type="text"
-                      value={paymentNote}
-                      onChange={(e) => setPaymentNote(e.target.value)}
-                      placeholder="Optional receipt / UPI reference note..."
-                      className="w-full px-3 py-2 rounded-xl text-xs border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-950 text-stone-900 dark:text-stone-100"
-                    />
-                    <MotionButton
-                      variant="primary"
-                      size="sm"
-                      className="w-full"
-                      isLoading={paymentMutation.isPending}
-                      onClick={() =>
-                        paymentMutation.mutate({
-                          orderId: order.id,
-                          provider: counterProvider,
-                          notes: paymentNote,
-                        })
-                      }
-                    >
-                      Record Counter Payment • {formatPaiseInr(order.totalPaise)}
-                    </MotionButton>
-                  </div>
-                )}
+                  )}
 
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 text-[11px] text-stone-500 dark:text-stone-400 flex items-start gap-2">
                   <HugeiconsIcon icon={Alert01Icon} className="w-4 h-4 shrink-0 mt-0.5" />

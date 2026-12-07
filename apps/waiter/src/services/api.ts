@@ -3,11 +3,13 @@ import type {
   MenuItemDTO,
   OrderDTO,
   OrderStatus,
+  OrderType,
   PlaceOrderResponse,
   PlaceStaffOrderInput,
   PlanModuleKey,
   ProblemDetails,
   RecordCounterPaymentInput,
+  RecordSplitPaymentsInput,
   ShiftPinLoginInput,
   TableSessionDTO,
   TableWithSessionDTO,
@@ -333,6 +335,7 @@ export const api = {
     restaurantId: string,
     filters?: {
       status?: OrderStatus;
+      orderType?: OrderType;
       tableSessionId?: string;
       tableId?: string;
       limit?: number;
@@ -340,12 +343,19 @@ export const api = {
   ): Promise<{ orders: OrderDTO[] }> {
     const params = new URLSearchParams();
     if (filters?.status) params.set('status', filters.status);
+    if (filters?.orderType) params.set('orderType', filters.orderType);
     if (filters?.tableSessionId) params.set('tableSessionId', filters.tableSessionId);
     if (filters?.tableId) params.set('tableId', filters.tableId);
     if (filters?.limit) params.set('limit', String(filters.limit));
     const qs = params.toString();
     return request<{ orders: OrderDTO[] }>(
       `/admin/restaurants/${restaurantId}/orders${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  getTakeawayQueue(restaurantId: string): Promise<{ orders: OrderDTO[] }> {
+    return request<{ orders: OrderDTO[] }>(
+      `/admin/restaurants/${restaurantId}/orders/takeaway-queue`,
     );
   },
 
@@ -391,6 +401,29 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify(input),
+      },
+    );
+  },
+
+  recordSplitPayments(
+    restaurantId: string,
+    orderId: string,
+    input: RecordSplitPaymentsInput,
+  ): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/payments/split`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  collectTakeawayOrder(restaurantId: string, orderId: string): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/takeaway/collect`,
+      {
+        method: 'POST',
       },
     );
   },

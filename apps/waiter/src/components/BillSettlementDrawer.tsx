@@ -5,10 +5,13 @@ import {
   Cancel01Icon,
   CheckmarkCircle02Icon,
   CreditCardPosIcon,
+  DivideSignIcon,
   Invoice01Icon,
+  PrinterIcon,
   ReceiptDollarIcon,
 } from '@hugeicons/core-free-icons';
 import {
+  computeOrderPaymentBalances,
   formatPaiseInr,
   type OrderDTO,
   type OrderPaymentProvider,
@@ -17,6 +20,8 @@ import {
 import { useToast } from '@tiptable/ui';
 import { useAuth } from '../context/AuthContext.js';
 import { api } from '../services/api.js';
+import { SplitBillModal } from './SplitBillModal.js';
+import { PrintableReceiptView } from './PrintableReceiptView.js';
 
 interface BillSettlementDrawerProps {
   table: TableWithSessionDTO | null;
@@ -39,6 +44,8 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
   const queryClient = useQueryClient();
   const toast = useToast();
   const [providerByOrder, setProviderByOrder] = useState<Record<string, CounterProvider>>({});
+  const [splitOrder, setSplitOrder] = useState<OrderDTO | null>(null);
+  const [printOrder, setPrintOrder] = useState<OrderDTO | null>(null);
 
   const sessionId = table?.activeSession?.id;
 
@@ -115,13 +122,15 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
 
   const orders: OrderDTO[] = data?.orders ?? [];
   const activeOrders = orders.filter((o) => o.status !== 'cancelled');
-  const paidTotalPaise = activeOrders
-    .filter((o) => o.paymentStatus === 'paid')
-    .reduce((sum, o) => sum + o.totalPaise, 0);
-  const outstandingPaise = activeOrders
-    .filter((o) => o.paymentStatus !== 'paid')
-    .reduce((sum, o) => sum + o.totalPaise, 0);
-  const totalBillPaise = paidTotalPaise + outstandingPaise;
+  const paidTotalPaise = activeOrders.reduce((sum, order) => {
+    const balance = computeOrderPaymentBalances(order.totalPaise, order.payments);
+    return (
+      sum +
+      (order.paymentStatus === 'paid' ? order.totalPaise : (order.paidPaise ?? balance.paidPaise))
+    );
+  }, 0);
+  const totalBillPaise = activeOrders.reduce((sum, order) => sum + order.totalPaise, 0);
+  const outstandingPaise = Math.max(0, totalBillPaise - paidTotalPaise);
 
   return (
     <div
@@ -170,8 +179,15 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
           ) : (
             orders.map((order) => {
               const selectedProvider = providerByOrder[order.id] ?? 'counter_cash';
-              const isPaid = order.paymentStatus === 'paid';
+              const balance = computeOrderPaymentBalances(order.totalPaise, order.payments);
+              const paidAmount = order.paidPaise ?? balance.paidPaise;
+              const remainingAmount =
+                order.paymentStatus === 'paid'
+                  ? 0
+                  : (order.remainingPaise ?? balance.remainingPaise);
+              const isPaid = order.paymentStatus === 'paid' || remainingAmount === 0;
               const isCancelled = order.status === 'cancelled';
+              const capturedShares = order.payments.filter((p) => p.status === 'captured');
 
               return (
                 <div
@@ -180,7 +196,14 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-stone-900">{order.orderNumber}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-stone-900">{order.orderNumber}</p>
+                        {order.tokenNumber && (
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-bold">
+                            {order.tokenNumber}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-stone-500 capitalize">
                         Status: <span className="font-medium text-stone-800">{order.status}</span> ·{' '}
                         {order.placedBy}
@@ -195,9 +218,29 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
                             : 'bg-amber-50 text-amber-800'
                       }`}
                     >
-                      {isPaid ? 'Paid' : isCancelled ? 'Cancelled' : 'Unpaid'}
+                      {isPaid
+                        ? 'Paid'
+                        : isCancelled
+                          ? 'Cancelled'
+                          : paidAmount > 0
+                            ? `Due ${formatPaiseInr(remainingAmount)}`
+                            : 'Unpaid'}
                     </span>
                   </div>
+
+                  {capturedShares.length > 0 && !isPaid && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {capturedShares.map((share, idx) => (
+                        <span
+                          key={share.id}
+                          className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-medium"
+                        >
+                          {share.splitLabel || `Share ${idx + 1}`}:{' '}
+                          {formatPaiseInr(share.amountPaise)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="space-y-1 border-t border-b border-stone-100 py-2">
                     {order.items.map((item) => (
@@ -230,8 +273,28 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
                       </button>
                     )}
 
+                    <button
+                      type="button"
+                      onClick={() => setPrintOrder(order)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 text-stone-700 text-xs font-semibold hover:bg-stone-50"
+                    >
+                      <HugeiconsIcon icon={PrinterIcon} size={14} strokeWidth={1.5} />
+                      Print
+                    </button>
+
                     {!isPaid && !isCancelled && (
-                      <div className="flex items-center gap-2 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => setSplitOrder(order)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100"
+                      >
+                        <HugeiconsIcon icon={DivideSignIcon} size={14} strokeWidth={1.5} />
+                        Split Bill
+                      </button>
+                    )}
+
+                    {!isPaid && !isCancelled && (
+                      <div className="flex items-center gap-2 flex-1 min-w-[200px]">
                         <select
                           aria-label={`Counter payment method for ${order.orderNumber}`}
                           value={selectedProvider}
@@ -259,7 +322,9 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
                           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800 disabled:opacity-50"
                         >
                           <HugeiconsIcon icon={CreditCardPosIcon} size={14} strokeWidth={1.5} />
-                          Settle Counter
+                          {paidAmount > 0
+                            ? `Settle ${formatPaiseInr(remainingAmount)}`
+                            : 'Settle Counter'}
                         </button>
                       </div>
                     )}
@@ -310,6 +375,13 @@ export const BillSettlementDrawer: React.FC<BillSettlementDrawerProps> = ({
           </div>
         </div>
       </div>
+
+      <SplitBillModal order={splitOrder} onClose={() => setSplitOrder(null)} />
+      <PrintableReceiptView
+        order={printOrder}
+        restaurantName={restaurant?.name || 'Restaurant'}
+        onClose={() => setPrintOrder(null)}
+      />
     </div>
   );
 };

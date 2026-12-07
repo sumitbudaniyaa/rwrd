@@ -6,6 +6,19 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-07 - Bill Splitting, Takeaway Counter Queue & Printable Receipts (`M12-T02`)
+
+- **Shared Split Calculation Helpers & Zod Schemas (`@tiptable/shared`)**:
+  - Extended `packages/shared/src/schemas/orders.ts` with `SplitItemAllocation`, `computeEqualSplitShares`, `computeOrderPaymentBalances`, `computeItemSplitAmountPaise`, `RecordSplitPaymentsSchema`, extended `CreateRazorpayOrderSchema` (`amountPaise?`, `splitLabel?`), and extended `OrderDTO` / `OrderPaymentDTO` (`tokenNumber`, `paidPaise`, `remainingPaise`, `takeawayCollectedAt`, `splitLabel`, `splitItems`); verified in `packages/shared/tests/orders.test.ts`.
+- **Database Migration, Split Tenders, Takeaway Queue & Partial Razorpay (`apps/api`)**:
+  - Updated `apps/api/src/db/schema/orders.ts`, generated `apps/api/src/db/migrations/0016_cool_rafael_vega.sql`, and migrated local PostgreSQL (`pnpm db:migrate`).
+  - Upgraded `orderRepository.ts`, `orderService.ts`, and `adminOrders.ts` with sequential `TK-XX` takeaway token generation, `GET /admin/restaurants/:restaurantId/orders/takeaway-queue`, `POST /orders/:orderId/payments/split` (locking order rows and settling partial or full equal/item-wise/custom tenders cleanly), `POST /orders/:orderId/takeaway/collect`, remaining-balance-aware `recordCounterPayment`, and optional partial-share `prepareRazorpayOrder` / `captureRazorpayPayment` / webhook validation; verified in `apps/api/tests/splitPaymentsAndTakeaway.test.ts`.
+- **Waiter, Admin, Kitchen & Customer UI Updates**:
+  - **Waiter (`apps/waiter`)**: Built `SplitBillModal` (equal 2–12x group split + GST-proportional item split), `TakeawayQueueScreen` (`/takeaway` nav route with Preparing / Ready / Collected lanes), and `PrintableReceiptView` (portal-isolated `@media print` 80mm thermal GST receipts, individual split slips, and KOT slips), wired across `BillSettlementDrawer`, `OrdersScreen`, `PosOrderBuilderModal`, and `RealtimeContext` (`apps/waiter/tests/splitAndTakeaway.test.tsx`).
+  - **Admin & Kitchen (`apps/admin`, `apps/kitchen`)**: Added `TK-XX` badges, `Mark Collected`, inline `Equal Split` / `Item Split` settlement controls, and isolated `80mm` thermal drawer printing in `OrdersPage` & `OrderKotBillDrawer` (`ordersPage.test.tsx`), plus `TAKEAWAY · TK-XX` badges and per-ticket KOT print dialogs in Kitchen `KdsTicketCard` (`kdsBoard.test.tsx`).
+  - **Customer (`apps/customer`)**: Added paid/remaining split ledger progress and interactive `Split Bill Online` Razorpay checkout share selection in `OrderTrackerScreen` (`apps/customer/tests/ordering.test.tsx`).
+  - Updated `docs/DATA_MODEL.md`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/TODO.md`, and `docs/CHANGELOG.md`.
+
 ### 2026-12-07 - Diner Favorites, Loyalty Points & Repeat-Diner Perks (`M12-T01`)
 
 - **Shared Schemas, Env Config & Drizzle RLS Migration**:

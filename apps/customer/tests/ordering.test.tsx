@@ -530,4 +530,121 @@ describe('M9-T03 Customer Mobile Menu & Self-Ordering Experience', () => {
       expect(screen.getByText('Server notified')).toBeInTheDocument();
     });
   });
+
+  it('shows partial split settlement progress and initiates split Razorpay share checkout on OrderTrackerScreen', async () => {
+    const partialOrder: OrderDTO = {
+      ...sampleCounterOrder,
+      orderNumber: 'ORD-0099',
+      paymentMode: 'online',
+      paymentStatus: 'pending_online',
+      subtotalPaise: 50000,
+      cgstPaise: 1250,
+      sgstPaise: 1250,
+      taxPaise: 2500,
+      totalPaise: 52500,
+      paidPaise: 26250,
+      remainingPaise: 26250,
+      payments: [
+        {
+          id: 'pay-split-1',
+          orderId,
+          provider: 'counter_upi',
+          status: 'captured',
+          amountPaise: 26250,
+          currency: 'INR',
+          splitLabel: 'Guest 1 (2-way)',
+          splitItems: null,
+          gatewayOrderId: null,
+          gatewayPaymentId: null,
+          collectedByUserId: null,
+          notes: null,
+          paidAt: nowIso,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      ],
+    };
+
+    const settledOrder: OrderDTO = {
+      ...partialOrder,
+      paymentStatus: 'paid',
+      paidPaise: 52500,
+      remainingPaise: 0,
+    };
+
+    vi.spyOn(api, 'resolveToken').mockResolvedValue(mockResolvedOrdering);
+    vi.spyOn(api, 'getSessionOrders')
+      .mockResolvedValueOnce({
+        tableId,
+        tableNumber: '12',
+        sessionId,
+        orders: [partialOrder],
+      })
+      .mockResolvedValueOnce({
+        tableId,
+        tableNumber: '12',
+        sessionId,
+        orders: [settledOrder],
+      });
+    vi.spyOn(api, 'getWaiterCallStatus').mockResolvedValue({
+      tableId,
+      tableNumber: '12',
+      calls: [],
+      activeSession: null,
+    });
+
+    const createSplitSpy = vi.spyOn(api, 'createRazorpayOrder').mockResolvedValue({
+      keyId: 'rzp_test_split_key',
+      gatewayOrderId: 'order_SplitShare2',
+      amountPaise: 13125,
+      currency: 'INR',
+      orderId,
+      orderNumber: 'ORD-0099',
+      restaurantName: 'The Bombay Canteen',
+    });
+    const verifySplitSpy = vi.spyOn(api, 'verifyRazorpayPayment').mockResolvedValue({
+      order: {
+        ...partialOrder,
+        paidPaise: 39375,
+        remainingPaise: 13125,
+      },
+      alreadyCaptured: false,
+    });
+
+    window.Razorpay = vi.fn().mockImplementation((options) => ({
+      open: () => {
+        options.handler({
+          razorpay_order_id: 'order_SplitShare2',
+          razorpay_payment_id: 'pay_SplitShare2',
+          razorpay_signature: 'b'.repeat(64),
+        });
+      },
+      on: vi.fn(),
+    })) as unknown as NonNullable<Window['Razorpay']>;
+
+    window.history.pushState({}, 'Split Tracker', '/t/qr-table-12/orders');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('ORD-0099')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Paid to Date')).toBeInTheDocument();
+    expect(screen.getByText('Guest 1 (2-way): ₹262.50')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Split Bill Online/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pay Your Split Share/i }));
+
+    await waitFor(() => {
+      expect(createSplitSpy).toHaveBeenCalledWith(orderId, 'qr-table-12', {
+        amountPaise: 13125,
+        splitLabel: 'Table Split (2-way)',
+      });
+      expect(verifySplitSpy).toHaveBeenCalledWith(orderId, {
+        token: 'qr-table-12',
+        razorpayOrderId: 'order_SplitShare2',
+        razorpayPaymentId: 'pay_SplitShare2',
+        razorpaySignature: 'b'.repeat(64),
+      });
+    });
+  });
 });

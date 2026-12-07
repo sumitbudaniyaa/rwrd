@@ -132,7 +132,9 @@ export const PosOrderBuilderModal: React.FC<PosOrderBuilderModalProps> = ({
       void queryClient.invalidateQueries({ queryKey: ['waiter', 'floor', restaurantId] });
       toast.success(
         'Order Sent to Kitchen',
-        `${res.order.orderNumber} (${formatPaiseInr(res.order.totalPaise)})`,
+        res.order.tokenNumber
+          ? `Token ${res.order.tokenNumber} · ${res.order.orderNumber} (${formatPaiseInr(res.order.totalPaise)})`
+          : `${res.order.orderNumber} (${formatPaiseInr(res.order.totalPaise)})`,
       );
       setLines([]);
       setGuestName('');

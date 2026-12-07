@@ -1,10 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateOrderPricing,
+  computeEqualSplitShares,
+  computeItemSplitAmountPaise,
   computeOrderLineTotalPaise,
+  computeOrderPaymentBalances,
   PlacePublicOrderSchema,
   PlaceStaffOrderSchema,
   CreateRazorpayOrderSchema,
+  RecordSplitPaymentsSchema,
   VerifyRazorpayPaymentSchema,
   ALLOWED_ORDER_STATUS_TRANSITIONS,
 } from '../src/index.js';
@@ -98,5 +102,34 @@ describe('Order Schemas & Pricing Helpers (M9-T01)', () => {
       razorpaySignature: 'short',
     });
     expect(badVerify.success).toBe(false);
+  });
+
+  it('computes equal and item-wise bill splits in integer paise with exact total conservation', () => {
+    const shares = computeEqualSplitShares(10001, 3);
+    expect(shares).toEqual([3334, 3334, 3333]);
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(10001);
+
+    const itemShare = computeItemSplitAmountPaise({
+      orderSubtotalPaise: 100000,
+      orderTotalPaise: 105000,
+      alreadyPaidPaise: 0,
+      selectedItems: [{ lineTotalPaise: 40000, itemQuantity: 2, splitQuantity: 1 }],
+    });
+    expect(itemShare).toBe(21000);
+
+    const balances = computeOrderPaymentBalances(105000, [
+      { status: 'captured', amountPaise: 21000 },
+      { status: 'pending', amountPaise: 84000 },
+    ]);
+    expect(balances).toEqual({ paidPaise: 21000, remainingPaise: 84000 });
+
+    const parsedSplit = RecordSplitPaymentsSchema.parse({
+      mode: 'equal',
+      payments: [
+        { provider: 'counter_cash', amountPaise: 52500, splitLabel: 'Guest 1' },
+        { provider: 'counter_upi', amountPaise: 52500, splitLabel: 'Guest 2' },
+      ],
+    });
+    expect(parsedSplit.payments).toHaveLength(2);
   });
 });

@@ -8,6 +8,7 @@ import {
   Logout01Icon,
   Notification01Icon,
   ReceiptDollarIcon,
+  ShoppingBag02Icon,
   Wifi01Icon,
 } from '@hugeicons/core-free-icons';
 import { GlupLogo, useToast } from '@tiptable/ui';
@@ -108,6 +109,19 @@ export const WaiterLayout: React.FC = () => {
               >
                 <HugeiconsIcon icon={ReceiptDollarIcon} size={15} strokeWidth={1.5} />
                 Orders & Billing
+              </NavLink>
+              <NavLink
+                to="/takeaway"
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-white text-stone-900 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`
+                }
+              >
+                <HugeiconsIcon icon={ShoppingBag02Icon} size={15} strokeWidth={1.5} />
+                Takeaway
               </NavLink>
             </nav>
           </div>

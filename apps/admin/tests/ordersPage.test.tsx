@@ -293,4 +293,54 @@ describe('M11-T02 OrdersPage, Kitchen Telemetry & KOT/Bill Drawer', () => {
       expect(cancelSpy).toHaveBeenCalledWith(restaurantId, 'ord-2', 'Out of stock');
     });
   });
+
+  it('displays takeaway TK token badge, collects ready takeaway parcels, and records split bills', async () => {
+    const takeawayWithToken: OrderDTO = {
+      ...mockOrders[1]!,
+      tokenNumber: 'TK-08',
+    };
+    vi.spyOn(api, 'getOrders').mockResolvedValue({ orders: [takeawayWithToken] });
+    const collectSpy = vi.spyOn(api, 'collectTakeawayOrder').mockResolvedValueOnce({
+      order: {
+        ...takeawayWithToken,
+        status: 'served',
+        takeawayCollectedAt: nowIso,
+      },
+    });
+    const splitSpy = vi.spyOn(api, 'recordSplitPayments').mockResolvedValueOnce({
+      order: {
+        ...takeawayWithToken,
+        paymentStatus: 'paid',
+        paidPaise: 21000,
+        remainingPaise: 0,
+      },
+    });
+
+    renderOrdersPage();
+
+    const row = await screen.findByTestId('admin-order-row-ORD-102');
+    expect(within(row).getByText('Takeaway · TK-08')).toBeInTheDocument();
+
+    fireEvent.click(within(row).getByRole('button', { name: /Mark Collected/i }));
+    await waitFor(() => {
+      expect(collectSpy).toHaveBeenCalledWith(restaurantId, 'ord-2');
+    });
+
+    fireEvent.click(within(row).getByRole('button', { name: /View Bill/i }));
+    const dialog = await screen.findByRole('dialog', { name: /Order ORD-102 KOT and Bill/i });
+    expect(within(dialog).getByText('TOKEN TK-08')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Equal Split/i }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Record Selected Splits/i }));
+
+    await waitFor(() => {
+      expect(splitSpy).toHaveBeenCalledWith(restaurantId, 'ord-2', {
+        mode: 'equal',
+        payments: [
+          { provider: 'counter_cash', amountPaise: 10500, splitLabel: 'Guest 1 (2-way)' },
+          { provider: 'counter_cash', amountPaise: 10500, splitLabel: 'Guest 2 (2-way)' },
+        ],
+      });
+    });
+  });
 });

@@ -706,6 +706,7 @@ CREATE TABLE orders (
     table_id UUID REFERENCES tables(id) ON DELETE SET NULL,
     table_session_id UUID REFERENCES table_sessions(id) ON DELETE SET NULL,
     order_number VARCHAR(32) NOT NULL,
+    token_number VARCHAR(24), -- e.g. TK-01 for takeaway counter pickup queues
     idempotency_key VARCHAR(128) NOT NULL,
     request_hash VARCHAR(64) NOT NULL,
     order_type VARCHAR(20) DEFAULT 'dine_in' NOT NULL, -- 'dine_in' | 'takeaway'
@@ -723,6 +724,11 @@ CREATE TABLE orders (
     tax_paise INT NOT NULL,
     discount_paise INT DEFAULT 0 NOT NULL,
     total_paise INT NOT NULL,
+    loyalty_diner_id UUID REFERENCES diner_loyalty_profiles(id) ON DELETE SET NULL,
+    loyalty_reward_id UUID REFERENCES loyalty_rewards(id) ON DELETE SET NULL,
+    loyalty_points_redeemed INT DEFAULT 0 NOT NULL,
+    loyalty_points_earned INT DEFAULT 0 NOT NULL,
+    takeaway_collected_at TIMESTAMP WITH TIME ZONE,
     confirmed_at TIMESTAMP WITH TIME ZONE,
     preparing_at TIMESTAMP WITH TIME ZONE,
     ready_at TIMESTAMP WITH TIME ZONE,
@@ -770,9 +776,9 @@ CREATE INDEX idx_order_items_tenant_order ON order_items(restaurant_id, order_id
 CREATE INDEX idx_order_items_tenant_kitchen_status ON order_items(restaurant_id, kitchen_status);
 ```
 
-### 3.27 `order_payments` (`M9-T01`)
+### 3.27 `order_payments` (`M9-T01`, extended `M12-T02`)
 
-Tracks food order settlements separately from zero-commission P2P waitstaff UPI tip intents.
+Tracks food order settlements separately from zero-commission P2P waitstaff UPI tip intents, including multi-payment equal and item-wise split tenders (`0016_cool_rafael_vega.sql`).
 
 ```sql
 CREATE TABLE order_payments (
@@ -783,6 +789,8 @@ CREATE TABLE order_payments (
     status VARCHAR(30) DEFAULT 'pending' NOT NULL, -- 'pending' | 'authorized' | 'captured' | 'failed' | 'refunded'
     amount_paise INT NOT NULL,
     currency VARCHAR(10) DEFAULT 'INR' NOT NULL,
+    split_label VARCHAR(80),
+    split_items JSONB,
     gateway_order_id VARCHAR(128),
     gateway_payment_id VARCHAR(128),
     gateway_signature VARCHAR(256),

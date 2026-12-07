@@ -7,13 +7,20 @@ import {
   ArrowRight01Icon,
   CheckmarkCircle02Icon,
   CreditCardIcon,
+  DivideSignIcon,
   FavouriteIcon,
   Invoice01Icon,
   Notification01Icon,
   RestaurantIcon,
   StarIcon,
 } from '@hugeicons/core-free-icons';
-import { formatPaiseInr, type OrderDTO, type OrderStatus } from '@tiptable/shared';
+import {
+  computeEqualSplitShares,
+  computeOrderPaymentBalances,
+  formatPaiseInr,
+  type OrderDTO,
+  type OrderStatus,
+} from '@tiptable/shared';
 import { GlupLogo, useToast } from '@tiptable/ui';
 import { WaiterCallSheet } from '../components/WaiterCallSheet.js';
 import { useRestaurant } from '../context/RestaurantContext.js';
@@ -57,6 +64,8 @@ export const OrderTrackerScreen: React.FC = () => {
 
   const [waiterCallOpen, setWaiterCallOpen] = useState(false);
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+  const [splitPanelOrderId, setSplitPanelOrderId] = useState<string | null>(null);
+  const [splitWaysByOrder, setSplitWaysByOrder] = useState<Record<string, number>>({});
 
   const activeModules = restaurant?.enabledModules;
   const hasExplicitModules = Array.isArray(activeModules);
@@ -110,11 +119,14 @@ export const OrderTrackerScreen: React.FC = () => {
   const orders = sessionOrdersQuery.data?.orders ?? [];
   const activeCalls = waiterStatusQuery.data?.calls ?? [];
 
-  const handleRetryOnlinePayment = async (order: OrderDTO) => {
+  const handleRetryOnlinePayment = async (
+    order: OrderDTO,
+    splitOptions?: { amountPaise?: number; splitLabel?: string },
+  ) => {
     if (payingOrderId) return;
     setPayingOrderId(order.id);
     try {
-      const checkout = await api.createRazorpayOrder(order.id, token);
+      const checkout = await api.createRazorpayOrder(order.id, token, splitOptions);
       const RazorpayCtor = await loadRazorpayCheckout();
 
       await new Promise<void>((resolve) => {
@@ -124,7 +136,9 @@ export const OrderTrackerScreen: React.FC = () => {
           amount: checkout.amountPaise,
           currency: checkout.currency,
           name: restaurant.name,
-          description: `Order ${checkout.orderNumber}`,
+          description: splitOptions?.splitLabel
+            ? `${splitOptions.splitLabel} • ${checkout.orderNumber}`
+            : `Order ${checkout.orderNumber}`,
           order_id: checkout.gatewayOrderId,
           theme: { color: '#1C1917' },
           modal: {
@@ -141,13 +155,20 @@ export const OrderTrackerScreen: React.FC = () => {
             if (settled) return;
             settled = true;
             try {
-              await api.verifyRazorpayPayment(order.id, {
+              const verified = await api.verifyRazorpayPayment(order.id, {
                 token,
                 razorpayOrderId: rsp.razorpay_order_id,
                 razorpayPaymentId: rsp.razorpay_payment_id,
                 razorpaySignature: rsp.razorpay_signature,
               });
-              toast.success('Payment verified', `Order ${order.orderNumber} marked as paid.`);
+              const stillDue = verified.order.remainingPaise ?? 0;
+              toast.success(
+                stillDue === 0 ? 'Payment verified' : 'Split payment verified',
+                stillDue === 0
+                  ? `Order ${order.orderNumber} marked as paid.`
+                  : `${formatPaiseInr(checkout.amountPaise)} received · ${formatPaiseInr(stillDue)} remaining.`,
+              );
+              setSplitPanelOrderId(null);
               await sessionOrdersQuery.refetch();
             } catch {
               toast.error('Verification failed', 'Please retry or settle at the counter.');
@@ -281,8 +302,22 @@ export const OrderTrackerScreen: React.FC = () => {
         ) : (
           orders.map((order) => {
             const stepIndex = STATUS_STEP_INDEX[order.status];
+            const balance = computeOrderPaymentBalances(order.totalPaise, order.payments);
+            const paidAmount =
+              order.paymentStatus === 'paid'
+                ? order.totalPaise
+                : (order.paidPaise ?? balance.paidPaise);
+            const remainingAmount =
+              order.paymentStatus === 'paid' ? 0 : (order.remainingPaise ?? balance.remainingPaise);
+            const capturedShares = order.payments.filter((p) => p.status === 'captured');
             const paymentBadge = PAYMENT_BADGE_MAP[order.paymentStatus];
-            const canPayOnline = order.status !== 'cancelled' && order.paymentStatus !== 'paid';
+            const canPayOnline =
+              order.status !== 'cancelled' && order.paymentStatus !== 'paid' && remainingAmount > 0;
+            const splitWays = splitWaysByOrder[order.id] ?? 2;
+            const equalShareAmounts =
+              remainingAmount > 0 ? computeEqualSplitShares(remainingAmount, splitWays) : [];
+            const mySharePaise = equalShareAmounts[0] ?? remainingAmount;
+            const isSplitExpanded = splitPanelOrderId === order.id;
 
             return (
               <article
@@ -291,14 +326,21 @@ export const OrderTrackerScreen: React.FC = () => {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-serif text-lg font-medium text-stone-900">
                         {order.orderNumber}
                       </h2>
+                      {order.tokenNumber && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-900 text-white">
+                          Token {order.tokenNumber}
+                        </span>
+                      )}
                       <span
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${paymentBadge.style}`}
                       >
-                        {paymentBadge.label}
+                        {order.paymentStatus !== 'paid' && paidAmount > 0
+                          ? `Partial • Due ${formatPaiseInr(remainingAmount)}`
+                          : paymentBadge.label}
                       </span>
                     </div>
                     <p className="text-[11px] text-stone-500 mt-0.5">
@@ -388,6 +430,31 @@ export const OrderTrackerScreen: React.FC = () => {
                     <span>Total</span>
                     <span>{formatPaiseInr(order.totalPaise)}</span>
                   </div>
+                  {paidAmount > 0 && order.paymentStatus !== 'paid' && (
+                    <>
+                      <div className="flex justify-between text-emerald-700 font-medium">
+                        <span>Paid to Date</span>
+                        <span>{formatPaiseInr(paidAmount)}</span>
+                      </div>
+                      <div className="flex justify-between text-stone-900 font-semibold">
+                        <span>Balance Due</span>
+                        <span>{formatPaiseInr(remainingAmount)}</span>
+                      </div>
+                    </>
+                  )}
+                  {capturedShares.length > 0 && (
+                    <div className="pt-1 flex flex-wrap gap-1.5">
+                      {capturedShares.map((share, idx) => (
+                        <span
+                          key={share.id}
+                          className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-medium text-emerald-800"
+                        >
+                          {share.splitLabel || `Share ${idx + 1}`}:{' '}
+                          {formatPaiseInr(share.amountPaise)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {((order.loyaltyPointsRedeemed ?? 0) > 0 ||
                     (order.loyaltyPointsEarned ?? 0) > 0) && (
                     <div className="pt-1 flex flex-wrap items-center gap-1.5">
@@ -406,22 +473,89 @@ export const OrderTrackerScreen: React.FC = () => {
                 </div>
 
                 {canPayOnline && (
-                  <button
-                    type="button"
-                    disabled={payingOrderId === order.id}
-                    onClick={() => handleRetryOnlinePayment(order)}
-                    className="w-full py-2.5 rounded-xl bg-[#FFE862] hover:bg-[#ffe13d] disabled:opacity-60 text-stone-900 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <HugeiconsIcon icon={CreditCardIcon} className="w-4 h-4" strokeWidth={1.5} />
-                    <span>
-                      {payingOrderId === order.id
-                        ? 'Opening Razorpay Checkout...'
-                        : order.paymentStatus === 'pending_online' ||
-                            order.paymentStatus === 'failed'
-                          ? `Complete Online Payment • ${formatPaiseInr(order.totalPaise)}`
-                          : `Pay Online Now • ${formatPaiseInr(order.totalPaise)}`}
-                    </span>
-                  </button>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={payingOrderId === order.id}
+                      onClick={() => handleRetryOnlinePayment(order)}
+                      className="w-full py-2.5 rounded-xl bg-[#FFE862] hover:bg-[#ffe13d] disabled:opacity-60 text-stone-900 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <HugeiconsIcon icon={CreditCardIcon} className="w-4 h-4" strokeWidth={1.5} />
+                      <span>
+                        {payingOrderId === order.id
+                          ? 'Opening Razorpay Checkout...'
+                          : order.paymentStatus === 'pending_online' ||
+                              order.paymentStatus === 'failed'
+                            ? `Complete Online Payment • ${formatPaiseInr(remainingAmount)}`
+                            : `Pay Online Now • ${formatPaiseInr(remainingAmount)}`}
+                      </span>
+                    </button>
+
+                    {remainingAmount >= 200 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSplitPanelOrderId((prev) => (prev === order.id ? null : order.id))
+                        }
+                        className="w-full py-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-800 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <HugeiconsIcon
+                          icon={DivideSignIcon}
+                          className="w-3.5 h-3.5"
+                          strokeWidth={1.5}
+                        />
+                        <span>
+                          {isSplitExpanded ? 'Hide Split Options' : 'Split Bill Online (2–6x)'}
+                        </span>
+                      </button>
+                    )}
+
+                    {isSplitExpanded && remainingAmount >= 200 && (
+                      <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-stone-700">
+                            Split remaining balance:
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {[2, 3, 4, 5, 6].map((ways) => (
+                              <button
+                                key={ways}
+                                type="button"
+                                onClick={() =>
+                                  setSplitWaysByOrder((prev) => ({ ...prev, [order.id]: ways }))
+                                }
+                                className={`px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                                  splitWays === ways
+                                    ? 'bg-stone-900 text-white border-stone-900'
+                                    : 'bg-white text-stone-700 border-stone-200'
+                                }`}
+                              >
+                                {ways}x
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={payingOrderId === order.id || mySharePaise < 100}
+                          onClick={() =>
+                            handleRetryOnlinePayment(order, {
+                              amountPaise: mySharePaise,
+                              splitLabel: `Table Split (${splitWays}-way)`,
+                            })
+                          }
+                          className="w-full py-2 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <HugeiconsIcon
+                            icon={CreditCardIcon}
+                            className="w-3.5 h-3.5"
+                            strokeWidth={1.5}
+                          />
+                          <span>Pay Your Split Share • {formatPaiseInr(mySharePaise)}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </article>
             );

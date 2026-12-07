@@ -31,6 +31,7 @@ import type {
   OrderStatus,
   OrderItemKitchenStatus,
   OrderPaymentProvider,
+  RecordSplitPaymentsInput,
   AnalyticsDailyTimelinePoint,
   AnalyticsExportType,
   AnalyticsMetricSummary,
@@ -1212,6 +1213,29 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  recordSplitPayments(
+    restaurantId: string,
+    orderId: string,
+    payload: RecordSplitPaymentsInput,
+  ): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/payments/split`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  collectTakeawayOrder(restaurantId: string, orderId: string): Promise<{ order: OrderDTO }> {
+    return request<{ order: OrderDTO }>(
+      `/admin/restaurants/${restaurantId}/orders/${orderId}/takeaway/collect`,
+      {
+        method: 'POST',
       },
     );
   },

@@ -233,12 +233,20 @@ export const api = {
   /**
    * Initiates (or reuses) a Razorpay payment order for an unpaid table food order.
    */
-  createRazorpayOrder: (orderId: string, token: string): Promise<CreateRazorpayOrderResponse> => {
+  createRazorpayOrder: (
+    orderId: string,
+    token: string,
+    splitOptions?: { amountPaise?: number; splitLabel?: string },
+  ): Promise<CreateRazorpayOrderResponse> => {
     return request<CreateRazorpayOrderResponse>(
       `/api/v1/public/orders/${encodeURIComponent(orderId)}/payments/razorpay/create`,
       {
         method: 'POST',
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({
+          token,
+          ...(splitOptions?.amountPaise ? { amountPaise: splitOptions.amountPaise } : {}),
+          ...(splitOptions?.splitLabel ? { splitLabel: splitOptions.splitLabel } : {}),
+        }),
       },
     );
   },

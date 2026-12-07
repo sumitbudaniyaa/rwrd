@@ -25,3 +25,22 @@
     cursor: not-allowed;
   }
 }
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
+  body.has-print-sheet > *:not([data-print-sheet-portal='true']) {
+    display: none !important;
+  }
+
+  .receipt-print-sheet {
+    width: 74mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

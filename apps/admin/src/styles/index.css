@@ -115,3 +115,25 @@
       color 5000000s ease-in-out 0s;
   }
 }
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
+  body.has-admin-drawer-print #root {
+    display: none !important;
+  }
+
+  .admin-print-drawer {
+    position: static !important;
+    width: 74mm !important;
+    max-width: 100% !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
