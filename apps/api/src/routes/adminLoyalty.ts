@@ -17,7 +17,7 @@ import { loyaltyService } from '../services/loyaltyService.js';
 
 export const adminLoyaltyRouter = Router();
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 function parseUuidParam(raw: string | undefined, label: string): string {
   const parsed = UuidSchema.safeParse(raw);

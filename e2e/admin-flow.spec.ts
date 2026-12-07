@@ -322,7 +322,7 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
   test('owner signs in, switches outlet branch, and navigates staff and analytics views', async ({
     page,
   }) => {
-    await page.goto('http://localhost:3001/login');
+    await page.goto('http://localhost:4101/login');
 
     await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible();
     await page.getByLabel('Email').fill('owner@bombaycanteen.in');

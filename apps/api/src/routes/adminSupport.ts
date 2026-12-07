@@ -15,7 +15,7 @@ import { auditService } from '../services/auditService.js';
 
 export const adminSupportRouter = Router();
 
-const UuidParamSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidParamSchema = z.string().guid('Valid UUID identifier is required');
 
 const CreateTicketSchema = z.object({
   category: z.enum(['complaint', 'request', 'technical', 'billing', 'other']),

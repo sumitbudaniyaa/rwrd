@@ -37,7 +37,7 @@ export const portalBillingRouter = Router();
 // Apply IP allowlist protection
 portalBillingRouter.use(portalIpAllowlist());
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 function parseUuidParam(value: string | undefined, label: string): string {
   const parsed = UuidSchema.safeParse(value);
@@ -48,7 +48,7 @@ function parseUuidParam(value: string | undefined, label: string): string {
 }
 
 const CreateInvoiceSchema = z.object({
-  restaurantId: z.string().uuid('Valid restaurant ID is required'),
+  restaurantId: z.string().guid('Valid restaurant ID is required'),
   amountInr: z.number().int().positive('Amount must be a positive integer in INR'),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must be in YYYY-MM-DD format'),
   notes: z.string().trim().max(255).optional(),

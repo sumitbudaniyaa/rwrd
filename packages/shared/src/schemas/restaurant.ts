@@ -7,7 +7,7 @@ export const AdminLayoutSchema = z.enum(['pill', 'sidebar']);
 export type AdminLayout = z.infer<typeof AdminLayoutSchema>;
 
 export const RestaurantPublicSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().min(1).max(255),
   slug: z.string().min(1).max(100),
   logoUrl: z.string().url().nullable().optional(),
@@ -28,7 +28,7 @@ export const RestaurantPublicSchema = z.object({
 export type RestaurantPublic = z.infer<typeof RestaurantPublicSchema>;
 
 export const TablePublicSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   tableNumber: z.string().min(1).max(50),
   section: z.string().max(100).nullable().optional(),
   seats: z.number().int().positive().optional(),

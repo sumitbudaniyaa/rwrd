@@ -226,13 +226,13 @@ export function computeItemSplitAmountPaise(params: {
 const IDEMPOTENCY_KEY_REGEX = /^[a-zA-Z0-9._:-]+$/;
 
 export const OrderSelectedModifierInputSchema = z.object({
-  modifierOptionId: z.string().uuid('Modifier option ID must be a valid UUID'),
+  modifierOptionId: z.string().guid('Modifier option ID must be a valid UUID'),
   quantity: z.number().int().min(1).max(20).default(1),
 });
 export type OrderSelectedModifierInput = z.infer<typeof OrderSelectedModifierInputSchema>;
 
 export const OrderItemInputSchema = z.object({
-  menuItemId: z.string().uuid('Menu item ID must be a valid UUID'),
+  menuItemId: z.string().guid('Menu item ID must be a valid UUID'),
   quantity: z
     .number()
     .int()
@@ -258,7 +258,7 @@ export const PlacePublicOrderSchema = z.object({
   paymentMode: OrderPaymentModeSchema.default('counter'),
   guestName: z.string().trim().min(1).max(100).nullable().optional(),
   guestNotes: z.string().trim().max(500).nullable().optional(),
-  loyaltyRewardId: z.string().uuid('Loyalty reward ID must be a valid UUID').nullable().optional(),
+  loyaltyRewardId: z.string().guid('Loyalty reward ID must be a valid UUID').nullable().optional(),
   items: z
     .array(OrderItemInputSchema)
     .min(1, 'Order must contain at least one item')
@@ -268,8 +268,8 @@ export type PlacePublicOrderInput = z.infer<typeof PlacePublicOrderSchema>;
 
 export const PlaceStaffOrderSchema = z
   .object({
-    tableId: z.string().uuid('Table ID must be a valid UUID').nullable().optional(),
-    tableSessionId: z.string().uuid('Table session ID must be a valid UUID').nullable().optional(),
+    tableId: z.string().guid('Table ID must be a valid UUID').nullable().optional(),
+    tableSessionId: z.string().guid('Table session ID must be a valid UUID').nullable().optional(),
     idempotencyKey: z
       .string()
       .trim()
@@ -317,7 +317,7 @@ export const RecordCounterPaymentSchema = z.object({
 export type RecordCounterPaymentInput = z.infer<typeof RecordCounterPaymentSchema>;
 
 export const SplitItemAllocationSchema = z.object({
-  orderItemId: z.string().uuid('Order item ID must be a valid UUID'),
+  orderItemId: z.string().guid('Order item ID must be a valid UUID'),
   itemName: z.string().trim().min(1).max(120),
   quantity: z.number().int().min(1).max(100),
   amountPaise: z.number().int().min(0).max(100000000),

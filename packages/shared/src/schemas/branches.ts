@@ -53,7 +53,7 @@ export interface ListBranchesResponseDTO {
 }
 
 export const SwitchBranchInputSchema = z.object({
-  targetRestaurantId: z.string().uuid('Target outlet restaurant ID must be a valid UUID'),
+  targetRestaurantId: z.string().guid('Target outlet restaurant ID must be a valid UUID'),
 });
 export type SwitchBranchInput = z.infer<typeof SwitchBranchInputSchema>;
 
@@ -88,14 +88,14 @@ export const CreateBranchOutletSchema = z
 export type CreateBranchOutletInput = z.infer<typeof CreateBranchOutletSchema>;
 
 export const GrantBranchMembershipSchema = z.object({
-  userId: z.string().uuid('User ID must be a valid UUID'),
+  userId: z.string().guid('User ID must be a valid UUID'),
   role: GroupBranchRoleSchema.default('manager'),
 });
 export type GrantBranchMembershipInput = z.infer<typeof GrantBranchMembershipSchema>;
 
 export const PortalLinkRestaurantGroupSchema = z
   .object({
-    groupId: z.string().uuid('Group ID must be a valid UUID').optional(),
+    groupId: z.string().guid('Group ID must be a valid UUID').optional(),
     groupName: z
       .string()
       .trim()

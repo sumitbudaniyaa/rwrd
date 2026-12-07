@@ -19,7 +19,7 @@ import { tableSessionService } from '../services/tableSessionService.js';
 
 export const adminTablesRouter = Router();
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 function parseUuid(raw: string | undefined, label: string): string {
   const parsed = UuidSchema.safeParse(raw);

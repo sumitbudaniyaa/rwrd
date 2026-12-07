@@ -6,6 +6,16 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-07 - Production Dependency Security Upgrades (`M13-T01`)
+
+- **Security Dependency Remediation (`pnpm-workspace.yaml`, `package.json` across API, Shared & 6 Frontends)**:
+  - Pinned transitive `ws: '^8.23.1'` in `pnpm-workspace.yaml` (`overrides`), clearing `GHSA-37g9-w4hg-h9qr`.
+  - Upgraded `drizzle-orm` to `^0.45.4` and `drizzle-kit` to `^0.31.11` in `apps/api/package.json` (`GHSA-gpj5-g38j-94v9`), verified cleanly against existing PostgreSQL schema via `drizzle-kit check`.
+  - Upgraded `i18next` to `^27.2.11`, `react-i18next` to `^18.0.3`, and `i18next-browser-languagedetector` to `^8.3.1` in `apps/customer/package.json` (`GHSA-6jcc-5g8w-32mx`).
+  - Upgraded `react-router-dom` to `^7.18.7` across all 6 frontend apps (`GHSA-x8j4-g9rr-8j87`, `GHSA-wrjc-x8rr-h8h6`, `GHSA-337j-9hxr-rhxg`, `GHSA-7m2v-44vx-v55w`), removing deprecated v6 `future` flags on `<BrowserRouter>` in `apps/waiter/src/App.tsx` and `apps/kitchen/src/App.tsx`.
+  - Upgraded `zod` to `^4.6.7` across `@tiptable/shared`, `apps/api`, and all 6 frontend apps (`GHSA-mrhx-c7xc-m3w5`); adapted Zod v4 `{ error: ... }` literal syntax, two-argument `z.record(z.string(), z.unknown())`, `.issues[0]` on `ZodError`, and `z.string().guid(...)` across shared & route ID validators to preserve 8-4-4-4-12 UUID parity.
+  - Isolated Playwright `vite preview` servers on ports `4100`–`4103` in `playwright.config.ts` and `e2e/*.spec.ts`, updated `SECURITY.md`, `DECISIONS.md` (`ADR-014`), `TODO.md`, and `CHANGELOG.md`, and verified `pnpm audit --prod` exits clean with `No known vulnerabilities found`.
+
 ### 2026-12-07 - Multi-Branch Outlet Switching & Enterprise Security / Load Audit (`M12-T03`)
 
 - **Shared Multi-Branch Schemas (`@tiptable/shared`)**:

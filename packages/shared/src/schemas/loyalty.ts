@@ -125,9 +125,7 @@ export const RequestDinerOtpSchema = z.object({
   phone: DinerPhoneSchema,
   displayName: z.string().trim().min(1).max(100).nullable().optional(),
   consentAccepted: z.literal(true, {
-    errorMap: () => ({
-      message: 'Explicit DPDP Act 2023 consent is required before verification',
-    }),
+    error: 'Explicit DPDP Act 2023 consent is required before verification',
   }),
   consentVersion: z.string().trim().min(1).max(40).default(DPDP_LOYALTY_CONSENT_VERSION),
 });
@@ -135,11 +133,11 @@ export type RequestDinerOtpInput = z.infer<typeof RequestDinerOtpSchema>;
 
 export const VerifyDinerOtpSchema = z.object({
   token: z.string().trim().min(1, 'QR token is required').max(128),
-  challengeId: z.string().uuid('Challenge ID must be a valid UUID'),
+  challengeId: z.string().guid('Challenge ID must be a valid UUID'),
   otp: z.string().trim().regex(SIX_DIGIT_OTP_REGEX, 'OTP must be a 6-digit verification code'),
   displayName: z.string().trim().min(1).max(100).nullable().optional(),
   syncFavoriteMenuItemIds: z
-    .array(z.string().uuid('Menu item ID must be a valid UUID'))
+    .array(z.string().guid('Menu item ID must be a valid UUID'))
     .max(50)
     .optional(),
 });
@@ -147,7 +145,7 @@ export type VerifyDinerOtpInput = z.infer<typeof VerifyDinerOtpSchema>;
 
 export const ToggleDinerFavoriteSchema = z.object({
   token: z.string().trim().min(1, 'QR token is required').max(128),
-  menuItemId: z.string().uuid('Menu item ID must be a valid UUID'),
+  menuItemId: z.string().guid('Menu item ID must be a valid UUID'),
 });
 export type ToggleDinerFavoriteInput = z.infer<typeof ToggleDinerFavoriteSchema>;
 
@@ -168,7 +166,7 @@ const LoyaltyRewardBaseSchema = z.object({
   discountPaise: z.number().int().min(100).max(10000000).nullable().optional(),
   discountPercent: z.number().int().min(1).max(100).nullable().optional(),
   maxDiscountPaise: z.number().int().min(100).max(10000000).nullable().optional(),
-  freeMenuItemId: z.string().uuid('Menu item ID must be a valid UUID').nullable().optional(),
+  freeMenuItemId: z.string().guid('Menu item ID must be a valid UUID').nullable().optional(),
   minOrderPaise: z.number().int().min(0).max(10000000).default(0),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(1000).default(0),

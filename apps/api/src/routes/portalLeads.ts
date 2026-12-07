@@ -13,7 +13,7 @@ import { logger } from '../utils/logger.js';
 
 export const portalLeadsRouter = Router();
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 const leadRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,

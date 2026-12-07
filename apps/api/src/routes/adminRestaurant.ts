@@ -31,7 +31,7 @@ import { env } from '../config/env.js';
 
 export const adminRestaurantRouter = Router();
 
-const UuidParamSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidParamSchema = z.string().guid('Valid UUID identifier is required');
 
 function isAllowedGoogleHost(hostname: string, pathname: string): boolean {
   const host = hostname.toLowerCase();
@@ -389,7 +389,7 @@ adminRestaurantRouter.post(
       const restaurantId = req.params.restaurantId as string;
       const parseResult = PlacesSearchRequestSchema.safeParse(req.body);
       if (!parseResult.success) {
-        throw new BadRequestError(parseResult.error.errors[0]?.message || 'Invalid search query');
+        throw new BadRequestError(parseResult.error.issues[0]?.message || 'Invalid search query');
       }
 
       const { query } = parseResult.data;

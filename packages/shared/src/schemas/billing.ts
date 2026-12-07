@@ -103,7 +103,7 @@ export const CustomModulesArraySchema = z
 
 export const OnboardingPayRequestSchema = z.union([
   z.object({
-    planId: z.string().uuid('Valid plan ID is required'),
+    planId: z.string().guid('Valid plan ID is required'),
   }),
   z.object({
     modules: CustomModulesArraySchema,

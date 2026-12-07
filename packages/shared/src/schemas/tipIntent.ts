@@ -3,7 +3,7 @@ import { TIP_BOUNDS } from '../constants/limits.js';
 
 export const CreateTipIntentSchema = z.object({
   token: z.string().min(10, 'Invalid QR token format').max(128),
-  staffId: z.string().uuid('Invalid staff identifier'),
+  staffId: z.string().guid('Invalid staff identifier'),
   amountInr: z
     .number()
     .int('Amount must be a whole rupee value')
@@ -16,7 +16,7 @@ export const CreateTipIntentSchema = z.object({
 export type CreateTipIntentInput = z.infer<typeof CreateTipIntentSchema>;
 
 export const TipIntentResponseSchema = z.object({
-  intentId: z.string().uuid(),
+  intentId: z.string().guid(),
   upiLink: z.string().startsWith('upi://pay'),
   payeeName: z.string(),
   amountInr: z.number().int().positive(),

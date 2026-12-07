@@ -27,7 +27,7 @@ import type { RestaurantUser } from '../db/schema/index.js';
 
 export const adminUsersRouter = Router();
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 export function toRestaurantUserDTO(user: RestaurantUser): RestaurantUserDTO {
   return {

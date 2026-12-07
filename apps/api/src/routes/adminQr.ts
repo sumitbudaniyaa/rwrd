@@ -18,7 +18,7 @@ import { env } from '../config/env.js';
 export const adminQrRouter = Router();
 
 const RotateQrSchema = z.object({
-  tableId: z.string().uuid().nullable().optional(),
+  tableId: z.string().guid().nullable().optional(),
 });
 
 interface QrItemDTO {
@@ -233,7 +233,7 @@ adminQrRouter.delete(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const restaurantId = req.params.restaurantId as string;
-      const tableId = z.string().uuid().parse(req.params.tableId);
+      const tableId = z.string().guid().parse(req.params.tableId);
 
       const table = await tableRepository.findById(restaurantId, tableId);
       if (!table || !table.isActive) {

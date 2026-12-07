@@ -13,7 +13,7 @@ export const CreateLeadSchema = z.object({
 export type CreateLeadInput = z.infer<typeof CreateLeadSchema>;
 
 export const LeadResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   contactName: z.string(),
   restaurantName: z.string(),
   status: z.enum(['new', 'contacted', 'demo_scheduled', 'won', 'lost']),

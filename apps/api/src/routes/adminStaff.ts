@@ -17,7 +17,7 @@ import { BadRequestError, NotFoundError } from '../errors/appError.js';
 export const adminStaffRouter = Router();
 
 const VPA_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 function parseUuidParam(value: string | undefined, label: string): string {
   const parsed = UuidSchema.safeParse(value);
@@ -43,7 +43,7 @@ const CreateStaffSchema = z.object({
   photoUrl: SafePhotoUrlSchema.optional(),
   consentRecorded: z
     .literal(true, {
-      errorMap: () => ({ message: 'Explicit consent record is mandatory under India DPDP Act' }),
+      error: 'Explicit consent record is mandatory under India DPDP Act',
     })
     .optional(),
 });

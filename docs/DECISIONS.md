@@ -244,3 +244,18 @@ This document records the architectural and design decisions made for **TipTable
   - Positive: Diners visiting multiple venues can never be correlated across restaurants even by database administrators querying blind phone hashes.
   - Positive: Self-service DPDP erasure permanently wipes personal identifiers, favorites, and OTP challenges while keeping anonymous GST order accounting intact.
   - Trade-off: Points earned at Restaurant A are intentionally non-transferable to Restaurant B.
+
+---
+
+## ADR-014: Zod v4 `.guid()` Compatibility & Isolated E2E Preview Ports (`M13-T01`)
+
+- **Status**: Accepted
+- **Date**: 2026-12-07
+- **Context**:
+  Upgrading `zod` from `3.x` to `4.6.7` introduced strict RFC 4122/9562 version-and-variant bit checking inside `z.string().uuid()`. However, PostgreSQL's `uuid` type, existing seed helpers, and deterministic test fixtures accept standard 8-4-4-4-12 hexadecimal identifiers (`11111111-1111-1111-1111-111111111111`, `00000000-0000-0000-0000-000000000001`). Additionally, pnpm v12 ignores `"pnpm.overrides"` in `package.json` in favor of `pnpm-workspace.yaml`, and React Router v7 removes v6 `<BrowserRouter future={{ ... }}>` transition flags.
+- **Decision**:
+  1. Standardize UUID request/schema validators across `@tiptable/shared` and `apps/api/src/routes/` on Zod v4 `z.string().guid(...)`, matching PostgreSQL's 32-hex 8-4-4-4-12 syntax while rejecting invalid strings (`400`/`422`).
+  2. Enforce transitive `ws: '^8.23.1'` in `pnpm-workspace.yaml` `overrides` so `socket.io-client` cannot pull vulnerable `<8.23.0` builds.
+  3. Serve Playwright E2E `vite preview` servers on dedicated ports (`4100`–`4103`) so automated browser suites never collide with local developer HMR servers running on `3000`–`3003`.
+- **Consequences**:
+  - Positive: Clears all 8 `pnpm audit --prod` advisories (`0` vulnerabilities remaining) with zero breaking changes to seeded PostgreSQL UUIDs or frontend routing.

@@ -17,7 +17,7 @@ export const portalHealthRouter = Router();
 // Apply IP allowlist protection
 portalHealthRouter.use('/portal/system', portalIpAllowlist());
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 function parseUuidParam(value: string | undefined, label: string): string {
   const parsed = UuidSchema.safeParse(value);
@@ -28,7 +28,7 @@ function parseUuidParam(value: string | undefined, label: string): string {
 }
 
 const UpsertFeatureFlagSchema = z.object({
-  restaurantId: z.string().uuid('Valid restaurant ID is required'),
+  restaurantId: z.string().guid('Valid restaurant ID is required'),
   key: z
     .string()
     .trim()
@@ -36,12 +36,12 @@ const UpsertFeatureFlagSchema = z.object({
     .max(100, 'Key must be at most 100 characters')
     .regex(/^[a-z0-9_]+$/, 'Key must be lowercase alphanumeric with underscores'),
   enabled: z.boolean(),
-  configJson: z.record(z.unknown()).optional(),
+  configJson: z.record(z.string(), z.unknown()).optional(),
 });
 
 const UpdateFeatureFlagSchema = z.object({
   enabled: z.boolean().optional(),
-  configJson: z.record(z.unknown()).optional(),
+  configJson: z.record(z.string(), z.unknown()).optional(),
 });
 
 /**

@@ -3,7 +3,7 @@ import { VpaSchema } from './upi.js';
 import { isSafeMediaUrl } from './restaurant.js';
 
 export const StaffPublicSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   displayName: z.string().min(1).max(100),
   roleLabel: z.string().min(1).max(100).default('Server'),
   photoUrl: z
@@ -17,7 +17,7 @@ export const StaffPublicSchema = z.object({
 export type StaffPublic = z.infer<typeof StaffPublicSchema>;
 
 export const StaffAdminSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   displayName: z.string().min(1).max(100),
   roleLabel: z.string().min(1).max(100),
   photoUrl: z
@@ -45,7 +45,7 @@ export const CreateStaffSchema = z.object({
     .optional(),
   vpa: VpaSchema,
   consentRecorded: z.literal(true, {
-    errorMap: () => ({ message: 'Explicit consent record is mandatory under India DPDP Act' }),
+    error: 'Explicit consent record is mandatory under India DPDP Act',
   }),
 });
 

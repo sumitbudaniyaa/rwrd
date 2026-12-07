@@ -75,7 +75,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
     test('Customer Greeting Screen has zero WCAG 2.1 AA critical/serious violations', async ({
       page,
     }) => {
-      await page.goto(`http://localhost:3000/t/${mockTableToken}`);
+      await page.goto(`http://localhost:4100/t/${mockTableToken}`);
       await expect(page.getByRole('heading', { name: /You are here to/i })).toBeVisible();
 
       const results = await new AxeBuilder({ page })
@@ -91,7 +91,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
     test('Customer interactive action cards meet the 48px minimum touch target standard', async ({
       page,
     }) => {
-      await page.goto(`http://localhost:3000/t/${mockTableToken}`);
+      await page.goto(`http://localhost:4100/t/${mockTableToken}`);
 
       const primaryBtn = page.getByRole('button', { name: /Make the people who fed you happy/i });
       await expect(primaryBtn).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
     });
 
     test('Landing Home Page satisfies WCAG 2.1 AA standards', async ({ page }) => {
-      await page.goto('http://localhost:3003/');
+      await page.goto('http://localhost:4103/');
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -125,7 +125,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
     test('Privacy Policy (/privacy) and Terms (/terms) comply with accessible document structure', async ({
       page,
     }) => {
-      await page.goto('http://localhost:3003/privacy');
+      await page.goto('http://localhost:4103/privacy');
       const privacyResults = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -133,7 +133,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
         privacyResults.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious'),
       ).toEqual([]);
 
-      await page.goto('http://localhost:3003/terms');
+      await page.goto('http://localhost:4103/terms');
       const termsResults = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -145,7 +145,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
     test('Pricing ROI Calculator sliders and Inbound Demo Form inputs have accessible labels', async ({
       page,
     }) => {
-      await page.goto('http://localhost:3003/#pricing');
+      await page.goto('http://localhost:4103/#pricing');
 
       await expect(page.getByRole('slider', { name: 'Active Dining Tables' })).toBeVisible();
       await expect(
@@ -174,7 +174,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
       page,
     }) => {
       await page.route('**/api/v1/admin/auth/refresh', (route) => route.fulfill({ status: 401 }));
-      await page.goto('http://localhost:3001/login');
+      await page.goto('http://localhost:4101/login');
       await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible();
 
       const results = await new AxeBuilder({ page })
@@ -191,7 +191,7 @@ test.describe('Automated Accessibility Audit (WCAG 2.1 AA & 48px Tap Targets) (M
       page,
     }) => {
       await page.route('**/api/v1/portal/auth/refresh', (route) => route.fulfill({ status: 401 }));
-      await page.goto('http://localhost:3002/login');
+      await page.goto('http://localhost:4102/login');
       await expect(page.getByText('glup Control Plane')).toBeVisible();
 
       const results = await new AxeBuilder({ page })

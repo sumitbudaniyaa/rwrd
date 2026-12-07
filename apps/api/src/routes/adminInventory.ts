@@ -17,7 +17,7 @@ import { inventoryService } from '../services/inventoryService.js';
 
 export const adminInventoryRouter = Router();
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 function parseInventoryId(raw: string | undefined): string {
   const parsed = UuidSchema.safeParse(raw);

@@ -166,7 +166,7 @@ const TokenParamSchema = z.object({
 });
 
 const RestaurantIdParamSchema = z.object({
-  id: z.string().uuid('Invalid restaurant ID'),
+  id: z.string().guid('Invalid restaurant ID'),
 });
 
 /**
@@ -535,7 +535,7 @@ publicRouter.get(
 );
 
 const OrderIdParamSchema = z.object({
-  orderId: z.string().uuid('Invalid order ID'),
+  orderId: z.string().guid('Invalid order ID'),
 });
 
 /**
@@ -549,7 +549,7 @@ publicRouter.get(
       const { id: restaurantId } = RestaurantIdParamSchema.parse(req.params);
       const categoryId =
         typeof req.query.categoryId === 'string' && req.query.categoryId.trim() !== ''
-          ? z.string().uuid('Invalid categoryId filter').parse(req.query.categoryId.trim())
+          ? z.string().guid('Invalid categoryId filter').parse(req.query.categoryId.trim())
           : undefined;
       const dietaryType =
         typeof req.query.dietaryType === 'string' && req.query.dietaryType.trim() !== ''

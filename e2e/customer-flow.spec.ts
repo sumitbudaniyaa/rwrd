@@ -251,7 +251,7 @@ test.describe('Customer Scan-to-Tip & QR Ordering Flow (Mobile 375px)', () => {
   test('walks through customer scan-to-tip non-custodial flow and un-gated review card', async ({
     page,
   }) => {
-    await page.goto(`http://localhost:3000/t/${mockTableToken}`);
+    await page.goto(`http://localhost:4100/t/${mockTableToken}`);
 
     // Greeting Screen
     await expect(page.getByText('The Bombay Canteen')).toBeVisible();
@@ -283,7 +283,7 @@ test.describe('Customer Scan-to-Tip & QR Ordering Flow (Mobile 375px)', () => {
   });
 
   test('allows diner to browse QR menu catalog and inspect dish availability', async ({ page }) => {
-    await page.goto(`http://localhost:3000/t/${mockTableToken}`);
+    await page.goto(`http://localhost:4100/t/${mockTableToken}`);
 
     await page.getByRole('button', { name: /Order food & drinks/i }).click();
     await expect(page.getByText('Small Plates').first()).toBeVisible();

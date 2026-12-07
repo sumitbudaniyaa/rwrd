@@ -35,7 +35,7 @@ export const WAITER_CALL_REASON_METADATA: Record<
 };
 
 export const PublicTableSessionSummarySchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   status: TableSessionStatusSchema,
   partySize: z.number().int().positive().nullable(),
   openedAt: z.string().datetime(),

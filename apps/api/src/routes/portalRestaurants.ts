@@ -50,7 +50,7 @@ export const portalRestaurantsRouter = Router();
 // Apply IP allowlist protection to Portal restaurant management
 portalRestaurantsRouter.use(portalIpAllowlist());
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 const OnboardRestaurantSchema = z.object({
   name: z.string().trim().min(1, 'Restaurant name is required').max(255),

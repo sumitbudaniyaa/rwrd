@@ -12,13 +12,13 @@ export const portalSupportRouter = Router();
 
 portalSupportRouter.use(portalIpAllowlist());
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 const UpdateTicketSchema = z.object({
   status: z.enum(['open', 'in_progress', 'resolved', 'closed']).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
   resolutionNote: z.string().trim().max(5000).optional().nullable(),
-  assignedStaffId: z.string().uuid().optional().nullable(),
+  assignedStaffId: z.string().guid().optional().nullable(),
 });
 
 function parseUuidParam(value: string | undefined, label: string): string {

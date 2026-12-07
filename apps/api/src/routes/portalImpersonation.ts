@@ -16,10 +16,10 @@ export const portalImpersonationRouter = Router();
 // Apply IP allowlist protection
 portalImpersonationRouter.use(portalIpAllowlist());
 
-const UuidSchema = z.string().uuid('Valid UUID identifier is required');
+const UuidSchema = z.string().guid('Valid UUID identifier is required');
 
 const ImpersonateSchema = z.object({
-  requestId: z.string().uuid('Approved impersonation requestId is required').optional(),
+  requestId: z.string().guid('Approved impersonation requestId is required').optional(),
   reason: z.string().trim().max(500).optional(),
 });
 

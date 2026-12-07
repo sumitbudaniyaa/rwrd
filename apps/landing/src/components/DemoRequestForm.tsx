@@ -33,7 +33,7 @@ const leadFormSchema = z.object({
   tableCount: z.string().optional(),
   notes: z.string().trim().max(1000).optional(),
   consent: z.literal(true, {
-    errorMap: () => ({ message: 'You must agree to the DPDP privacy policy to proceed' }),
+    error: 'You must agree to the DPDP privacy policy to proceed',
   }),
 });
 

@@ -119,7 +119,7 @@ export const UpdateCategorySchema = CreateCategorySchema.partial();
 export type UpdateCategoryInput = z.infer<typeof UpdateCategorySchema>;
 
 export const ReorderCategoriesSchema = z.object({
-  orderedIds: z.array(z.string().uuid('Category ID must be a valid UUID')).min(1),
+  orderedIds: z.array(z.string().guid('Category ID must be a valid UUID')).min(1),
 });
 export type ReorderCategoriesInput = z.infer<typeof ReorderCategoriesSchema>;
 
@@ -137,7 +137,7 @@ export interface CategoryDTO {
 }
 
 export const ModifierOptionInputSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   name: z.string().trim().min(1, 'Option name is required').max(100),
   priceDeltaPaise: z.number().int().min(-10_000_000).max(10_000_000).default(0),
   maxQty: z.number().int().min(1).max(20).default(1),
@@ -149,7 +149,7 @@ export type ModifierOptionInput = z.infer<typeof ModifierOptionInputSchema>;
 
 export const ModifierGroupInputSchema = z
   .object({
-    id: z.string().uuid().optional(),
+    id: z.string().guid().optional(),
     name: z.string().trim().min(1, 'Group name is required').max(100),
     selectionType: ModifierSelectionTypeSchema.default('single'),
     isRequired: z.boolean().default(false),
@@ -187,7 +187,7 @@ export const ModifierGroupInputSchema = z
 export type ModifierGroupInput = z.infer<typeof ModifierGroupInputSchema>;
 
 export const RecipeIngredientInputSchema = z.object({
-  inventoryItemId: z.string().uuid('Inventory item ID must be a valid UUID'),
+  inventoryItemId: z.string().guid('Inventory item ID must be a valid UUID'),
   quantityRequired: z.number().positive('Quantity required must be positive').max(1_000_000),
 });
 export type RecipeIngredientInput = z.infer<typeof RecipeIngredientInputSchema>;
@@ -231,7 +231,7 @@ function validateModifierPricesAndRecipes(
 
 export const CreateMenuItemSchema = z
   .object({
-    categoryId: z.string().uuid('Category ID must be a valid UUID'),
+    categoryId: z.string().guid('Category ID must be a valid UUID'),
     name: z.string().trim().min(1, 'Dish name is required').max(120),
     description: z.string().trim().max(1000).nullable().optional(),
     imageUrl: MenuMediaUrlSchema.nullable().optional(),
@@ -256,7 +256,7 @@ export type CreateMenuItemInput = z.infer<typeof CreateMenuItemSchema>;
 
 export const UpdateMenuItemSchema = z
   .object({
-    categoryId: z.string().uuid('Category ID must be a valid UUID').optional(),
+    categoryId: z.string().guid('Category ID must be a valid UUID').optional(),
     name: z.string().trim().min(1).max(120).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
     imageUrl: MenuMediaUrlSchema.nullable().optional(),

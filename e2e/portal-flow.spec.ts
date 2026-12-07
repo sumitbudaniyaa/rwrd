@@ -231,7 +231,7 @@ test.describe('Portal Platform Operations & Multi-Branch Group Linking Flow (Des
   test('platform operator logs in, reviews restaurants, billing, and inbound leads', async ({
     page,
   }) => {
-    await page.goto('http://localhost:3002/login');
+    await page.goto('http://localhost:4102/login');
 
     await expect(page.getByText('glup Control Plane')).toBeVisible();
     await page.getByPlaceholder('operator@glup.in').fill('admin@tiptable.in');
