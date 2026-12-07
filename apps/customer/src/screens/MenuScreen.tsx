@@ -5,8 +5,10 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Add01Icon,
   ArrowLeft01Icon,
+  Award01Icon,
   Cancel01Icon,
   Clock01Icon,
+  FavouriteIcon,
   Notification01Icon,
   Remove01Icon,
   RestaurantIcon,
@@ -25,6 +27,7 @@ import { CartCheckoutDrawer } from '../components/CartCheckoutDrawer.js';
 import { ModifierSheet } from '../components/ModifierSheet.js';
 import { WaiterCallSheet } from '../components/WaiterCallSheet.js';
 import { useCart } from '../context/CartContext.js';
+import { useOptionalDinerLoyalty } from '../context/DinerLoyaltyContext.js';
 import { useRestaurant } from '../context/RestaurantContext.js';
 import { api, resolveMediaUrl } from '../services/api.js';
 import { ErrorScreen } from './ErrorScreen.js';
@@ -40,10 +43,12 @@ export const MenuScreen: React.FC = () => {
     getMenuItemQuantity,
     items: cartLines,
   } = useCart();
+  const loyalty = useOptionalDinerLoyalty();
   const navigate = useNavigate();
   const toast = useToast();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [selectedDietary, setSelectedDietary] = useState<DietaryType | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [modifierTarget, setModifierTarget] = useState<MenuItemDTO | null>(null);
@@ -78,6 +83,9 @@ export const MenuScreen: React.FC = () => {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allItems.filter((item) => {
+      if (favoritesOnly && !loyalty.isFavorite(item.id)) {
+        return false;
+      }
       if (selectedCategoryId !== 'all' && item.categoryId !== selectedCategoryId) {
         return false;
       }
@@ -92,7 +100,7 @@ export const MenuScreen: React.FC = () => {
       }
       return true;
     });
-  }, [allItems, selectedCategoryId, selectedDietary, searchQuery]);
+  }, [allItems, favoritesOnly, loyalty, selectedCategoryId, selectedDietary, searchQuery]);
 
   const groupedSections = useMemo(() => {
     const map = new Map<string, MenuItemDTO[]>();
@@ -196,6 +204,17 @@ export const MenuScreen: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {loyalty.program?.isEnabled && (
+              <button
+                type="button"
+                onClick={loyalty.openModal}
+                aria-label="Open loyalty rewards"
+                className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full bg-[#FFE862]/40 border border-[#FFE862] text-[11px] font-semibold text-stone-900 hover:bg-[#FFE862]/60 cursor-pointer"
+              >
+                <HugeiconsIcon icon={Award01Icon} className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>{loyalty.profile ? `${loyalty.profile.pointsBalance} pts` : 'Rewards'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setWaiterCallOpen(true)}
@@ -280,15 +299,36 @@ export const MenuScreen: React.FC = () => {
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
-              onClick={() => setSelectedCategoryId('all')}
+              onClick={() => {
+                setSelectedCategoryId('all');
+                setFavoritesOnly(false);
+              }}
               className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                selectedCategoryId === 'all'
+                selectedCategoryId === 'all' && !favoritesOnly
                   ? 'bg-[#FFE862] text-stone-900'
                   : 'bg-stone-100 text-stone-600 hover:bg-stone-200/70'
               }`}
             >
               All ({allItems.length})
             </button>
+            {loyalty.favoriteMenuItemIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setFavoritesOnly((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  favoritesOnly
+                    ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200/70'
+                }`}
+              >
+                <HugeiconsIcon
+                  icon={FavouriteIcon}
+                  className="w-3 h-3 text-rose-500"
+                  strokeWidth={1.5}
+                />
+                <span>Favorites ({loyalty.favoriteMenuItemIds.length})</span>
+              </button>
+            )}
             {categories.map((cat) => (
               <button
                 key={cat.id}
@@ -327,11 +367,15 @@ export const MenuScreen: React.FC = () => {
             <p className="text-xs text-stone-500">
               Try clearing your dietary filter or search query.
             </p>
-            {(selectedCategoryId !== 'all' || selectedDietary !== 'all' || searchQuery) && (
+            {(selectedCategoryId !== 'all' ||
+              selectedDietary !== 'all' ||
+              favoritesOnly ||
+              searchQuery) && (
               <button
                 type="button"
                 onClick={() => {
                   setSelectedCategoryId('all');
+                  setFavoritesOnly(false);
                   setSelectedDietary('all');
                   setSearchQuery('');
                 }}
@@ -359,6 +403,7 @@ export const MenuScreen: React.FC = () => {
                   const meta = DIETARY_TYPE_METADATA[item.dietaryType];
                   const imgSrc = resolveMediaUrl(item.imageUrl);
                   const hasModifiers = item.modifierGroups.length > 0;
+                  const dishFavorited = loyalty.isFavorite(item.id);
 
                   return (
                     <article
@@ -380,6 +425,11 @@ export const MenuScreen: React.FC = () => {
                               Chef&apos;s Pick
                             </span>
                           )}
+                          {loyalty.program?.isEnabled && item.loyaltyPoints > 0 && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70">
+                              +{item.loyaltyPoints} pts
+                            </span>
+                          )}
                           {item.prepTimeMinutes && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] text-stone-500">
                               <HugeiconsIcon
@@ -392,9 +442,28 @@ export const MenuScreen: React.FC = () => {
                           )}
                         </div>
 
-                        <h3 className="font-serif text-base font-medium text-stone-900 leading-snug">
-                          {item.name}
-                        </h3>
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-serif text-base font-medium text-stone-900 leading-snug">
+                            {item.name}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => void loyalty.toggleFavorite(item.id)}
+                            aria-label={`Toggle favorite for ${item.name}`}
+                            aria-pressed={dishFavorited}
+                            className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                              dishFavorited
+                                ? 'text-rose-500 bg-rose-50'
+                                : 'text-stone-400 hover:text-rose-500'
+                            }`}
+                          >
+                            <HugeiconsIcon
+                              icon={FavouriteIcon}
+                              className="w-4 h-4"
+                              strokeWidth={dishFavorited ? 2.2 : 1.5}
+                            />
+                          </button>
+                        </div>
 
                         <p className="text-xs font-semibold text-stone-900">
                           {formatPaiseInr(item.basePricePaise)}

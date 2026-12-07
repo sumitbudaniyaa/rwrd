@@ -27,6 +27,7 @@ import { tables } from './tables';
 import { tableSessions } from './tableSessions';
 import { restaurantUsers } from './restaurantUsers';
 import { menuItems } from './menu';
+import { dinerLoyaltyProfiles, loyaltyRewards } from './loyalty';
 
 export const orders = pgTable(
   'orders',
@@ -71,6 +72,14 @@ export const orders = pgTable(
     taxPaise: integer('tax_paise').notNull(),
     discountPaise: integer('discount_paise').default(0).notNull(),
     totalPaise: integer('total_paise').notNull(),
+    loyaltyDinerId: uuid('loyalty_diner_id').references(() => dinerLoyaltyProfiles.id, {
+      onDelete: 'set null',
+    }),
+    loyaltyRewardId: uuid('loyalty_reward_id').references(() => loyaltyRewards.id, {
+      onDelete: 'set null',
+    }),
+    loyaltyPointsRedeemed: integer('loyalty_points_redeemed').default(0).notNull(),
+    loyaltyPointsEarned: integer('loyalty_points_earned').default(0).notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     preparingAt: timestamp('preparing_at', { withTimezone: true }),
     readyAt: timestamp('ready_at', { withTimezone: true }),

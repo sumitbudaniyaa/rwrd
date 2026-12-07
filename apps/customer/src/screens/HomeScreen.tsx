@@ -10,7 +10,9 @@ import {
   RestaurantIcon,
   Notification01Icon,
   ChefHatIcon,
+  Award01Icon,
 } from '@hugeicons/core-free-icons';
+import { useOptionalDinerLoyalty } from '../context/DinerLoyaltyContext.js';
 import { useRestaurant } from '../context/RestaurantContext.js';
 import { LoadingScreen } from './LoadingScreen.js';
 import { ErrorScreen } from './ErrorScreen.js';
@@ -22,6 +24,7 @@ import heartIcon from '../assets/heart.png';
 export const HomeScreen: React.FC = () => {
   const { t } = useTranslation();
   const { restaurant, table, token, isLoading, isError } = useRestaurant();
+  const loyalty = useOptionalDinerLoyalty();
   const navigate = useNavigate();
   const [waiterCallOpen, setWaiterCallOpen] = useState(false);
 
@@ -263,6 +266,31 @@ export const HomeScreen: React.FC = () => {
           >
             <HugeiconsIcon icon={Notification01Icon} className="w-4 h-4" strokeWidth={1.5} />
             <span>{t('home.call_waiter')}</span>
+          </button>
+        )}
+
+        {/* Opt-in Loyalty Wallet & Perks Trigger (only when Ordering + Loyalty Program enabled) */}
+        {showOrderOption && loyalty.program?.isEnabled && (
+          <button
+            type="button"
+            onClick={loyalty.openModal}
+            className="w-full py-2.5 px-4 rounded-xl bg-[#FFE862]/25 border border-[#FFE862]/70 hover:bg-[#FFE862]/40 text-xs font-semibold text-stone-900 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <HugeiconsIcon
+                icon={Award01Icon}
+                className="w-4 h-4 text-stone-900"
+                strokeWidth={1.5}
+              />
+              <span>
+                {loyalty.profile
+                  ? `Loyalty Wallet: ${loyalty.profile.pointsBalance.toLocaleString('en-IN')} pts`
+                  : 'Loyalty Perks & Saved Favorites'}
+              </span>
+            </span>
+            <span className="text-[11px] font-medium text-stone-700">
+              {loyalty.profile ? 'View' : 'Opt-in OTP'}
+            </span>
           </button>
         )}
       </section>

@@ -8,6 +8,7 @@ export * from './schemas/restaurantUsers.js';
 export * from './schemas/menu.js';
 export * from './schemas/tableSessions.js';
 export * from './schemas/orders.js';
+export * from './schemas/loyalty.js';
 export * from './schemas/realtime.js';
 export * from './schemas/upi.js';
 export * from './schemas/restaurant.js';

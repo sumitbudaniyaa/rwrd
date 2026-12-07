@@ -182,6 +182,7 @@ export const PlacePublicOrderSchema = z.object({
   paymentMode: OrderPaymentModeSchema.default('counter'),
   guestName: z.string().trim().min(1).max(100).nullable().optional(),
   guestNotes: z.string().trim().max(500).nullable().optional(),
+  loyaltyRewardId: z.string().uuid('Loyalty reward ID must be a valid UUID').nullable().optional(),
   items: z
     .array(OrderItemInputSchema)
     .min(1, 'Order must contain at least one item')
@@ -309,6 +310,10 @@ export interface OrderDTO {
   taxPaise: number;
   discountPaise: number;
   totalPaise: number;
+  loyaltyDinerId?: string | null;
+  loyaltyRewardId?: string | null;
+  loyaltyPointsRedeemed?: number;
+  loyaltyPointsEarned?: number;
   confirmedAt: string | null;
   preparingAt: string | null;
   readyAt: string | null;

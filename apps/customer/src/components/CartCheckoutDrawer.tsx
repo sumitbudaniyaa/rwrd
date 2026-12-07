@@ -1,14 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Add01Icon,
+  Award01Icon,
   Cancel01Icon,
   CreditCardIcon,
   Delete02Icon,
+  GiftIcon,
   Remove01Icon,
   Store01Icon,
 } from '@hugeicons/core-free-icons';
 import {
+  ORDER_BOUNDS,
+  calculateOrderPricing,
+  computeLoyaltyRewardDiscountPaise,
   computeOrderLineTotalPaise,
   formatPaiseInr,
   type OrderDTO,
@@ -17,6 +22,7 @@ import {
 } from '@tiptable/shared';
 import { useToast } from '@tiptable/ui';
 import { useCart } from '../context/CartContext.js';
+import { useOptionalDinerLoyalty } from '../context/DinerLoyaltyContext.js';
 import { loadRazorpayCheckout } from '../lib/razorpay.js';
 import { ApiError, api } from '../services/api.js';
 
@@ -47,11 +53,13 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
     clearCart,
     toOrderItemsInput,
   } = useCart();
+  const loyalty = useOptionalDinerLoyalty();
   const toast = useToast();
 
   const [paymentMode, setPaymentMode] = useState<OrderPaymentMode>('counter');
   const [guestName, setGuestName] = useState('');
   const [guestNotes, setGuestNotes] = useState('');
+  const [selectedRewardId, setSelectedRewardId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -60,6 +68,50 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       setErrorMessage(null);
     }
   }, [isOpen]);
+
+  const activeRewardEvaluation = useMemo(() => {
+    if (!loyalty.profile || !selectedRewardId) {
+      return { reward: null, discountPaise: 0 };
+    }
+    const reward = loyalty.rewards.find((r) => r.id === selectedRewardId) ?? null;
+    if (!reward || loyalty.profile.pointsBalance < reward.pointsCost) {
+      return { reward: null, discountPaise: 0 };
+    }
+    const matchedFreeLine =
+      reward.rewardType === 'free_item' && reward.freeMenuItemId
+        ? items.find((line) => line.menuItemId === reward.freeMenuItemId)
+        : undefined;
+    const discountPaise = computeLoyaltyRewardDiscountPaise({
+      rewardType: reward.rewardType,
+      discountPaise: reward.discountPaise,
+      discountPercent: reward.discountPercent,
+      maxDiscountPaise: reward.maxDiscountPaise,
+      minOrderPaise: reward.minOrderPaise,
+      subtotalPaise: pricingPreview.subtotalPaise,
+      freeItemUnitPricePaise: matchedFreeLine?.unitBasePricePaise ?? null,
+    });
+    if (discountPaise <= 0) {
+      return { reward: null, discountPaise: 0 };
+    }
+    return { reward, discountPaise };
+  }, [loyalty.profile, loyalty.rewards, selectedRewardId, items, pricingPreview.subtotalPaise]);
+
+  useEffect(() => {
+    if (selectedRewardId && !activeRewardEvaluation.reward) {
+      setSelectedRewardId(null);
+    }
+  }, [selectedRewardId, activeRewardEvaluation.reward]);
+
+  const effectivePricing = useMemo(() => {
+    if (activeRewardEvaluation.discountPaise <= 0) {
+      return pricingPreview;
+    }
+    return calculateOrderPricing(
+      [pricingPreview.subtotalPaise],
+      ORDER_BOUNDS.DEFAULT_GST_BPS,
+      activeRewardEvaluation.discountPaise,
+    );
+  }, [pricingPreview, activeRewardEvaluation.discountPaise]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -163,18 +215,30 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
     setErrorMessage(null);
 
     try {
-      const response = await api.placeOrder({
+      const effectiveRewardId = activeRewardEvaluation.reward?.id ?? null;
+      const effectiveKey = effectiveRewardId
+        ? `${idempotencyKey}:${effectiveRewardId.slice(0, 8)}`
+        : idempotencyKey;
+
+      const orderInput = {
         token,
-        idempotencyKey,
-        orderType: 'dine_in',
+        idempotencyKey: effectiveKey,
+        orderType: 'dine_in' as const,
         paymentMode,
         guestName: guestName.trim() ? guestName.trim() : null,
         guestNotes: guestNotes.trim() ? guestNotes.trim() : null,
+        ...(effectiveRewardId ? { loyaltyRewardId: effectiveRewardId } : {}),
         items: toOrderItemsInput(),
-      });
+      };
+
+      const response = loyalty.dinerToken
+        ? await api.placeOrder(orderInput, loyalty.dinerToken)
+        : await api.placeOrder(orderInput);
 
       const placedOrder = response.order;
       clearCart();
+      setSelectedRewardId(null);
+      void loyalty.refreshLoyalty();
 
       if (paymentMode === 'counter') {
         toast.success(
@@ -186,6 +250,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       }
 
       await launchOnlineCheckout(placedOrder);
+      void loyalty.refreshLoyalty();
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -420,19 +485,132 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   </div>
                 </div>
 
+                {/* Opt-In Repeat-Diner Loyalty Perks */}
+                {loyalty.program?.isEnabled && (
+                  <div className="rounded-2xl bg-white border border-stone-200/80 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <HugeiconsIcon
+                          icon={Award01Icon}
+                          className="w-4 h-4 text-amber-600"
+                          strokeWidth={1.5}
+                        />
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-700">
+                          Loyalty Perks
+                        </span>
+                      </div>
+                      {loyalty.profile ? (
+                        <span className="text-[11px] font-semibold text-stone-900 bg-[#FFE862]/40 px-2 py-0.5 rounded-full">
+                          {loyalty.profile.pointsBalance} pts available
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={loyalty.openModal}
+                          className="text-[11px] font-semibold text-stone-900 underline cursor-pointer"
+                        >
+                          Sign in with OTP
+                        </button>
+                      )}
+                    </div>
+
+                    {loyalty.profile ? (
+                      loyalty.rewards.length === 0 ? (
+                        <p className="text-[11px] text-stone-500">
+                          Earn {loyalty.program.pointsPer100Inr} pts per ₹100 when this order
+                          settles.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {loyalty.rewards.map((reward) => {
+                            const hasPoints = loyalty.profile!.pointsBalance >= reward.pointsCost;
+                            const meetsMin = pricingPreview.subtotalPaise >= reward.minOrderPaise;
+                            const matchedFreeLine =
+                              reward.rewardType === 'free_item' && reward.freeMenuItemId
+                                ? items.find((line) => line.menuItemId === reward.freeMenuItemId)
+                                : undefined;
+                            const previewDiscount = computeLoyaltyRewardDiscountPaise({
+                              rewardType: reward.rewardType,
+                              discountPaise: reward.discountPaise,
+                              discountPercent: reward.discountPercent,
+                              maxDiscountPaise: reward.maxDiscountPaise,
+                              minOrderPaise: reward.minOrderPaise,
+                              subtotalPaise: pricingPreview.subtotalPaise,
+                              freeItemUnitPricePaise: matchedFreeLine?.unitBasePricePaise ?? null,
+                            });
+                            const eligible = hasPoints && meetsMin && previewDiscount > 0;
+                            const selected = activeRewardEvaluation.reward?.id === reward.id;
+
+                            return (
+                              <button
+                                key={reward.id}
+                                type="button"
+                                disabled={!eligible}
+                                onClick={() =>
+                                  setSelectedRewardId((prev) =>
+                                    prev === reward.id ? null : reward.id,
+                                  )
+                                }
+                                className={`w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all ${
+                                  selected
+                                    ? 'bg-[#FFE862]/30 border-stone-900 font-semibold'
+                                    : eligible
+                                      ? 'bg-[#FAFAF9] border-stone-200 hover:border-stone-300 cursor-pointer'
+                                      : 'bg-stone-50 border-stone-100 text-stone-400 cursor-not-allowed'
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-1.5 min-w-0">
+                                  <HugeiconsIcon
+                                    icon={GiftIcon}
+                                    className="w-3.5 h-3.5 shrink-0"
+                                    strokeWidth={1.5}
+                                  />
+                                  <span className="truncate">{reward.title}</span>
+                                </span>
+                                <span className="text-[11px] shrink-0">
+                                  {selected
+                                    ? `Applied −${formatPaiseInr(previewDiscount)}`
+                                    : eligible
+                                      ? `${reward.pointsCost} pts`
+                                      : !hasPoints
+                                        ? `Need ${reward.pointsCost} pts`
+                                        : !meetsMin
+                                          ? `Min ${formatPaiseInr(reward.minOrderPaise)}`
+                                          : 'Add dish to cart'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )
+                    ) : (
+                      <p className="text-[11px] text-stone-500">
+                        Verify via DPDP-consented OTP to earn points & unlock rewards on this table
+                        order.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Estimated GST Breakdown */}
                 <div className="rounded-2xl bg-white border border-stone-200/80 p-3.5 space-y-1.5 text-xs">
                   <div className="flex justify-between text-stone-600">
                     <span>Item Subtotal</span>
-                    <span>{formatPaiseInr(pricingPreview.subtotalPaise)}</span>
+                    <span>{formatPaiseInr(effectivePricing.subtotalPaise)}</span>
                   </div>
                   <div className="flex justify-between text-stone-500">
                     <span>Estimated GST (CGST + SGST)</span>
-                    <span>{formatPaiseInr(pricingPreview.taxPaise)}</span>
+                    <span>{formatPaiseInr(effectivePricing.taxPaise)}</span>
                   </div>
+                  {effectivePricing.discountPaise > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-medium">
+                      <span>Loyalty Reward Discount</span>
+                      <span>−{formatPaiseInr(effectivePricing.discountPaise)}</span>
+                    </div>
+                  )}
                   <div className="pt-1.5 border-t border-stone-200/70 flex justify-between font-semibold text-stone-900">
                     <span>Estimated Total</span>
-                    <span>{formatPaiseInr(pricingPreview.totalPaise)}</span>
+                    <span>{formatPaiseInr(effectivePricing.totalPaise)}</span>
                   </div>
                   <p className="text-[10px] text-stone-400">
                     Final total is verified strictly on the server when placing your order.
@@ -458,8 +636,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 {submitting
                   ? 'Placing order...'
                   : paymentMode === 'online'
-                    ? `Place & Pay Online • ${formatPaiseInr(pricingPreview.totalPaise)}`
-                    : `Send Order to Kitchen • ${formatPaiseInr(pricingPreview.totalPaise)}`}
+                    ? `Place & Pay Online • ${formatPaiseInr(effectivePricing.totalPaise)}`
+                    : `Send Order to Kitchen • ${formatPaiseInr(effectivePricing.totalPaise)}`}
               </button>
             </div>
           )}

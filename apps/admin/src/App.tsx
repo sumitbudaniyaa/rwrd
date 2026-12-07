@@ -13,6 +13,7 @@ import { DashboardOverview } from './screens/DashboardOverview.js';
 import { StaffManagementScreen } from './screens/StaffManagementScreen.js';
 import { MenuManagementScreen } from './screens/MenuManagementScreen.js';
 import { InventoryManagementScreen } from './screens/InventoryManagementScreen.js';
+import { LoyaltyManagementScreen } from './screens/LoyaltyManagementScreen.js';
 import { OrdersPage } from './screens/OrdersPage.js';
 import { SettingsScreen } from './screens/SettingsScreen.js';
 import { QrManagementScreen } from './screens/QrManagementScreen.js';
@@ -61,6 +62,7 @@ export const App: React.FC = () => {
                       <Route path="orders" element={<OrdersPage />} />
                       <Route path="menu" element={<MenuManagementScreen />} />
                       <Route path="inventory" element={<InventoryManagementScreen />} />
+                      <Route path="loyalty" element={<LoyaltyManagementScreen />} />
                       <Route path="qr" element={<QrManagementScreen />} />
                       <Route path="analytics" element={<AnalyticsScreen />} />
                       <Route path="settings" element={<SettingsScreen />} />
@@ -76,6 +78,7 @@ export const App: React.FC = () => {
                   <Route path="/admin/orders" element={<Navigate to="/orders" replace />} />
                   <Route path="/admin/menu" element={<Navigate to="/menu" replace />} />
                   <Route path="/admin/inventory" element={<Navigate to="/inventory" replace />} />
+                  <Route path="/admin/loyalty" element={<Navigate to="/loyalty" replace />} />
                   <Route path="/admin/qr" element={<Navigate to="/qr" replace />} />
                   <Route path="/admin/analytics" element={<Navigate to="/analytics" replace />} />
                   <Route path="/admin/settings" element={<Navigate to="/settings" replace />} />

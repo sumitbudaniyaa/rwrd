@@ -226,3 +226,21 @@ This document records the architectural and design decisions made for **TipTable
   - Positive: Pooled connections can never leak tenant context across requests; unset contexts fail closed (0 rows returned, `SQLSTATE 42501` on cross-tenant writes).
   - Positive: Nested same-tenant operations reuse a single transaction via `AsyncLocalStorage`, while mismatched cross-tenant switches throw `ForbiddenError` before reaching PostgreSQL.
   - Trade-off: Runtime database connections in production must use a non-superuser role inheriting `tiptable_app` (migrations run with table-owner privileges), and pre-auth/portal paths must explicitly declare `withSystemContext`.
+
+---
+
+## ADR-013: Per-Restaurant Keyed HMAC & DPDP Opt-In Isolation for Diner Loyalty (`M12-T01`)
+
+- **Status**: Accepted
+- **Date**: 2026-12-07
+- **Context**:
+  Enabling repeat-diner loyalty balances and synced dish favorites across QR visits requires phone-based identity verification via OTP while preserving India DPDP Act 2023 data minimization, strict multi-tenant isolation, and frictionless anonymous dining.
+- **Decision**:
+  1. Require explicit opt-in consent (`consentAccepted === true` with `dpdp-loyalty-v1`) before creating any `diner_otp_challenges` row or sending an SMS code.
+  2. Scope diner profiles strictly per tenant (`UNIQUE(restaurant_id, phone_hash)`) using keyed HMAC-SHA256 over `restaurantId + normalizedPhone` paired with AES-256-GCM ciphertext columns (`phone_ciphertext`, `phone_iv`, `phone_tag`) and masked display numbers (`phone_masked`).
+  3. Store guest dish favorites locally in `localStorage` before OTP sign-in and merge into `diner_favorites` only after consent + OTP verification.
+  4. Award spend + menu-item points strictly upon settlement (`paymentStatus === 'paid'`) via idempotent unique ledger keys `(order_id, entry_type)` and automatically claw back/refund points on order cancellation or webhook refunds.
+- **Consequences**:
+  - Positive: Diners visiting multiple venues can never be correlated across restaurants even by database administrators querying blind phone hashes.
+  - Positive: Self-service DPDP erasure permanently wipes personal identifiers, favorites, and OTP challenges while keeping anonymous GST order accounting intact.
+  - Trade-off: Points earned at Restaurant A are intentionally non-transferable to Restaurant B.

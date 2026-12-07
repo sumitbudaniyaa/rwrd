@@ -36,6 +36,12 @@ import type {
   AnalyticsMetricSummary,
   AnalyticsResponseDTO,
   StaffLeaderboardItem,
+  AdminLoyaltyOverviewResponseDTO,
+  CreateLoyaltyRewardInput,
+  LoyaltyProgramDTO,
+  LoyaltyRewardDTO,
+  UpdateLoyaltyProgramInput,
+  UpdateLoyaltyRewardInput,
 } from '@tiptable/shared';
 
 function buildAnalyticsQueryString(params?: {
@@ -1208,5 +1214,57 @@ export const api = {
         body: JSON.stringify(payload),
       },
     );
+  },
+
+  getLoyaltyOverview(restaurantId: string): Promise<AdminLoyaltyOverviewResponseDTO> {
+    return request<AdminLoyaltyOverviewResponseDTO>(`/admin/restaurants/${restaurantId}/loyalty`, {
+      method: 'GET',
+    });
+  },
+
+  updateLoyaltyProgram(
+    restaurantId: string,
+    payload: UpdateLoyaltyProgramInput,
+  ): Promise<{ program: LoyaltyProgramDTO }> {
+    return request<{ program: LoyaltyProgramDTO }>(
+      `/admin/restaurants/${restaurantId}/loyalty/program`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  createLoyaltyReward(
+    restaurantId: string,
+    payload: CreateLoyaltyRewardInput,
+  ): Promise<{ reward: LoyaltyRewardDTO }> {
+    return request<{ reward: LoyaltyRewardDTO }>(
+      `/admin/restaurants/${restaurantId}/loyalty/rewards`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  updateLoyaltyReward(
+    restaurantId: string,
+    rewardId: string,
+    payload: UpdateLoyaltyRewardInput,
+  ): Promise<{ reward: LoyaltyRewardDTO }> {
+    return request<{ reward: LoyaltyRewardDTO }>(
+      `/admin/restaurants/${restaurantId}/loyalty/rewards/${rewardId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  deleteLoyaltyReward(restaurantId: string, rewardId: string): Promise<void> {
+    return request<void>(`/admin/restaurants/${restaurantId}/loyalty/rewards/${rewardId}`, {
+      method: 'DELETE',
+    });
   },
 };

@@ -12,6 +12,7 @@ import { PageEventRepository } from '../repositories/pageEventRepository.js';
 import { tableSessionRepository } from '../repositories/tableSessionRepository.js';
 import { tableSessionService } from '../services/tableSessionService.js';
 import { orderService } from '../services/orderService.js';
+import { extractBearerToken, loyaltyService } from '../services/loyaltyService.js';
 import {
   ForbiddenError,
   ModuleNotIncludedError,
@@ -21,7 +22,11 @@ import {
 import { entitlementService } from '../services/entitlementService.js';
 import { decryptVpa } from '../services/crypto.js';
 import { mediaStorageService } from '../services/mediaStorageService.js';
-import { orderPlacementRateLimiter, tipIntentRateLimiter } from '../middleware/rateLimiter.js';
+import {
+  orderPlacementRateLimiter,
+  otpRateLimiter,
+  tipIntentRateLimiter,
+} from '../middleware/rateLimiter.js';
 import { logger } from '../utils/logger.js';
 import {
   DietaryTypeSchema,
@@ -34,7 +39,10 @@ import {
   CreateWaiterCallPublicSchema,
   JoinTableSessionPublicSchema,
   PlacePublicOrderSchema,
+  RequestDinerOtpSchema,
   ReviewTapRequestSchema,
+  ToggleDinerFavoriteSchema,
+  VerifyDinerOtpSchema,
   VerifyRazorpayPaymentSchema,
   buildUpiDeepLink,
 } from '@tiptable/shared';
@@ -578,7 +586,8 @@ publicRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const input = PlacePublicOrderSchema.parse(req.body);
-      const result = await orderService.placePublicOrder(input);
+      const dinerToken = extractBearerToken(req.headers.authorization);
+      const result = await orderService.placePublicOrder(input, dinerToken);
       res.status(result.idempotentReplay ? 200 : 201).json(result);
     } catch (error) {
       next(error);
@@ -667,6 +676,134 @@ publicRouter.post(
       const input = VerifyRazorpayPaymentSchema.parse(req.body);
       const verification = await orderService.verifyPublicRazorpayPayment(orderId, input);
       res.status(200).json(verification);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/public/loyalty/overview?token=...
+ * Returns restaurant loyalty program details, redeemable perks, and optional verified diner profile.
+ */
+publicRouter.get(
+  '/public/loyalty/overview',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const token =
+        typeof req.query.token === 'string' && req.query.token.trim() !== ''
+          ? req.query.token.trim()
+          : '';
+      if (!token) {
+        throw new ValidationError('QR token query parameter is required');
+      }
+      const dinerToken = extractBearerToken(req.headers.authorization);
+      const overview = await loyaltyService.getPublicOverview(token, dinerToken);
+      res.status(200).json(overview);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/public/loyalty/otp/request
+ * Requests an opt-in 6-digit phone verification OTP after requiring explicit DPDP Act 2023 consent.
+ */
+publicRouter.post(
+  '/public/loyalty/otp/request',
+  otpRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = RequestDinerOtpSchema.parse(req.body);
+      const result = await loyaltyService.requestOtp(input, req.ip);
+      res.status(201).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * POST /api/v1/public/loyalty/otp/verify
+ * Verifies a 6-digit OTP challenge, creates or updates the restaurant-scoped diner profile,
+ * syncs opt-in favorites, and returns a scoped diner JWT.
+ */
+publicRouter.post(
+  '/public/loyalty/otp/verify',
+  otpRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = VerifyDinerOtpSchema.parse(req.body);
+      const result = await loyaltyService.verifyOtp(input);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * GET /api/v1/public/loyalty/me?token=...
+ * Returns the authenticated diner's loyalty balance, favorites, and transaction ledger.
+ */
+publicRouter.get('/public/loyalty/me', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const token =
+      typeof req.query.token === 'string' && req.query.token.trim() !== ''
+        ? req.query.token.trim()
+        : '';
+    if (!token) {
+      throw new ValidationError('QR token query parameter is required');
+    }
+    const dinerToken = extractBearerToken(req.headers.authorization);
+    const profile = await loyaltyService.getAuthenticatedDinerProfile(token, dinerToken);
+    res.status(200).json({ profile });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/v1/public/loyalty/favorites/toggle
+ * Toggles a restaurant menu item favorite on the verified diner profile.
+ */
+publicRouter.post(
+  '/public/loyalty/favorites/toggle',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = ToggleDinerFavoriteSchema.parse(req.body);
+      const dinerToken = extractBearerToken(req.headers.authorization);
+      const result = await loyaltyService.toggleDinerFavorite(
+        input.token,
+        input.menuItemId,
+        dinerToken,
+      );
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * DELETE /api/v1/public/loyalty/me?token=...
+ * Executes DPDP Act 2023 self-service erasure of diner PII, favorites, OTP history, and loyalty wallet.
+ */
+publicRouter.delete(
+  '/public/loyalty/me',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const token =
+        typeof req.query.token === 'string' && req.query.token.trim() !== ''
+          ? req.query.token.trim()
+          : '';
+      if (!token) {
+        throw new ValidationError('QR token query parameter is required');
+      }
+      const dinerToken = extractBearerToken(req.headers.authorization);
+      const result = await loyaltyService.eraseAuthenticatedDinerProfile(token, dinerToken);
+      res.status(200).json(result);
     } catch (error) {
       next(error);
     }

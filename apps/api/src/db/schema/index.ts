@@ -18,3 +18,5 @@ export * from './menu';
 export * from './inventory';
 export * from './tableSessions';
 export * from './orders';
+export * from './loyalty';
+export * from './loyaltyTransactions';

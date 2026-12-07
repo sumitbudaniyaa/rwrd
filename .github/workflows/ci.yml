@@ -82,6 +82,7 @@ jobs:
       ADMIN_REFRESH_SECRET: ci_test_admin_refresh_secret_min_32_chars!
       PORTAL_JWT_SECRET: ci_test_portal_jwt_secret_min_32_characters_key!
       PORTAL_REFRESH_SECRET: ci_test_portal_refresh_secret_min_32_chars!
+      DINER_JWT_SECRET: ci_test_diner_loyalty_secret_min_32_characters_key!
       VPA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       S3_ENDPOINT: http://localhost:9000
       S3_BUCKET: tiptable-media

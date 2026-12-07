@@ -12,7 +12,9 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@tiptable/ui';
 import { CartProvider } from './context/CartContext.js';
+import { DinerLoyaltyProvider } from './context/DinerLoyaltyContext.js';
 import { RestaurantProvider } from './context/RestaurantContext.js';
+import { LoyaltyAuthModal } from './components/LoyaltyAuthModal.js';
 import { HomeScreen } from './screens/HomeScreen.js';
 import { MenuScreen } from './screens/MenuScreen.js';
 import { OrderTrackerScreen } from './screens/OrderTrackerScreen.js';
@@ -73,9 +75,12 @@ const RestaurantLayout: React.FC = () => {
 
   return (
     <RestaurantProvider>
-      <CartProvider token={token || ''}>
-        <Outlet />
-      </CartProvider>
+      <DinerLoyaltyProvider>
+        <CartProvider token={token || ''}>
+          <Outlet />
+          <LoyaltyAuthModal />
+        </CartProvider>
+      </DinerLoyaltyProvider>
     </RestaurantProvider>
   );
 };

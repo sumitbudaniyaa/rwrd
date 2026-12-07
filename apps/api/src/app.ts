@@ -26,6 +26,7 @@ import { adminInventoryRouter } from './routes/adminInventory.js';
 import { adminMediaRouter } from './routes/adminMedia.js';
 import { adminTablesRouter } from './routes/adminTables.js';
 import { adminOrdersRouter } from './routes/adminOrders.js';
+import { adminLoyaltyRouter } from './routes/adminLoyalty.js';
 import { authPortalRouter } from './routes/authPortal.js';
 import { portalRestaurantsRouter } from './routes/portalRestaurants.js';
 import { portalImpersonationRouter } from './routes/portalImpersonation.js';
@@ -180,6 +181,7 @@ export function createApp(): Express {
   app.use('/api/v1', adminInventoryRouter);
   app.use('/api/v1', adminTablesRouter);
   app.use('/api/v1', adminOrdersRouter);
+  app.use('/api/v1', adminLoyaltyRouter);
 
   // Portal Management Routes
   app.use('/api/v1', portalRestaurantsRouter);

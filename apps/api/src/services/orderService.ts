@@ -33,6 +33,7 @@ import { tableSessionRepository } from '../repositories/tableSessionRepository.j
 import { SYSTEM_ACTOR_ID } from './accountLifecycleService.js';
 import { auditService } from './auditService.js';
 import type { AuditActorContext } from './inventoryService.js';
+import { loyaltyService } from './loyaltyService.js';
 import { razorpayService } from './razorpayService.js';
 
 function computePayloadHash(payload: {
@@ -42,6 +43,8 @@ function computePayloadHash(payload: {
   paymentMode: string;
   guestName: string | null;
   guestNotes: string | null;
+  loyaltyDinerId?: string | null;
+  loyaltyRewardId?: string | null;
   items: Array<{
     menuItemId: string;
     quantity: number;
@@ -56,6 +59,8 @@ function computePayloadHash(payload: {
     paymentMode: payload.paymentMode,
     guestName: payload.guestName ?? null,
     guestNotes: payload.guestNotes ?? null,
+    ...(payload.loyaltyDinerId ? { loyaltyDinerId: payload.loyaltyDinerId } : {}),
+    ...(payload.loyaltyRewardId ? { loyaltyRewardId: payload.loyaltyRewardId } : {}),
     items: payload.items.map((item) => ({
       menuItemId: item.menuItemId,
       quantity: item.quantity,
@@ -118,7 +123,10 @@ export class OrderService {
   /**
    * Resolves a customer QR token, enforces ordering module access, and places or idempotently replays an order.
    */
-  async placePublicOrder(input: PlacePublicOrderInput): Promise<PlaceOrderResponse> {
+  async placePublicOrder(
+    input: PlacePublicOrderInput,
+    dinerToken?: string | null,
+  ): Promise<PlaceOrderResponse> {
     const resolved = await qrTokenRepository.findByToken(input.token);
     if (!resolved) {
       throw new NotFoundError(
@@ -133,6 +141,19 @@ export class OrderService {
       throw new BadRequestError('A valid active dining table QR token is required to order');
     }
 
+    const loyaltyProfile =
+      input.loyaltyRewardId || dinerToken
+        ? await loyaltyService.resolveOptionalDinerForRestaurant(
+            resolved.restaurant.id,
+            dinerToken ?? null,
+            true,
+          )
+        : null;
+
+    if (input.loyaltyRewardId && !loyaltyProfile) {
+      throw new BadRequestError('Verify your loyalty phone OTP before redeeming a reward');
+    }
+
     const requestHash = computePayloadHash({
       tableId: resolved.table.id,
       tableSessionId: null,
@@ -140,6 +161,8 @@ export class OrderService {
       paymentMode: input.paymentMode,
       guestName: input.guestName ?? null,
       guestNotes: input.guestNotes ?? null,
+      loyaltyDinerId: loyaltyProfile?.id ?? null,
+      loyaltyRewardId: input.loyaltyRewardId ?? null,
       items: input.items,
     });
 
@@ -162,6 +185,12 @@ export class OrderService {
       gstRateBps: env.ORDER_DEFAULT_GST_BPS,
       guestName: input.guestName ?? null,
       guestNotes: input.guestNotes ?? null,
+      ...(loyaltyProfile
+        ? {
+            loyaltyDinerId: loyaltyProfile.id,
+            loyaltyRewardId: input.loyaltyRewardId ?? null,
+          }
+        : {}),
       items: input.items,
       onMenuAvailabilityChanged: (changes) => {
         availabilityChanges.push(...changes);

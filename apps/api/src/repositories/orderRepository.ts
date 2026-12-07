@@ -3,6 +3,7 @@ import {
   ALLOWED_ORDER_STATUS_TRANSITIONS,
   CURRENCY,
   calculateOrderPricing,
+  computeLoyaltyRewardDiscountPaise,
   computeOrderLineTotalPaise,
   type CancelOrderInput,
   type DeductedIngredientSnapshot,
@@ -23,7 +24,10 @@ import { db, type Database } from '../db/index.js';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
 import {
   categories,
+  dinerLoyaltyProfiles,
   inventoryItems,
+  loyaltyRewards,
+  loyaltyTransactions,
   menuItems,
   modifierGroups,
   modifierOptions,
@@ -41,7 +45,13 @@ import {
   type OrderPaymentRow,
   type OrderRow,
 } from '../db/schema/index.js';
-import { ConflictError, NotFoundError, ValidationError } from '../errors/appError.js';
+import {
+  BadRequestError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../errors/appError.js';
+import { loyaltyRepository } from './loyaltyRepository.js';
 
 export interface MenuAvailabilityChange {
   menuItemId: string;
@@ -62,6 +72,8 @@ export interface PlaceOrderTransactionParams {
   gstRateBps: number;
   guestName: string | null;
   guestNotes: string | null;
+  loyaltyDinerId?: string | null;
+  loyaltyRewardId?: string | null;
   items: OrderItemInput[];
   onMenuAvailabilityChanged?: (changes: MenuAvailabilityChange[]) => void;
 }
@@ -140,6 +152,10 @@ function toOrderDTO(
     taxPaise: row.taxPaise,
     discountPaise: row.discountPaise,
     totalPaise: row.totalPaise,
+    loyaltyDinerId: row.loyaltyDinerId ?? null,
+    loyaltyRewardId: row.loyaltyRewardId ?? null,
+    loyaltyPointsRedeemed: row.loyaltyPointsRedeemed ?? 0,
+    loyaltyPointsEarned: row.loyaltyPointsEarned ?? 0,
     confirmedAt: row.confirmedAt ? row.confirmedAt.toISOString() : null,
     preparingAt: row.preparingAt ? row.preparingAt.toISOString() : null,
     readyAt: row.readyAt ? row.readyAt.toISOString() : null,
@@ -190,7 +206,7 @@ export class OrderRepository {
 
   private async lockRowsForUpdate(
     executor: Database,
-    tableName: 'menu_items' | 'inventory_items',
+    tableName: 'menu_items' | 'inventory_items' | 'diner_loyalty_profiles',
     restaurantId: string,
     sortedIds: string[],
   ): Promise<void> {
@@ -739,10 +755,107 @@ export class OrderRepository {
         }
       }
 
+      let discountPaise = 0;
+      let loyaltyDinerId: string | null = null;
+      let loyaltyRewardId: string | null = null;
+      let loyaltyPointsRedeemed = 0;
+      let redeemedDinerProfile: {
+        id: string;
+        pointsBalance: number;
+        lifetimePointsRedeemed: number;
+      } | null = null;
+      let appliedRewardMeta: { id: string; title: string; pointsCost: number } | null = null;
+
+      if (params.loyaltyDinerId) {
+        await this.lockRowsForUpdate(executor, 'diner_loyalty_profiles', params.restaurantId, [
+          params.loyaltyDinerId,
+        ]);
+        const [profile] = await executor
+          .select()
+          .from(dinerLoyaltyProfiles)
+          .where(
+            and(
+              eq(dinerLoyaltyProfiles.restaurantId, params.restaurantId),
+              eq(dinerLoyaltyProfiles.id, params.loyaltyDinerId),
+            ),
+          )
+          .limit(1);
+
+        if (!profile) {
+          throw new NotFoundError('Verified diner loyalty profile was not found');
+        }
+
+        loyaltyDinerId = profile.id;
+        redeemedDinerProfile = profile;
+
+        if (params.loyaltyRewardId) {
+          const [reward] = await executor
+            .select()
+            .from(loyaltyRewards)
+            .where(
+              and(
+                eq(loyaltyRewards.restaurantId, params.restaurantId),
+                eq(loyaltyRewards.id, params.loyaltyRewardId),
+                eq(loyaltyRewards.isActive, true),
+              ),
+            )
+            .limit(1);
+
+          if (!reward) {
+            throw new NotFoundError('Selected loyalty reward is unavailable or inactive');
+          }
+
+          if (profile.pointsBalance < reward.pointsCost) {
+            throw new ConflictError(
+              `Insufficient loyalty points: need ${reward.pointsCost} pts, available ${profile.pointsBalance} pts`,
+              'INSUFFICIENT_LOYALTY_POINTS',
+            );
+          }
+
+          const rawSubtotalPaise = preparedLines.reduce((sum, l) => sum + l.lineTotalPaise, 0);
+          if (rawSubtotalPaise < reward.minOrderPaise) {
+            throw new BadRequestError(
+              `This reward requires a minimum food subtotal of ₹${(reward.minOrderPaise / 100).toFixed(2)}`,
+            );
+          }
+
+          let freeItemUnitPricePaise: number | null = null;
+          if (reward.rewardType === 'free_item') {
+            const matchedLine = preparedLines.find(
+              (l) => reward.freeMenuItemId && l.menuItem.id === reward.freeMenuItemId,
+            );
+            if (!matchedLine) {
+              throw new BadRequestError(
+                'Selected free-item reward dish must be included in your order cart',
+              );
+            }
+            freeItemUnitPricePaise = matchedLine.unitBasePricePaise;
+          }
+
+          discountPaise = computeLoyaltyRewardDiscountPaise({
+            rewardType: reward.rewardType,
+            discountPaise: reward.discountPaise,
+            discountPercent: reward.discountPercent,
+            maxDiscountPaise: reward.maxDiscountPaise,
+            minOrderPaise: reward.minOrderPaise,
+            subtotalPaise: rawSubtotalPaise,
+            freeItemUnitPricePaise,
+          });
+
+          if (discountPaise <= 0) {
+            throw new BadRequestError('Selected loyalty reward does not apply to this order');
+          }
+
+          loyaltyRewardId = reward.id;
+          loyaltyPointsRedeemed = reward.pointsCost;
+          appliedRewardMeta = { id: reward.id, title: reward.title, pointsCost: reward.pointsCost };
+        }
+      }
+
       const pricing = calculateOrderPricing(
         preparedLines.map((l) => l.lineTotalPaise),
         params.gstRateBps,
-        0,
+        discountPaise,
       );
 
       await this.acquireAdvisoryLock(executor, `${params.restaurantId}:order_num`, 'seq');
@@ -779,11 +892,48 @@ export class OrderRepository {
           taxPaise: pricing.taxPaise,
           discountPaise: pricing.discountPaise,
           totalPaise: pricing.totalPaise,
+          ...(loyaltyDinerId
+            ? {
+                loyaltyDinerId,
+                loyaltyRewardId,
+                loyaltyPointsRedeemed,
+              }
+            : {}),
         })
         .returning();
 
       if (!createdOrder) {
         throw new Error('Failed to create order record');
+      }
+
+      if (redeemedDinerProfile && appliedRewardMeta && loyaltyPointsRedeemed > 0) {
+        const nextBalance = redeemedDinerProfile.pointsBalance - loyaltyPointsRedeemed;
+        await executor
+          .update(dinerLoyaltyProfiles)
+          .set({
+            pointsBalance: nextBalance,
+            lifetimePointsRedeemed:
+              redeemedDinerProfile.lifetimePointsRedeemed + loyaltyPointsRedeemed,
+            lastActivityAt: now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(dinerLoyaltyProfiles.restaurantId, params.restaurantId),
+              eq(dinerLoyaltyProfiles.id, redeemedDinerProfile.id),
+            ),
+          );
+
+        await executor.insert(loyaltyTransactions).values({
+          restaurantId: params.restaurantId,
+          dinerProfileId: redeemedDinerProfile.id,
+          orderId: createdOrder.id,
+          rewardId: appliedRewardMeta.id,
+          entryType: 'redeem_reward',
+          pointsDelta: -loyaltyPointsRedeemed,
+          balanceAfter: nextBalance,
+          description: `Redeemed "${appliedRewardMeta.title}" on order ${orderNumber}`,
+        });
       }
 
       const insertedItems = await executor
@@ -1145,6 +1295,21 @@ export class OrderRepository {
         return null;
       }
 
+      if (
+        existing.loyaltyDinerId &&
+        ((existing.loyaltyPointsRedeemed ?? 0) > 0 || (existing.loyaltyPointsEarned ?? 0) > 0)
+      ) {
+        await loyaltyRepository.reverseLoyaltyForOrderTx(executor, {
+          restaurantId,
+          orderId,
+          orderNumber: existing.orderNumber,
+          dinerProfileId: existing.loyaltyDinerId,
+          rewardId: existing.loyaltyRewardId ?? null,
+          pointsRedeemed: existing.loyaltyPointsRedeemed ?? 0,
+          pointsEarned: existing.loyaltyPointsEarned ?? 0,
+        });
+      }
+
       const [after] = await this.hydrateOrders(executor, restaurantId, [updated]);
       return { before: before!, after: after! };
     });
@@ -1333,9 +1498,22 @@ export class OrderRepository {
         .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
         .returning();
 
-      const [hydrated] = await this.hydrateOrders(executor, restaurantId, [
-        updatedOrder ?? existing,
-      ]);
+      let orderForHydration = updatedOrder ?? existing;
+      if (orderForHydration.loyaltyDinerId) {
+        const earned = await loyaltyRepository.awardPointsForPaidOrderTx(executor, {
+          restaurantId,
+          orderId: orderForHydration.id,
+          orderNumber: orderForHydration.orderNumber,
+          dinerProfileId: orderForHydration.loyaltyDinerId,
+          subtotalPaise: orderForHydration.subtotalPaise,
+          discountPaise: orderForHydration.discountPaise,
+        });
+        if (earned > 0) {
+          orderForHydration = { ...orderForHydration, loyaltyPointsEarned: earned };
+        }
+      }
+
+      const [hydrated] = await this.hydrateOrders(executor, restaurantId, [orderForHydration]);
       return hydrated ?? null;
     });
   }
@@ -1556,9 +1734,22 @@ export class OrderRepository {
         .where(and(eq(orders.id, params.orderId), eq(orders.restaurantId, restaurantId)))
         .returning();
 
-      const [hydrated] = await this.hydrateOrders(executor, restaurantId, [
-        updatedOrder ?? existing,
-      ]);
+      let orderForHydration = updatedOrder ?? existing;
+      if (orderForHydration.loyaltyDinerId) {
+        const earned = await loyaltyRepository.awardPointsForPaidOrderTx(executor, {
+          restaurantId,
+          orderId: orderForHydration.id,
+          orderNumber: orderForHydration.orderNumber,
+          dinerProfileId: orderForHydration.loyaltyDinerId,
+          subtotalPaise: orderForHydration.subtotalPaise,
+          discountPaise: orderForHydration.discountPaise,
+        });
+        if (earned > 0) {
+          orderForHydration = { ...orderForHydration, loyaltyPointsEarned: earned };
+        }
+      }
+
+      const [hydrated] = await this.hydrateOrders(executor, restaurantId, [orderForHydration]);
       return { order: hydrated!, alreadyCaptured: false };
     });
   }
@@ -1752,13 +1943,29 @@ export class OrderRepository {
         })
         .where(and(eq(orderPayments.id, paymentId), eq(orderPayments.restaurantId, restaurantId)));
 
-      await executor
+      const [refundedRow] = await executor
         .update(orders)
         .set({
           paymentStatus: 'refunded',
           updatedAt: now,
         })
-        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)));
+        .where(and(eq(orders.id, orderId), eq(orders.restaurantId, restaurantId)))
+        .returning();
+
+      if (
+        refundedRow?.loyaltyDinerId &&
+        ((refundedRow.loyaltyPointsRedeemed ?? 0) > 0 || (refundedRow.loyaltyPointsEarned ?? 0) > 0)
+      ) {
+        await loyaltyRepository.reverseLoyaltyForOrderTx(executor, {
+          restaurantId,
+          orderId: refundedRow.id,
+          orderNumber: refundedRow.orderNumber,
+          dinerProfileId: refundedRow.loyaltyDinerId,
+          rewardId: refundedRow.loyaltyRewardId ?? null,
+          pointsRedeemed: refundedRow.loyaltyPointsRedeemed ?? 0,
+          pointsEarned: refundedRow.loyaltyPointsEarned ?? 0,
+        });
+      }
 
       const refundedOrder = await this.findById(restaurantId, orderId);
       return {

@@ -818,3 +818,14 @@ CREATE TABLE payment_webhook_events (
 
 CREATE INDEX idx_payment_webhook_events_gateway_order ON payment_webhook_events(gateway_order_id);
 ```
+
+### 3.29 `loyalty_programs`, `loyalty_rewards`, `diner_loyalty_profiles`, `diner_otp_challenges`, `diner_favorites`, & `loyalty_transactions` (`M12-T01`)
+
+Opt-in DPDP Act 2023-compliant diner loyalty, favorites, and repeat-diner perk tables strictly isolated per restaurant with PostgreSQL `FORCE ROW LEVEL SECURITY` (`0015_fat_overlord.sql`), accompanied by loyalty attribution columns on `orders` (`loyalty_diner_id`, `loyalty_reward_id`, `loyalty_points_redeemed`, `loyalty_points_earned`):
+
+- **`loyalty_programs`**: Per-tenant rules (`is_enabled`, `points_per_100_inr`, `welcome_bonus_points`, `point_expiry_days`, `consent_notice_version`, `updated_by_user_id`).
+- **`loyalty_rewards`**: Admin-configured perks (`fixed_discount`, `percent_discount` + `max_discount_paise`, `free_item` linked to `menu_items`, `points_cost`, `min_order_paise`, `is_active`).
+- **`diner_loyalty_profiles`**: Strictly venue-scoped verified diner balances (`UNIQUE(restaurant_id, phone_hash)`) encrypting phone numbers at rest via AES-256-GCM (`phone_ciphertext`, `phone_iv`, `phone_tag`) paired with tenant-scoped HMAC-SHA256 `phone_hash`, `phone_masked`, explicit DPDP consent metadata (`dpdp_consent_version`, `dpdp_consent_recorded_at`, `dpdp_consent_ip_hash`), `points_balance`, `lifetime_points_earned`, `lifetime_points_redeemed`, and `visit_count`. Deleting the profile permanently cascades favorites, transactions, and challenges while preserving anonymous order totals (`orders.loyalty_diner_id ON DELETE SET NULL`).
+- **`diner_otp_challenges`**: Short-lived 6-digit CSPRNG challenges storing HMAC-hashed OTPs (`otp_hash`), `attempts`, `max_attempts`, `expires_at`, and DPDP consent timestamp.
+- **`diner_favorites`**: `UNIQUE(restaurant_id, diner_profile_id, menu_item_id)` storing synced guest dish favorites.
+- **`loyalty_transactions`**: Immutable point ledger (`earn_order`, `redeem_reward`, `welcome_bonus`, `refund_clawback`, `redemption_refund`, `admin_adjust`) enforcing `UNIQUE(order_id, entry_type) WHERE order_id IS NOT NULL` for atomic idempotency.

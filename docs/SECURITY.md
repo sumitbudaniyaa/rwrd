@@ -56,7 +56,8 @@ TipTable is engineered to comply fully with India's **Digital Personal Data Prot
    - When an admin adds a staff member, the system mandates recording an explicit consent timestamp (`consent_recorded_at`).
    - Staff have the right to request deletion; upon deletion, staff records are soft-deleted, photos purged from storage, and VPAs cleared.
 2. **Customer Data Minimization**:
-   - Diners scanning QR codes are never asked to register, log in, or provide phone numbers or email addresses.
+   - Diners scanning QR codes remain completely anonymous for ordering, table calls, and tipping unless they explicitly opt in to the venue's **Loyalty & Perks** program (`ordering` module required).
+   - Opt-in loyalty enrollment mandates an explicit DPDP Act 2023 consent checkbox (`dpdp_consent_recorded_at`, `dpdp_consent_version`, HMAC-hashed IP) before issuing an OTP challenge. Diner phone numbers are AES-256-GCM encrypted at rest, indexed per-tenant via keyed HMAC-SHA256 (`restaurant_id + normalizedPhone` to forbid cross-restaurant correlation), and removable on demand via self-service `DELETE /public/loyalty/me`.
    - Tip intents record only timestamp, waiter ID, amount, and coarse device metadata (OS and browser family). No IP addresses or fingerprint hashes are persisted in `tip_intents`.
 3. **Data Retention & Pruning**:
    - `tip_intents` and `page_events` are retained for a rolling 180 days for analytics and then aggregated into monthly rollups. Raw records older than 180 days are pruned by background jobs.

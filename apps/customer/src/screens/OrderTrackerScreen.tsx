@@ -378,10 +378,31 @@ export const OrderTrackerScreen: React.FC = () => {
                     <span>CGST + SGST ({(order.gstRateBps / 100).toFixed(1)}%)</span>
                     <span>{formatPaiseInr(order.taxPaise)}</span>
                   </div>
+                  {order.discountPaise > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-medium">
+                      <span>Loyalty Reward Discount</span>
+                      <span>−{formatPaiseInr(order.discountPaise)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-xs font-semibold text-stone-900 pt-1">
                     <span>Total</span>
                     <span>{formatPaiseInr(order.totalPaise)}</span>
                   </div>
+                  {((order.loyaltyPointsRedeemed ?? 0) > 0 ||
+                    (order.loyaltyPointsEarned ?? 0) > 0) && (
+                    <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                      {(order.loyaltyPointsRedeemed ?? 0) > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                          −{order.loyaltyPointsRedeemed} pts redeemed
+                        </span>
+                      )}
+                      {(order.loyaltyPointsEarned ?? 0) > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-800">
+                          +{order.loyaltyPointsEarned} pts earned
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {canPayOnline && (

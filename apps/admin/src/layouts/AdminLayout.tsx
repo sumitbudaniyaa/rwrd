@@ -103,6 +103,13 @@ export const AdminLayout: React.FC = () => {
               location.pathname.startsWith('/inventory') ||
               location.pathname.startsWith('/admin/inventory'),
           },
+          {
+            label: 'Loyalty',
+            path: '/loyalty',
+            active:
+              location.pathname.startsWith('/loyalty') ||
+              location.pathname.startsWith('/admin/loyalty'),
+          },
         ]
       : []),
     {

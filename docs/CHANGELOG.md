@@ -6,6 +6,20 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-07 - Diner Favorites, Loyalty Points & Repeat-Diner Perks (`M12-T01`)
+
+- **Shared Schemas, Env Config & Drizzle RLS Migration**:
+  - Created `packages/shared/src/schemas/loyalty.ts` (re-exported from `packages/shared/src/index.ts`, extending `orders.ts`) defining phone E.164 normalization/masking, DPDP consent schemas, `computeLoyaltyRewardDiscountPaise`, `computeOrderEarnedPoints`, loyalty DTOs, and reward creation/update Zod schemas.
+  - Added `DINER_JWT_SECRET`, `DINER_JWT_EXPIRES_IN`, `LOYALTY_OTP_TTL_SECONDS`, `LOYALTY_OTP_MAX_ATTEMPTS`, `RATE_LIMIT_OTP_MAX`, `RATE_LIMIT_OTP_WINDOW_MS`, `SMS_PROVIDER`, `SMS_WEBHOOK_URL`, and `SMS_WEBHOOK_AUTH_TOKEN` to `apps/api/src/config/env.ts`, `.env.example`, `.github/workflows/ci.yml`, and `docs/ENV.md`.
+  - Created `apps/api/src/db/schema/loyalty.ts`, `apps/api/src/db/schema/loyaltyTransactions.ts`, updated `apps/api/src/db/schema/orders.ts` (`loyalty_diner_id`, `loyalty_reward_id`, `loyalty_points_redeemed`, `loyalty_points_earned`), generated `apps/api/src/db/migrations/0015_fat_overlord.sql` with PostgreSQL `ENABLE/FORCE ROW LEVEL SECURITY` on all 6 loyalty tables, and executed `pnpm db:migrate` against local PostgreSQL.
+- **Opt-In OTP Service, Transactional Order Accounting & Admin/Public Routes (`apps/api`)**:
+  - Created `otpProviderService.ts`, `loyaltyRepository.ts`, `loyaltyService.ts`, `adminLoyalty.ts`, `otpRateLimiter` in `rateLimiter.ts`, and public loyalty endpoints in `apps/api/src/routes/public.ts` with AES-256-GCM phone encryption, tenant-scoped HMAC blind indexing, timing-safe OTP verification, and self-service DPDP profile erasure (`DINER_LOYALTY_ERASED_DPDP`).
+  - Integrated atomic reward redemption (`fixed_discount`, `percent_discount`, `free_item`), idempotent settlement points accrual (`awardPointsForPaidOrderTx`), and cancellation/refund clawbacks (`reverseLoyaltyForOrderTx`) across `orderRepository.ts` and `orderService.ts`.
+- **Customer Wallet, Favorites & Admin Loyalty UI (`apps/customer` & `apps/admin`)**:
+  - Created `apps/customer/src/context/DinerLoyaltyContext.tsx` & `apps/customer/src/components/LoyaltyAuthModal.tsx`, added `♥` favorite toggles/filters & dish point badges to `MenuScreen.tsx`, added repeat-diner perk redemption to `CartCheckoutDrawer.tsx`, and added loyalty wallet triggers/badges to `HomeScreen.tsx` and `OrderTrackerScreen.tsx`.
+  - Created `apps/admin/src/screens/LoyaltyManagementScreen.tsx` (`/loyalty` route + nav item in `AdminLayout.tsx`, gated behind `ordering` entitlement with `<ModuleLockedCard moduleKey="ordering" />`).
+  - Added tests across `packages/shared/tests/loyalty.test.ts`, `apps/api/tests/loyalty.test.ts`, `apps/api/tests/rls.test.ts`, `apps/customer/tests/loyalty.test.tsx`, and `apps/admin/tests/loyaltyManagement.test.tsx`, and updated `DATA_MODEL.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DECISIONS.md`, `ENV.md`, `TODO.md`, and `CHANGELOG.md`.
+
 ### 2026-12-04 - Unified Revenue, Ordering, Tipping & Leaderboard Analytics (`M11-T03`)
 
 - **Shared Analytics DTOs & SLA Threshold Config**:

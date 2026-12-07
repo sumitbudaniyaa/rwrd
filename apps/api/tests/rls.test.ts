@@ -279,4 +279,25 @@ describe('PostgreSQL FORCE RLS & Context Guardrails (M7-T94)', () => {
       'CREATE POLICY "tenant_isolation_policy" ON "payment_webhook_events"',
     );
   });
+
+  it('enforces ENABLE + FORCE ROW LEVEL SECURITY across all 6 loyalty and diner privacy tables in migration 0015', () => {
+    const migrationPath = path.resolve(__dirname, '../src/db/migrations/0015_fat_overlord.sql');
+    expect(fs.existsSync(migrationPath)).toBe(true);
+
+    const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
+    const loyaltyTables = [
+      'loyalty_programs',
+      'loyalty_rewards',
+      'diner_loyalty_profiles',
+      'diner_otp_challenges',
+      'diner_favorites',
+      'loyalty_transactions',
+    ];
+
+    for (const table of loyaltyTables) {
+      expect(migrationSql).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`);
+      expect(migrationSql).toContain(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;`);
+      expect(migrationSql).toContain(`CREATE POLICY "tenant_isolation_policy" ON "${table}"`);
+    }
+  });
 });

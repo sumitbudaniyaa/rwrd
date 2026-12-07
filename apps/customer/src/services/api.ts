@@ -11,11 +11,17 @@ import type {
   PlaceOrderResponse,
   PlacePublicOrderInput,
   ProblemDetails,
+  PublicLoyaltyOverviewDTO,
+  RequestDinerOtpInput,
+  RequestDinerOtpResponseDTO,
   ResolveTokenResponse,
   ReviewTapRequest,
   StaffPublic,
   TableSessionDTO,
   TipIntentResponse,
+  ToggleDinerFavoriteInput,
+  VerifyDinerOtpInput,
+  VerifyDinerOtpResponseDTO,
   VerifyRazorpayPaymentInput,
   VerifyRazorpayPaymentResponse,
   WaiterCallDTO,
@@ -195,9 +201,13 @@ export const api = {
   /**
    * Submits an idempotent dine-in customer order (totals calculated strictly on server).
    */
-  placeOrder: (input: PlacePublicOrderInput): Promise<PlaceOrderResponse> => {
+  placeOrder: (
+    input: PlacePublicOrderInput,
+    dinerToken?: string | null,
+  ): Promise<PlaceOrderResponse> => {
     return request<PlaceOrderResponse>('/api/v1/public/orders', {
       method: 'POST',
+      ...(dinerToken ? { headers: { Authorization: `Bearer ${dinerToken}` } } : {}),
       body: JSON.stringify(input),
     });
   },
@@ -245,6 +255,71 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify(input),
+      },
+    );
+  },
+
+  /**
+   * Retrieves loyalty program configuration, active perks, and verified diner profile.
+   */
+  getLoyaltyOverview: (
+    token: string,
+    dinerToken?: string | null,
+  ): Promise<PublicLoyaltyOverviewDTO> => {
+    return request<PublicLoyaltyOverviewDTO>(
+      `/api/v1/public/loyalty/overview?token=${encodeURIComponent(token)}`,
+      {
+        ...(dinerToken ? { headers: { Authorization: `Bearer ${dinerToken}` } } : {}),
+      },
+    );
+  },
+
+  /**
+   * Requests a DPDP Act 2023 consented phone verification OTP challenge.
+   */
+  requestLoyaltyOtp: (input: RequestDinerOtpInput): Promise<RequestDinerOtpResponseDTO> => {
+    return request<RequestDinerOtpResponseDTO>('/api/v1/public/loyalty/otp/request', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /**
+   * Verifies a 6-digit OTP and returns a scoped diner loyalty session token.
+   */
+  verifyLoyaltyOtp: (input: VerifyDinerOtpInput): Promise<VerifyDinerOtpResponseDTO> => {
+    return request<VerifyDinerOtpResponseDTO>('/api/v1/public/loyalty/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /**
+   * Toggles a menu item favorite on an authenticated diner profile.
+   */
+  toggleLoyaltyFavorite: (
+    input: ToggleDinerFavoriteInput,
+    dinerToken: string,
+  ): Promise<{ isFavorite: boolean; favoriteMenuItemIds: string[] }> => {
+    return request<{ isFavorite: boolean; favoriteMenuItemIds: string[] }>(
+      '/api/v1/public/loyalty/favorites/toggle',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${dinerToken}` },
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  /**
+   * Executes DPDP Act 2023 self-service erasure of diner loyalty PII & favorites.
+   */
+  eraseLoyaltyProfile: (token: string, dinerToken: string): Promise<{ deleted: true }> => {
+    return request<{ deleted: true }>(
+      `/api/v1/public/loyalty/me?token=${encodeURIComponent(token)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${dinerToken}` },
       },
     );
   },

@@ -53,6 +53,12 @@ const EnvSchema = z.object({
     .string()
     .min(32, 'PORTAL_REFRESH_SECRET must be at least 32 characters long'),
   PORTAL_REFRESH_EXPIRES_IN: z.string().default('24h'),
+  DINER_JWT_SECRET: z
+    .string()
+    .min(32, 'DINER_JWT_SECRET must be at least 32 characters long')
+    .optional()
+    .or(z.literal('')),
+  DINER_JWT_EXPIRES_IN: z.string().default('30d'),
 
   // VPA Master Encryption Key (32-byte hex for AES-256-GCM)
   VPA_ENCRYPTION_KEY: z
@@ -92,6 +98,15 @@ const EnvSchema = z.object({
   RATE_LIMIT_INTENT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
   RATE_LIMIT_ORDER_MAX: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_ORDER_WINDOW_MS: z.coerce.number().int().positive().default(60000),
+  RATE_LIMIT_OTP_MAX: z.coerce.number().int().positive().default(5),
+  RATE_LIMIT_OTP_WINDOW_MS: z.coerce.number().int().positive().default(600000),
+
+  // Diner Loyalty & OTP Delivery (M12-T01)
+  LOYALTY_OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(1800).default(300),
+  LOYALTY_OTP_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),
+  SMS_PROVIDER: z.enum(['dev_console', 'webhook', 'disabled']).default('dev_console'),
+  SMS_WEBHOOK_URL: z.string().url().optional().or(z.literal('')),
+  SMS_WEBHOOK_AUTH_TOKEN: z.string().trim().optional().or(z.literal('')),
 
   // Real-Time Event Hub (Socket.IO)
   SOCKET_IO_PATH: z.string().trim().min(1).default('/socket.io'),

@@ -166,6 +166,26 @@ export const orderPlacementRateLimiter = createRateLimiter({
   keyPrefix: 'public-order',
 });
 
+/** Opt-in diner loyalty OTP issuance & verification rate limiter */
+export const otpRateLimiter = createRateLimiter({
+  windowMs: env.RATE_LIMIT_OTP_WINDOW_MS,
+  max: env.RATE_LIMIT_OTP_MAX,
+  keyPrefix: 'loyalty-otp',
+  keyGenerator: (req) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown-client';
+    const bodyPhone =
+      typeof (req.body as { phone?: unknown } | undefined)?.phone === 'string'
+        ? (req.body as { phone: string }).phone.replace(/\s+/g, '')
+        : '';
+    const bodyChallenge =
+      typeof (req.body as { challengeId?: unknown } | undefined)?.challengeId === 'string'
+        ? (req.body as { challengeId: string }).challengeId
+        : '';
+    const suffix = bodyPhone || bodyChallenge || 'anon';
+    return `${ip}:${suffix}`;
+  },
+});
+
 /** Helper to reset memory store in tests */
 export function clearRateLimitMemoryStore(): void {
   memoryStore.clear();
