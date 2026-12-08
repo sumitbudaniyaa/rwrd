@@ -1,9 +1,9 @@
 /**
- * TipTable k6 Load Test — Peak Service QR Ordering & Multi-Branch Switching (M12-T03)
+ * TipTable k6 Load Test — Peak Service QR Ordering & Health Verification
  *
- * Models concurrent dining-service traffic alongside owner/manager branch-switching load:
+ * Models concurrent dining-service traffic alongside standalone admin health probes:
  *   1. Diner flow: QR resolution -> Menu catalog browse -> Idempotent order submit -> Tracker poll
- *   2. Admin flow: Branch list enumeration -> CSRF-protected /switch-branch JWT rotation
+ *   2. Operations probe: Health endpoint verification
  *
  * Run against local or staging environment:
  *   k6 run \
@@ -11,9 +11,6 @@
  *     -e QR_TOKEN=your-table-token \
  *     -e RESTAURANT_ID=your-restaurant-uuid \
  *     -e MENU_ITEM_ID=your-menu-item-uuid \
- *     -e ADMIN_JWT=your-owner-jwt \
- *     -e HOME_BRANCH_ID=branch-a-uuid \
- *     -e TARGET_BRANCH_ID=branch-b-uuid \
  *     load-tests/ordering-and-branches.js
  */
 import http from 'k6/http';
@@ -23,16 +20,12 @@ import { Rate, Trend } from 'k6/metrics';
 const menuLatency = new Trend('menu_latency', true);
 const orderLatency = new Trend('order_latency', true);
 const sessionPollLatency = new Trend('session_poll_latency', true);
-const branchSwitchLatency = new Trend('branch_switch_latency', true);
-const errorRate = new Rate('ordering_branch_errors');
+const errorRate = new Rate('ordering_flow_errors');
 
 const BASE_URL = (__ENV.BASE_URL || 'http://localhost:4000').replace(/\/+$/, '');
 const QR_TOKEN = __ENV.QR_TOKEN || 'demo-table-token';
 const RESTAURANT_ID = __ENV.RESTAURANT_ID || '11111111-1111-4111-8111-111111111111';
 const MENU_ITEM_ID = __ENV.MENU_ITEM_ID || '';
-const ADMIN_JWT = __ENV.ADMIN_JWT || '';
-const HOME_BRANCH_ID = __ENV.HOME_BRANCH_ID || RESTAURANT_ID;
-const TARGET_BRANCH_ID = __ENV.TARGET_BRANCH_ID || '';
 
 export const options = {
   scenarios: {
@@ -47,9 +40,9 @@ export const options = {
       ],
       gracefulRampDown: '10s',
     },
-    admin_branch_switching: {
+    api_health_probe: {
       executor: 'constant-vus',
-      exec: 'adminBranchSwitchFlow',
+      exec: 'healthProbeFlow',
       vus: 5,
       duration: '1m20s',
     },
@@ -60,8 +53,7 @@ export const options = {
     menu_latency: ['p(95)<200'],
     order_latency: ['p(95)<300'],
     session_poll_latency: ['p(95)<200'],
-    branch_switch_latency: ['p(95)<250'],
-    ordering_branch_errors: ['rate<0.01'],
+    ordering_flow_errors: ['rate<0.01'],
   },
 };
 
@@ -117,54 +109,9 @@ export function dinerServiceFlow() {
   sleep(1);
 }
 
-let activeBranchJwt = ADMIN_JWT;
-
-export function adminBranchSwitchFlow() {
-  if (!activeBranchJwt) {
-    // Fallback lightweight health check if running script without seeded admin credentials
-    const healthRes = http.get(`${BASE_URL}/healthz`);
-    check(healthRes, { 'healthz 200': (r) => r.status === 200 });
-    errorRate.add(healthRes.status === 200 ? 0 : 1);
-    sleep(1);
-    return;
-  }
-
-  const listRes = http.get(`${BASE_URL}/api/v1/admin/auth/branches`, {
-    headers: { Authorization: `Bearer ${activeBranchJwt}` },
-  });
-  const listOk = check(listRes, {
-    'branch directory returns 200': (r) => r.status === 200,
-  });
-
-  let switchOk = true;
-  if (TARGET_BRANCH_ID) {
-    const destinationId = __ITER % 2 === 0 ? TARGET_BRANCH_ID : HOME_BRANCH_ID;
-    const switchRes = http.post(
-      `${BASE_URL}/api/v1/admin/auth/switch-branch`,
-      JSON.stringify({ targetRestaurantId: destinationId }),
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${activeBranchJwt}`,
-        },
-      },
-    );
-    branchSwitchLatency.add(switchRes.timings.duration);
-    switchOk = check(switchRes, {
-      'branch switch returns 200': (r) => r.status === 200,
-    });
-    if (switchRes.status === 200) {
-      try {
-        const body = JSON.parse(switchRes.body);
-        if (body.accessToken) {
-          activeBranchJwt = body.accessToken;
-        }
-      } catch {
-        // Ignore parse failure; checked above
-      }
-    }
-  }
-
-  errorRate.add(listOk && switchOk ? 0 : 1);
+export function healthProbeFlow() {
+  const healthRes = http.get(`${BASE_URL}/healthz`);
+  check(healthRes, { 'healthz 200': (r) => r.status === 200 });
+  errorRate.add(healthRes.status === 200 ? 0 : 1);
   sleep(1);
 }

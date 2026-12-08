@@ -1,6 +1,4 @@
 export * from './restaurants';
-export * from './restaurantGroups';
-export * from './restaurantGroupMemberships';
 export * from './restaurantUsers';
 export * from './platformUsers';
 export * from './sessions';

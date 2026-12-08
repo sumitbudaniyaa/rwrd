@@ -5,10 +5,8 @@ import { eq, and, ilike, isNull, asc, desc, sql, or, gte, lt, type SQL } from 'd
 import {
   isValidGoogleReviewUrl,
   normalizeEnabledModules,
-  PortalLinkRestaurantGroupSchema,
   UpdateTenantEntitlementsSchema,
 } from '@tiptable/shared';
-import { branchRepository } from '../repositories/branchRepository.js';
 import { withSystemContext, withTenantContext } from '../db/rls.js';
 import {
   restaurants,
@@ -904,67 +902,6 @@ portalRestaurantsRouter.put(
         message: `Updated modules for restaurant (${result.customPlanName})`,
         ...result,
       });
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-/**
- * GET /api/v1/portal/groups
- * Lists multi-branch hospitality groups and their constituent outlets for Company Portal operators.
- */
-portalRestaurantsRouter.get(
-  '/portal/groups',
-  requireAuth('portal'),
-  requireRole(['super_admin', 'support', 'finance']),
-  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const groups = await branchRepository.listGroupsForPortal();
-      res.status(200).json({ groups });
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-/**
- * POST /api/v1/portal/restaurants/:id/group-link
- * Links a restaurant outlet to an existing or newly created hospitality group without sharing subscriptions.
- */
-portalRestaurantsRouter.post(
-  '/portal/restaurants/:id/group-link',
-  requireAuth('portal'),
-  requireRole(['super_admin']),
-  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const { id } = req.params;
-      if (!id || !UuidSchema.safeParse(id).success) {
-        throw new ValidationError('Invalid restaurant UUID parameter');
-      }
-      const input = PortalLinkRestaurantGroupSchema.parse(req.body);
-      const outcome = await branchRepository.portalLinkRestaurantToGroup({
-        restaurantId: id,
-        input,
-      });
-
-      await auditService.record({
-        restaurantId: id,
-        actorId: req.user!.id,
-        actorType: 'platform_user',
-        action: 'PORTAL_RESTAURANT_GROUP_LINKED',
-        entityType: 'restaurant',
-        entityId: id,
-        afterState: {
-          groupId: outcome.group.id,
-          groupName: outcome.group.name,
-          membershipsSynced: outcome.membershipsSynced,
-        },
-        ipAddress: req.ip,
-        userAgent: req.get('user-agent'),
-      });
-
-      res.status(200).json(outcome);
     } catch (error) {
       next(error);
     }

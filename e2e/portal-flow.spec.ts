@@ -1,13 +1,12 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Portal Platform Operations & Multi-Branch Group Linking Flow (Desktop 1280px)', () => {
+test.describe('Portal Platform Operations Flow (Desktop 1280px)', () => {
   test.use({
     viewport: { width: 1280, height: 800 },
   });
 
   const tenantRestaurantId = '11111111-1111-4111-8111-111111111111';
   const siblingRestaurantId = '22222222-2222-4222-8222-222222222222';
-  const groupId = '10000000-0000-4000-8000-000000000001';
 
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -104,7 +103,6 @@ test.describe('Portal Platform Operations & Multi-Branch Group Linking Flow (Des
           restaurants: [
             {
               id: tenantRestaurantId,
-              groupId,
               name: 'The Bombay Canteen',
               slug: 'the-bombay-canteen',
               logoUrl: null,
@@ -126,7 +124,6 @@ test.describe('Portal Platform Operations & Multi-Branch Group Linking Flow (Des
             },
             {
               id: siblingRestaurantId,
-              groupId,
               name: 'O Pedro',
               slug: 'o-pedro-bkc',
               logoUrl: null,
@@ -148,24 +145,6 @@ test.describe('Portal Platform Operations & Multi-Branch Group Linking Flow (Des
             },
           ],
           pagination: { limit: 50, offset: 0, count: 2 },
-        }),
-      });
-    });
-
-    await page.route('**/api/v1/portal/groups*', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          groups: [
-            {
-              id: groupId,
-              name: 'Hunger Inc Hospitality',
-              slug: 'hunger-inc-hospitality',
-              outletCount: 2,
-              memberCount: 2,
-            },
-          ],
         }),
       });
     });

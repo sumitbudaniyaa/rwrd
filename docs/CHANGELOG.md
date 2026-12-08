@@ -6,6 +6,16 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-08 - Standalone Store Simplification (`M13-T03`)
+
+- **Schema & Forward Migration (`apps/api`, `@tiptable/shared`)**:
+  - Removed `packages/shared/src/schemas/branches.ts`, `packages/shared/tests/branches.test.ts`, `apps/api/src/db/schema/restaurantGroups.ts`, `apps/api/src/db/schema/restaurantGroupMemberships.ts`, and `restaurants.groupId`.
+  - Generated and applied forward Drizzle migration `0018_great_the_fury.sql` (`pnpm db:migrate`), dropping `restaurants.group_id`, `restaurant_group_memberships`, and `restaurant_groups` while keeping strict standalone store (`restaurants` + `subscriptions` 1:1) PostgreSQL `FORCE ROW LEVEL SECURITY` intact across all 33 tenant tables.
+- **API & Admin Cleanup (`apps/api`, `apps/admin`)**:
+  - Deleted `branchRepository.ts`, `adminBranches.ts`, and `multiBranch.test.ts`; removed `/admin/auth/branches`, `/admin/auth/switch-branch`, `/admin/branches`, `/portal/groups`, `/portal/restaurants/:id/group-link`, and `AuthService.switchBranch`.
+  - Deleted `apps/admin/src/components/BranchSwitcher.tsx` and `apps/admin/tests/branchSwitching.test.tsx`; removed header `<BranchSwitcher />`, `AuthContext.switchBranch`, and branch client methods in `apps/admin/src/services/api.ts`.
+  - Updated `enterpriseSecurityAudit.test.ts`, `rls.test.ts`, API test fixtures, `e2e/admin-flow.spec.ts`, `e2e/portal-flow.spec.ts`, `load-tests/ordering-and-branches.js`, and documentation (`ARCHITECTURE.md`, `API.md`, `DATA_MODEL.md`, `SECURITY.md`, `TODO.md`, `CHANGELOG.md`).
+
 ### 2026-12-08 - Admin Sidebar & Header Chrome Cleanup (`M13-T02`)
 
 - **Admin Navigation & Header Cleanup (`apps/admin`)**:

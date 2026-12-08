@@ -32,10 +32,6 @@ import type {
   OrderItemKitchenStatus,
   OrderPaymentProvider,
   RecordSplitPaymentsInput,
-  BranchOutletSummaryDTO,
-  CreateBranchOutletInput,
-  ListBranchesResponseDTO,
-  SwitchBranchResponseDTO,
   AnalyticsDailyTimelinePoint,
   AnalyticsExportType,
   AnalyticsMetricSummary,
@@ -1293,32 +1289,6 @@ export const api = {
   deleteLoyaltyReward(restaurantId: string, rewardId: string): Promise<void> {
     return request<void>(`/admin/restaurants/${restaurantId}/loyalty/rewards/${rewardId}`, {
       method: 'DELETE',
-    });
-  },
-
-  getBranches(): Promise<ListBranchesResponseDTO> {
-    return request<ListBranchesResponseDTO>('/admin/auth/branches', {
-      method: 'GET',
-    });
-  },
-
-  switchBranch(targetRestaurantId: string): Promise<SwitchBranchResponseDTO> {
-    return request<SwitchBranchResponseDTO>('/admin/auth/switch-branch', {
-      method: 'POST',
-      body: JSON.stringify({ targetRestaurantId }),
-    });
-  },
-
-  createBranchOutlet(payload: CreateBranchOutletInput): Promise<{
-    group: { id: string; name: string; slug: string };
-    branch: BranchOutletSummaryDTO;
-  }> {
-    return request<{
-      group: { id: string; name: string; slug: string };
-      branch: BranchOutletSummaryDTO;
-    }>('/admin/branches', {
-      method: 'POST',
-      body: JSON.stringify(payload),
     });
   },
 };

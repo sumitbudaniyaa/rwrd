@@ -29,7 +29,6 @@ describe('M12-T03 Enterprise OWASP Top-10 & RLS Security Audit', () => {
 
   const restaurantBFixture: Restaurant = {
     id: restaurantBId,
-    groupId: null,
     name: 'Audit Bistro Bandra',
     slug: 'audit-bistro-bandra',
     logoUrl: null,
@@ -96,11 +95,6 @@ describe('M12-T03 Enterprise OWASP Top-10 & RLS Security Audit', () => {
         .set('Authorization', `Bearer ${portalSuperAdminToken}`);
       expect(portalOnAdminMe.status).toBe(401);
 
-      const portalOnBranches = await request(app)
-        .get('/api/v1/admin/auth/branches')
-        .set('Authorization', `Bearer ${portalSuperAdminToken}`);
-      expect(portalOnBranches.status).toBe(401);
-
       const adminOnPortal = await request(app)
         .get('/api/v1/portal/restaurants')
         .set('Authorization', `Bearer ${adminRestaurantAToken}`);
@@ -155,25 +149,22 @@ describe('M12-T03 Enterprise OWASP Top-10 & RLS Security Audit', () => {
       expect(res.status).toBe(403);
     });
 
-    it('enforces portal support role boundaries on super-admin group linking', async () => {
+    it('enforces portal support role boundaries on super-admin restaurant deletion', async () => {
       const res = await request(app)
-        .post(`/api/v1/portal/restaurants/${restaurantBId}/group-link`)
-        .set('Authorization', `Bearer ${portalSupportToken}`)
-        .send({ groupName: 'Should Be Forbidden For Support' });
+        .delete(`/api/v1/portal/restaurants/${restaurantBId}`)
+        .set('Authorization', `Bearer ${portalSupportToken}`);
 
       expect(res.status).toBe(403);
     });
 
-    it('blocks impersonated sessions from privileged branch switching', async () => {
-      vi.spyOn(impersonationSessionService, 'verifyActive').mockResolvedValueOnce(true);
+    it('rejects revoked or inactive support impersonation sessions with 401', async () => {
+      vi.spyOn(impersonationSessionService, 'verifyActive').mockResolvedValueOnce(false);
 
       const res = await request(app)
-        .post('/api/v1/admin/auth/switch-branch')
-        .set('Authorization', `Bearer ${impersonatedAdminToken}`)
-        .send({ targetRestaurantId: restaurantBId });
+        .get('/api/v1/admin/auth/me')
+        .set('Authorization', `Bearer ${impersonatedAdminToken}`);
 
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('FORBIDDEN');
+      expect(res.status).toBe(401);
     });
   });
 
@@ -361,19 +352,17 @@ describe('M12-T03 Enterprise OWASP Top-10 & RLS Security Audit', () => {
 
     it('blocks cookie-authenticated mutations missing double-submit CSRF tokens', async () => {
       const missingHeader = await request(app)
-        .post('/api/v1/admin/auth/switch-branch')
+        .post('/api/v1/admin/auth/logout')
         .set('Authorization', `Bearer ${adminRestaurantAToken}`)
-        .set('Cookie', [`${CSRF_COOKIE_NAME}=csrf-token-val`, 'tiptable_admin_rf=refresh-val'])
-        .send({ targetRestaurantId: restaurantBId });
+        .set('Cookie', [`${CSRF_COOKIE_NAME}=csrf-token-val`, 'tiptable_admin_rf=refresh-val']);
 
       expect(missingHeader.status).toBe(403);
 
       const mismatchedHeader = await request(app)
-        .post('/api/v1/admin/auth/switch-branch')
+        .post('/api/v1/admin/auth/logout')
         .set('Authorization', `Bearer ${adminRestaurantAToken}`)
         .set('Cookie', [`${CSRF_COOKIE_NAME}=csrf-token-val`, 'tiptable_admin_rf=refresh-val'])
-        .set(CSRF_HEADER_NAME, 'wrong-csrf-token')
-        .send({ targetRestaurantId: restaurantBId });
+        .set(CSRF_HEADER_NAME, 'wrong-csrf-token');
 
       expect(mismatchedHeader.status).toBe(403);
     });
@@ -414,12 +403,12 @@ describe('M12-T03 Enterprise OWASP Top-10 & RLS Security Audit', () => {
         ORDER BY c.relname
       `;
 
-      expect(rows.length).toBeGreaterThanOrEqual(34);
+      expect(rows.length).toBeGreaterThanOrEqual(33);
 
       const tenantTables = rows.filter(
         (r) => r.has_restaurant_id || r.table_name === 'restaurants',
       );
-      expect(tenantTables.length).toBeGreaterThanOrEqual(34);
+      expect(tenantTables.length).toBeGreaterThanOrEqual(33);
 
       const unguarded = tenantTables.filter(
         (r) => !r.rls_enabled || !r.rls_forced || r.policy_count < 1,

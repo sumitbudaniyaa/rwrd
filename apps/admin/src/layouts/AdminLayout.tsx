@@ -17,7 +17,6 @@ import { Drawer } from '../components/motion/drawer.js';
 import { ThemeToggle } from '../components/motion/theme-toggle.js';
 import { ImpersonationApprovalModal } from '../components/ImpersonationApprovalModal.js';
 import { ActiveImpersonationPill } from '../components/ActiveImpersonationPill.js';
-import { BranchSwitcher } from '../components/BranchSwitcher.js';
 import { GlupLogo } from '@tiptable/ui';
 
 interface AdminNavItem {
@@ -305,7 +304,6 @@ export const AdminLayout: React.FC = () => {
             <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold tracking-wider text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 uppercase border border-stone-200/60 dark:border-stone-700 hidden sm:inline-block">
               Admin
             </span>
-            <BranchSwitcher />
           </div>
 
           {/* Right: Minimal Theme Toggle & User Session */}

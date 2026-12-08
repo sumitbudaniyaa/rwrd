@@ -838,10 +838,6 @@ Opt-in DPDP Act 2023-compliant diner loyalty, favorites, and repeat-diner perk t
 - **`diner_favorites`**: `UNIQUE(restaurant_id, diner_profile_id, menu_item_id)` storing synced guest dish favorites.
 - **`loyalty_transactions`**: Immutable point ledger (`earn_order`, `redeem_reward`, `welcome_bonus`, `refund_clawback`, `redemption_refund`, `admin_adjust`) enforcing `UNIQUE(order_id, entry_type) WHERE order_id IS NOT NULL` for atomic idempotency.
 
-### 3.30 `restaurant_groups` & `restaurant_group_memberships` (`M12-T03`)
+### 3.30 Multi-Branch Groups (Added in `M12-T03`, Removed in `M13-T03`)
 
-Multi-branch hospitality group directory (`0017_majestic_gorgon.sql`), preserving strict single-tenant RLS isolation per outlet while linking sibling restaurants for authorized `owner`, `admin`, and `manager` branch switching:
-
-- **`restaurants.group_id`**: Nullable UUID foreign key (`REFERENCES restaurant_groups(id) ON DELETE SET NULL`, indexed via `idx_restaurants_group`) associating an outlet with a hospitality group without relaxing tenant scoping.
-- **`restaurant_groups`**: Non-tenant parent group registry storing `id` (UUID PK), `name` (`VARCHAR(120)`), `slug` (`VARCHAR(100) UNIQUE`), `created_at`, and `updated_at` (`idx_restaurant_groups_slug`).
-- **`restaurant_group_memberships`**: Strictly tenant-scoped cross-outlet authorization matrix storing `id` (UUID PK), `group_id` (`REFERENCES restaurant_groups(id) ON DELETE CASCADE`), `restaurant_id` (`REFERENCES restaurants(id) ON DELETE CASCADE`), `user_id` (`REFERENCES restaurant_users(id) ON DELETE CASCADE`), `role` (`'owner' | 'admin' | 'manager'`), and `is_active`, with `UNIQUE(restaurant_id, user_id)` (`uq_branch_membership_tenant_user`) and indexes (`idx_branch_membership_user`, `idx_branch_membership_group_rest`), governed by PostgreSQL `ENABLE` and `FORCE ROW LEVEL SECURITY` (`tenant_isolation_policy`).
+Multi-branch hospitality group tables (`restaurant_groups`, `restaurant_group_memberships`, and `restaurants.group_id`) introduced in `0017_majestic_gorgon.sql` were dropped cleanly in forward migration `0018_great_the_fury.sql`. Each restaurant operates strictly as a standalone tenant with its own independent `subscriptions` row (`1` subscription per store) and PostgreSQL `FORCE ROW LEVEL SECURITY` isolation across all 33 tenant tables.

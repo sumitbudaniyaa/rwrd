@@ -406,7 +406,6 @@ describe('M9-T02 Razorpay Online Checkout & Webhook Integration', () => {
 
     const sampleRestaurant: Restaurant = {
       id: restaurantId,
-      groupId: null,
       name: 'Bombay Canteen',
       slug: 'bombay-canteen',
       logoUrl: null,

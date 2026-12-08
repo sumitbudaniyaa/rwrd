@@ -22,7 +22,6 @@ describe('Public Customer API Endpoints', () => {
 
   const mockRestaurant: Restaurant & { enabledModules: ('tipping' | 'reviews' | 'ordering')[] } = {
     id: mockRestaurantId,
-    groupId: null,
     name: 'The Bombay Canteen',
     slug: 'the-bombay-canteen',
     logoUrl: 'https://media.tiptable.in/restaurants/logo.png',

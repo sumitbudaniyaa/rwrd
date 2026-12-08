@@ -54,7 +54,6 @@ describe('M8-T05 Table Sessions & Waiter Call Queue APIs', () => {
 
   const sampleRestaurant: Restaurant = {
     id: restaurantId,
-    groupId: null,
     name: 'Bombay Canteen',
     slug: 'bombay-canteen',
     logoUrl: null,

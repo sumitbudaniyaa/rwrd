@@ -16,7 +16,6 @@ import { webhooksRouter } from './routes/webhooks.js';
 import { authAdminRouter } from './routes/authAdmin.js';
 import { adminStaffRouter } from './routes/adminStaff.js';
 import { adminUsersRouter } from './routes/adminUsers.js';
-import { adminBranchesRouter } from './routes/adminBranches.js';
 import { adminRestaurantRouter } from './routes/adminRestaurant.js';
 import { adminQrRouter } from './routes/adminQr.js';
 import { adminAnalyticsRouter } from './routes/adminAnalytics.js';
@@ -166,7 +165,6 @@ export function createApp(): Express {
 
   // Auth Routes with rate limiting
   app.use('/api/v1', authRateLimiter, authAdminRouter);
-  app.use('/api/v1', adminBranchesRouter);
   app.use('/api/v1', authRateLimiter, authPortalRouter);
 
   // Admin Tenant Routes (Gated by active plan requirement)

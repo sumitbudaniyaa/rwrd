@@ -9,13 +9,11 @@ import {
   index,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { restaurantGroups } from './restaurantGroups';
 
 export const restaurants = pgTable(
   'restaurants',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    groupId: uuid('group_id').references(() => restaurantGroups.id, { onDelete: 'set null' }),
     name: varchar('name', { length: 255 }).notNull(),
     slug: varchar('slug', { length: 100 }).unique().notNull(),
     logoUrl: text('logo_url'),
@@ -38,7 +36,6 @@ export const restaurants = pgTable(
   (table) => [
     index('idx_restaurants_slug').on(table.slug),
     index('idx_restaurants_active').on(table.isActive),
-    index('idx_restaurants_group').on(table.groupId),
   ],
 );
 

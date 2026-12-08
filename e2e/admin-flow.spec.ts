@@ -1,16 +1,14 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', () => {
+test.describe('Restaurant Admin Console Flow (Desktop 1280px)', () => {
   test.use({
     viewport: { width: 1280, height: 800 },
   });
 
-  const branchAId = '11111111-1111-4111-8111-111111111111';
-  const branchBId = '22222222-2222-4222-8222-222222222222';
-  const groupId = '10000000-0000-4000-8000-000000000001';
+  const restaurantId = '11111111-1111-4111-8111-111111111111';
 
-  const branchARestaurant = {
-    id: branchAId,
+  const standaloneRestaurant = {
+    id: restaurantId,
     name: 'Bombay Canteen — Lower Parel',
     slug: 'bombay-canteen-lower-parel',
     logoUrl: null,
@@ -30,14 +28,6 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
     lastPlanId: null,
   };
 
-  const branchBRestaurant = {
-    ...branchARestaurant,
-    id: branchBId,
-    name: 'Bombay Canteen — Bandra',
-    slug: 'bombay-canteen-bandra',
-    googleReviewUrl: 'https://g.page/r/bombay-bandra',
-  };
-
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
@@ -50,11 +40,10 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
       });
     });
 
-    let currentRestaurant = branchARestaurant;
-    const branchAStaff = [
+    const restaurantStaff = [
       {
         id: 'staff-1',
-        restaurantId: branchAId,
+        restaurantId,
         displayName: 'Rahul Sharma',
         roleLabel: 'Head Captain',
         maskedVpa: 'r***l@okaxis',
@@ -65,7 +54,7 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
       },
       {
         id: 'staff-2',
-        restaurantId: branchAId,
+        restaurantId,
         displayName: 'Anita Desai',
         roleLabel: 'Server',
         maskedVpa: 'a***a@ybl',
@@ -97,7 +86,7 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
         headers: { 'x-csrf-token': 'e2e-admin-csrf-token' },
         body: JSON.stringify({
           mfaRequired: false,
-          accessToken: 'mock-admin-jwt-branch-a',
+          accessToken: 'mock-admin-jwt-standalone',
           expiresInSeconds: 900,
           user: {
             id: 'aaaa1111-1111-4111-8111-111111111111',
@@ -107,7 +96,7 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
             hasActivePlan: true,
             enabledModules: ['tipping', 'reviews', 'ordering'],
           },
-          restaurant: currentRestaurant,
+          restaurant: standaloneRestaurant,
         }),
       });
     });
@@ -125,77 +114,7 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
             hasActivePlan: true,
             enabledModules: ['tipping', 'reviews', 'ordering'],
           },
-          restaurant: currentRestaurant,
-        }),
-      });
-    });
-
-    await page.route('**/api/v1/admin/auth/branches', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          group: { id: groupId, name: 'Hunger Inc Hospitality', slug: 'hunger-inc' },
-          currentRestaurantId: currentRestaurant.id,
-          branches: [
-            {
-              restaurantId: branchAId,
-              name: branchARestaurant.name,
-              slug: branchARestaurant.slug,
-              logoUrl: null,
-              adminLayout: 'pill',
-              isActive: true,
-              isSuspended: false,
-              role: 'owner',
-              hasActivePlan: true,
-              subscriptionStatus: 'active',
-              enabledModules: ['tipping', 'reviews', 'ordering'],
-              isCurrent: currentRestaurant.id === branchAId,
-              isHomeBranch: true,
-            },
-            {
-              restaurantId: branchBId,
-              name: branchBRestaurant.name,
-              slug: branchBRestaurant.slug,
-              logoUrl: null,
-              adminLayout: 'pill',
-              isActive: true,
-              isSuspended: false,
-              role: 'owner',
-              hasActivePlan: true,
-              subscriptionStatus: 'active',
-              enabledModules: ['tipping', 'reviews', 'ordering'],
-              isCurrent: currentRestaurant.id === branchBId,
-              isHomeBranch: false,
-            },
-          ],
-        }),
-      });
-    });
-
-    await page.route('**/api/v1/admin/auth/switch-branch', async (route) => {
-      const body = JSON.parse(route.request().postData() || '{}') as {
-        targetRestaurantId?: string;
-      };
-      currentRestaurant =
-        body.targetRestaurantId === branchBId ? branchBRestaurant : branchARestaurant;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          accessToken: `mock-admin-jwt-${currentRestaurant.id}`,
-          expiresInSeconds: 900,
-          switchedFromRestaurantId: branchAId,
-          switchedToRestaurantId: currentRestaurant.id,
-          user: {
-            id: 'aaaa1111-1111-4111-8111-111111111111',
-            email: 'owner@bombaycanteen.in',
-            fullName: 'Sameer Seth',
-            role: 'owner',
-            hasActivePlan: true,
-            enabledModules: ['tipping', 'reviews', 'ordering'],
-          },
-          restaurant: currentRestaurant,
+          restaurant: standaloneRestaurant,
         }),
       });
     });
@@ -204,7 +123,7 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ staff: branchAStaff }),
+        body: JSON.stringify({ staff: restaurantStaff }),
       });
     });
 
@@ -319,9 +238,7 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
     });
   });
 
-  test('owner signs in, switches outlet branch, and navigates staff and analytics views', async ({
-    page,
-  }) => {
+  test('owner signs in and navigates staff and analytics views', async ({ page }) => {
     await page.goto('http://localhost:4101/login');
 
     await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible();
@@ -329,16 +246,9 @@ test.describe('Restaurant Admin Console & Multi-Branch Flow (Desktop 1280px)', (
     await page.locator('#password').fill('SecurePassword123!');
     await page.getByRole('button', { name: 'Sign In' }).click();
 
-    // Lands in authenticated shell with BranchSwitcher showing current outlet
-    const switcherBtn = page.getByRole('button', { name: 'Switch branch outlet' });
-    await expect(switcherBtn).toBeVisible();
-    await expect(switcherBtn).toContainText('Bombay Canteen — Lower Parel');
-
-    // Open switcher and switch to sibling Bandra outlet
-    await switcherBtn.click();
-    await expect(page.getByText('Hunger Inc Hospitality')).toBeVisible();
-    await page.getByRole('option', { name: /Bombay Canteen — Bandra/i }).click();
-    await expect(switcherBtn).toContainText('Bombay Canteen — Bandra');
+    // Lands in authenticated standalone Admin shell without BranchSwitcher
+    await expect(page.getByRole('button', { name: 'Manage Staff' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Switch branch outlet' })).toHaveCount(0);
 
     // Navigate via SPA controls to Staff and Analytics
     await page.getByRole('button', { name: 'Manage Staff' }).first().click();

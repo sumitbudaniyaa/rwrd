@@ -111,7 +111,6 @@ describe('M12-T01 Diner Loyalty, Favorites & Repeat-Diner Perks', () => {
     },
     restaurant: {
       id: restaurantId,
-      groupId: null,
       name: 'Bombay Canteen',
       slug: 'bombay-canteen',
       logoUrl: null,

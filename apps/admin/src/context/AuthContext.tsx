@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import type { AdminLayout as AdminLayoutStyle, SwitchBranchResponseDTO } from '@tiptable/shared';
+import type { AdminLayout as AdminLayoutStyle } from '@tiptable/shared';
 import { useToast } from '@tiptable/ui';
 import { adminEnv } from '../config/env.js';
 import {
@@ -29,7 +28,6 @@ interface AuthContextValue {
   logoutAll: () => Promise<void>;
   cancelMfa: () => void;
   exitImpersonation: () => void;
-  switchBranch?: (targetRestaurantId: string) => Promise<SwitchBranchResponseDTO>;
   refreshUser?: () => Promise<void>;
   updateRestaurantLayout?: (layout: AdminLayoutStyle) => void;
 }
@@ -50,7 +48,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [tempToken, setTempToken] = useState<string | null>(null);
   const [impersonation, setImpersonation] = useState<ImpersonationDetails | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const queryClient = useQueryClient();
   const toast = useToast();
 
   const forceLogout = useCallback(
@@ -379,47 +376,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const switchBranch = useCallback(
-    async (targetRestaurantId: string): Promise<SwitchBranchResponseDTO> => {
-      const res = await api.switchBranch(targetRestaurantId);
-      setAccessToken(res.accessToken);
-      setAccessTokenState(res.accessToken);
-      setUser({
-        id: res.user.id,
-        email: res.user.email,
-        staffCode: res.user.staffCode ?? null,
-        fullName: res.user.fullName,
-        role: res.user.role,
-        restaurantId: res.user.restaurantId,
-        totpEnabled: Boolean(res.user.totpEnabled),
-        hasActivePlan: res.user.hasActivePlan,
-        enabledModules: res.user.enabledModules,
-        subscriptionStatus: res.user.subscriptionStatus,
-        inGracePeriod: res.user.inGracePeriod,
-        currentPeriodEnd: res.user.currentPeriodEnd,
-        gracePeriodEndsAt: res.user.gracePeriodEndsAt,
-        lastPlanId: res.user.lastPlanId,
-      });
-      setRestaurant({
-        id: res.restaurant.id,
-        name: res.restaurant.name,
-        slug: res.restaurant.slug,
-        logoUrl: res.restaurant.logoUrl,
-        googleReviewUrl: res.restaurant.googleReviewUrl,
-        tippingEnabled: res.restaurant.tippingEnabled,
-        reviewsEnabled: res.restaurant.reviewsEnabled,
-        enabledModules: res.restaurant.enabledModules,
-        adminLayout: res.restaurant.adminLayout === 'sidebar' ? 'sidebar' : 'pill',
-        hasActiveStaff: res.restaurant.hasActiveStaff,
-      });
-      // Purge previous branch's cached server state completely before rendering the target outlet
-      queryClient.clear();
-      toast.success('Switched Outlet', `Active branch: ${res.restaurant.name}`);
-      return res;
-    },
-    [queryClient, toast],
-  );
-
   const updateRestaurantLayout = useCallback((layout: AdminLayoutStyle) => {
     setRestaurant((prev) => (prev ? { ...prev, adminLayout: layout } : prev));
   }, []);
@@ -439,7 +395,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logoutAll,
     cancelMfa,
     exitImpersonation,
-    switchBranch,
     refreshUser,
     updateRestaurantLayout,
   };

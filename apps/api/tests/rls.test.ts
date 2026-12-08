@@ -319,4 +319,14 @@ describe('PostgreSQL FORCE RLS & Context Guardrails (M7-T94)', () => {
       'CREATE POLICY "tenant_isolation_policy" ON "restaurant_group_memberships"',
     );
   });
+
+  it('drops multi-branch group tables and restaurants.group_id cleanly in migration 0018', () => {
+    const migrationPath = path.resolve(__dirname, '../src/db/migrations/0018_great_the_fury.sql');
+    expect(fs.existsSync(migrationPath)).toBe(true);
+
+    const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
+    expect(migrationSql).toContain('DROP COLUMN IF EXISTS "group_id"');
+    expect(migrationSql).toContain('DROP TABLE IF EXISTS "restaurant_group_memberships" CASCADE;');
+    expect(migrationSql).toContain('DROP TABLE IF EXISTS "restaurant_groups" CASCADE;');
+  });
 });

@@ -23,7 +23,6 @@ describe('Admin QR & Table Management Routes', () => {
 
   const mockRestaurant: Restaurant = {
     id: restaurantId,
-    groupId: null,
     name: 'The Bombay Canteen',
     slug: 'the-bombay-canteen',
     logoUrl: null,
