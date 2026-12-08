@@ -6,6 +6,13 @@ All completed development tasks are recorded in this file in reverse chronologic
 
 ## [Unreleased] - Documentation & Monorepo Foundation
 
+### 2026-12-08 - Admin Sidebar & Header Chrome Cleanup (`M13-T02`)
+
+- **Admin Navigation & Header Cleanup (`apps/admin`)**:
+  - Removed the `Live Portals` (`Waiter Floor` / `Kitchen KDS`) card from the docked/drawer sidebar and the `Active plan modules` pills (`Tipping`, `Reviews`, `Ordering`) from the top `<header>` in `apps/admin/src/layouts/AdminLayout.tsx`.
+  - Updated `apps/admin/tests/modularShell.test.tsx` to assert those sidebar/header elements are absent while keeping `DashboardOverview` portal quick-links and module gating verified.
+  - Updated `docs/ARCHITECTURE.md`, `docs/TODO.md`, and `docs/CHANGELOG.md`.
+
 ### 2026-12-07 - Production Dependency Security Upgrades (`M13-T01`)
 
 - **Security Dependency Remediation (`pnpm-workspace.yaml`, `package.json` across API, Shared & 6 Frontends)**:

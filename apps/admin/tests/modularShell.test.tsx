@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
@@ -299,7 +299,7 @@ describe('M11-T01 Modular Admin Shell & Plan-Gated Navigation', () => {
     expect(invSpy).not.toHaveBeenCalled();
   });
 
-  it('renders active plan module badges and Waiter/Kitchen portal links in AdminLayout', async () => {
+  it('omits sidebar Live Portals and header module pills in AdminLayout while keeping DashboardOverview portal links', async () => {
     vi.spyOn(api, 'refresh').mockResolvedValue({
       accessToken: 'valid.admin.jwt',
       expiresInSeconds: 900,
@@ -357,17 +357,16 @@ describe('M11-T01 Modular Admin Shell & Plan-Gated Navigation', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Active plan modules')).toBeInTheDocument();
-      expect(screen.getByLabelText('Live operational portals')).toBeInTheDocument();
+      expect(screen.getByText(/ordering & kitchen readiness/i)).toBeInTheDocument();
     });
 
-    const portalStrip = screen.getByLabelText('Live operational portals');
-    expect(screen.getByText('Ordering')).toBeInTheDocument();
-    expect(within(portalStrip).getByRole('link', { name: /Waiter Floor/i })).toHaveAttribute(
+    expect(screen.queryByLabelText('Active plan modules')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Live operational portals')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Waiter Portal/i })).toHaveAttribute(
       'href',
       'http://localhost:3004',
     );
-    expect(within(portalStrip).getByRole('link', { name: /Kitchen KDS/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Kitchen KDS/i })).toHaveAttribute(
       'href',
       'http://localhost:3005',
     );

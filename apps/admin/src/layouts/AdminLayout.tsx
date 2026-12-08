@@ -7,7 +7,7 @@ import {
   Logout01Icon,
   Menu01Icon,
 } from '@hugeicons/core-free-icons';
-import { MODULE_METADATA, isOwnerAdminRole } from '@tiptable/shared';
+import { isOwnerAdminRole } from '@tiptable/shared';
 import { adminEnv } from '../config/env.js';
 import { useAuth } from '../context/AuthContext.js';
 import { resolveAdminModules } from '../lib/modules.js';
@@ -34,11 +34,10 @@ export const AdminLayout: React.FC = () => {
 
   const hasPaid = Boolean(user?.hasActivePlan || user?.subscriptionStatus === 'active');
   const isOwnerAdmin = !user?.role || isOwnerAdminRole(user.role);
-  const { activeModules, hasExplicitModules, tippingAllowed, reviewsAllowed, orderingAllowed } =
-    resolveAdminModules({
-      restaurantModules: restaurant?.enabledModules,
-      userModules: user?.enabledModules,
-    });
+  const { tippingAllowed, reviewsAllowed, orderingAllowed } = resolveAdminModules({
+    restaurantModules: restaurant?.enabledModules,
+    userModules: user?.enabledModules,
+  });
   const isReviewLinkMissing =
     !restaurant?.googleReviewUrl || restaurant.googleReviewUrl.trim() === '';
   const showReviewBanner = hasPaid && reviewsAllowed && isReviewLinkMissing;
@@ -264,36 +263,6 @@ export const AdminLayout: React.FC = () => {
         </SharedLayoutBg>
       </nav>
 
-      {/* Ordering Portals Quick Launch when Ordering Suite is enabled */}
-      {orderingAllowed && (
-        <div
-          aria-label="Live operational portals"
-          className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 p-3 space-y-1.5 shadow-2xs"
-        >
-          <span className="block px-1 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">
-            Live Portals
-          </span>
-          <a
-            href={adminEnv.VITE_WAITER_APP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-          >
-            <span>Waiter Floor</span>
-            <HugeiconsIcon icon={ArrowUpRight01Icon} className="w-3.5 h-3.5" strokeWidth={1.6} />
-          </a>
-          <a
-            href={adminEnv.VITE_KITCHEN_APP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-          >
-            <span>Kitchen KDS</span>
-            <HugeiconsIcon icon={ArrowUpRight01Icon} className="w-3.5 h-3.5" strokeWidth={1.6} />
-          </a>
-        </div>
-      )}
-
       {/* Normal transparent Log Out button anchored at bottom with subtle light hover */}
       <div className="mt-auto pt-2 w-full">
         <button
@@ -337,21 +306,6 @@ export const AdminLayout: React.FC = () => {
               Admin
             </span>
             <BranchSwitcher />
-            {(hasPaid || hasExplicitModules) && activeModules.length > 0 && (
-              <div
-                aria-label="Active plan modules"
-                className="hidden lg:flex items-center gap-1.5 pl-1"
-              >
-                {activeModules.map((mod) => (
-                  <span
-                    key={mod}
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-tight bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/70 dark:border-stone-700"
-                  >
-                    {MODULE_METADATA[mod].shortLabel}
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Right: Minimal Theme Toggle & User Session */}
